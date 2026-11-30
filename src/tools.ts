@@ -36,6 +36,7 @@ const Preferences = z.object({
   solo_en: z
     .object({ presencial: z.array(z.string().trim().min(1)).max(10).optional(), hibrido: z.array(z.string().trim().min(1)).max(10).optional() })
     .optional(),
+  comunas: z.array(z.string().trim().min(1).max(60)).max(15).optional(),
   sueldo_minimo: z.number().int().nonnegative().nullable().optional(),
   excluir: z.array(z.string().trim().min(1)).max(20).optional(),
 });
@@ -76,7 +77,7 @@ export function preferencesOf(user: User) {
   return {
     pais: COUNTRIES[user.country], nombre: user.name, resumen: user.summary, estudios: user.studies,
     primer_trabajo: user.first_job, tipos: user.job_kinds, cargos: user.roles, regiones: user.regions,
-    modalidades: user.modalities, solo_en: user.modality_regions, sueldo_minimo: user.min_salary, excluir: user.exclude,
+    modalidades: user.modalities, solo_en: user.modality_regions, comunas: user.localities, sueldo_minimo: user.min_salary, excluir: user.exclude,
   };
 }
 
@@ -114,6 +115,8 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
               .filter(([, list]) => list.length),
           ) as ModalityRegions)
         : old && old.country === country ? old.modality_regions : {},
+      // Una lista vacía quita la restricción; si no viene, se conserva, salvo que haya cambiado de país.
+      localities: p.comunas ? [...new Set(p.comunas)] : old && old.country === country ? old.localities : [],
       min_salary: p.sueldo_minimo !== undefined ? p.sueldo_minimo : (old?.min_salary ?? null),
       exclude: p.excluir ?? old?.exclude ?? [],
     };
@@ -123,19 +126,19 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
     const [vector, ...roleVectors] = await embed([userText(next), ...next.roles], "query");
     const t = now();
     db.prepare(
-      `INSERT INTO users (phone, country, name, summary, studies, first_job, job_kinds, roles, regions, modalities, modality_regions, min_salary,
-                          exclude, embedding, role_embeddings, active, matched_until, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+      `INSERT INTO users (phone, country, name, summary, studies, first_job, job_kinds, roles, regions, modalities, modality_regions, localities,
+                          min_salary, exclude, embedding, role_embeddings, active, matched_until, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
        ON CONFLICT (phone) DO UPDATE SET
          country = excluded.country, name = excluded.name, summary = excluded.summary, studies = excluded.studies,
          first_job = excluded.first_job, job_kinds = excluded.job_kinds, roles = excluded.roles, regions = excluded.regions,
-         modalities = excluded.modalities, modality_regions = excluded.modality_regions, min_salary = excluded.min_salary, exclude = excluded.exclude,
+         modalities = excluded.modalities, modality_regions = excluded.modality_regions, localities = excluded.localities, min_salary = excluded.min_salary, exclude = excluded.exclude,
          embedding = excluded.embedding, role_embeddings = excluded.role_embeddings, active = 1, paused_reason = NULL,
          paused_at = NULL, unanswered = 0, updated_at = excluded.updated_at`,
     ).run(
       p.phone, country, next.name, next.summary, next.studies,
       next.first_job === null ? null : next.first_job ? 1 : 0, JSON.stringify(next.job_kinds), JSON.stringify(next.roles), JSON.stringify(next.regions),
-      JSON.stringify(next.modalities), JSON.stringify(next.modality_regions), next.min_salary, JSON.stringify(next.exclude), toBlob(vector!), toBlobs(roleVectors), t, t, t,
+      JSON.stringify(next.modalities), JSON.stringify(next.modality_regions), JSON.stringify(next.localities), next.min_salary, JSON.stringify(next.exclude), toBlob(vector!), toBlobs(roleVectors), t, t, t,
     );
     // Guardar el perfil reanuda los avisos de quien estaba en pausa.
     if (old && !old.active) {

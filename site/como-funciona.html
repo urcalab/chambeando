@@ -199,7 +199,7 @@ blockquote cite { display: block; font-style: normal; color: var(--muted); font-
   <section id="paso-filtros" aria-labelledby="h-filtros">
     <span class="eyebrow">Paso 2</span>
     <h2 id="h-filtros">Filtros: descartan solo lo que el aviso dice claramente</h2>
-    <p>Cada filtro mira un dato del aviso. Si el aviso no lo informa (muchos no dicen sueldo ni modalidad), pasa: es mejor que lo vea el juez a perderlo. Los avisos remotos se saltan el filtro de región, y lo que no quieres descarta los avisos que lo nombran en el cargo. Prueba con un perfil de ejemplo y cambia la modalidad a <strong>solo remoto</strong>: se caen los avisos presenciales e híbridos, y los que no dicen modalidad siguen al juez.</p>
+    <p>Cada filtro mira un dato del aviso. Si el aviso no lo informa (muchos no dicen sueldo ni modalidad), pasa: es mejor que lo vea el juez a perderlo. Los avisos remotos se saltan el filtro de región (las comunas, más finas, las mira el juez), y lo que no quieres descarta los avisos que lo nombran en el cargo. Prueba con un perfil de ejemplo y cambia la modalidad a <strong>solo remoto</strong>: se caen los avisos presenciales e híbridos, y los que no dicen modalidad siguen al juez.</p>
     <div class="filters">
       <div class="panel">
         <div class="rules" id="rules"></div>
@@ -256,7 +256,7 @@ blockquote cite { display: block; font-style: normal; color: var(--muted); font-
   <section id="paso-juez" aria-labelledby="h-juez">
     <span class="eyebrow">Paso 4</span>
     <h2 id="h-juez">El juez lee los 8 y decide</h2>
-    <p>El juez es Claude Haiku, un modelo de lenguaje de Anthropic. Recibe tu perfil (lo que buscas, estudios, experiencia, cargos, lugares, lo que no quieres y lo que dijiste de avisos anteriores) y los 8 candidatos con hasta 1.500 caracteres de cada descripción. Para cada aviso devuelve si sirve y por qué. Es exigente a propósito: en una semana normal aprueba unos 2 de cada 100 avisos que lee.</p>
+    <p>El juez es Claude Haiku, un modelo de lenguaje de Anthropic. Recibe tu perfil (lo que buscas, estudios, experiencia, cargos, regiones y comunas, lo que no quieres y lo que dijiste de avisos anteriores) y los 8 candidatos con hasta 1.500 caracteres de cada descripción. Para cada aviso devuelve si sirve y por qué. Es exigente a propósito: en una semana normal aprueba unos 2 de cada 100 avisos que lee.</p>
     <div class="cards">
       <div class="card">
         <h3>Sus reglas</h3>
@@ -265,6 +265,7 @@ blockquote cite { display: block; font-style: normal; color: var(--muted); font-
           <li>Lo que no quieres cuenta también en las funciones, aunque el aviso lo diga con otras palabras: si no quieres atención al público, no sirve un aviso que pide atender clientes, pacientes o usuarios.</li>
           <li>Si es tu primera chamba, descarta los que piden más de un año de experiencia o jefatura, y prefiere los que dicen sin experiencia, práctica, trainee o junior. Si pediste práctica, un empleo normal no sirve, y al revés.</li>
           <li>Ante la duda, no sirve. Que el aviso no diga sueldo o modalidad no lo descarta, salvo si solo te sirve remoto: entonces sirve solo si el trabajo se puede hacer a distancia, y no si es atender en una tienda o trabajar en terreno.</li>
+          <li>Las regiones son grandes: si nombraste comunas o ciudades, un aviso presencial o híbrido sirve en ellas o en una vecina, y no en otra parte de la región. Si no nombraste ninguna, te sirve toda tu región.</li>
           <li>Lo que le dices al agente de cada aviso ("este no, es call center") lo lee el juez la próxima vez.</li>
           <li>Corre con temperatura 0, para que la misma pregunta dé la misma respuesta, y guarda su motivo en cada aviso.</li>
         </ul>

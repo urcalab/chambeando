@@ -21,6 +21,7 @@ export function buildPrompt(user: User, past: PastFeedback[], jobs: Job[]): stri
       ? `Modalidad: ${acceptedModalities(user.modalities).join(", ") === "remoto" ? "solo remoto" : acceptedModalities(user.modalities).join(", ")}`
       : "",
     ...Object.entries(user.modality_regions).map(([m, r]) => `${m === "hibrido" ? "Híbrido" : "Presencial"} solo en: ${r.join(", ")}`),
+    user.localities.length ? `Comunas o ciudades donde puede ir a trabajar: ${user.localities.join(", ")}` : "",
     user.min_salary ? `Sueldo mensual mínimo, en moneda local: ${user.min_salary}` : "",
     user.exclude.length ? `No quiere: ${user.exclude.join(", ")}` : "",
   ].filter(Boolean);
@@ -44,6 +45,9 @@ export function buildPrompt(user: User, past: PastFeedback[], jobs: Job[]): stri
     "Ante la duda, no sirve. Que el aviso no informe sueldo o modalidad no lo descarta, salvo si solo le sirve remoto:",
     "entonces un aviso sin modalidad sirve solo si el trabajo se puede hacer a distancia, y no uno que por sus funciones",
     "es en un lugar (atender en una clínica, tienda o sucursal, operar equipos, trabajo en terreno).",
+    "Las regiones son grandes: si nombró comunas o ciudades, un aviso presencial o híbrido sirve si es en una de ellas o en",
+    "una vecina, y no si es en otra parte de la región. Si el aviso no dice la comuna o ciudad, no lo descartes por eso, y",
+    "a un trabajo remoto el lugar no le importa. Si no nombró comunas ni ciudades, le sirve cualquier lugar de sus regiones.",
     "Si busca su primer trabajo: descarta los avisos que exigen más de un año de experiencia o un cargo de jefatura,",
     "y prefiere los que dicen sin experiencia, práctica, trainee, junior o que capacitan. Que pidan estar estudiando o",
     "ser egresado de su carrera sí sirve. Si pidió práctica, un empleo normal no sirve, y al revés.",

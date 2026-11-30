@@ -16,7 +16,12 @@ parameters:
     cargos: { type: array, maxItems: 10, items: { type: string }, description: "Hasta 10 cargos a los que postularía, como 'analista contable'. Cargos, no empresas ni lugares." }
     regiones:
       type: array
-      description: "Región, provincia, estado o departamento donde busca, no la ciudad. Vacío si le da lo mismo."
+      description: "Región, provincia, estado o departamento donde busca, no la ciudad (esa va en comunas). Vacío si le da lo mismo."
+      items: { type: string }
+    comunas:
+      type: array
+      maxItems: 15
+      description: "Comunas o ciudades donde puede ir a trabajar, solo si las nombró, como 'Maipú' o 'Viña del Mar'. Siempre la lista completa. Una lista vacía las quita: le sirve toda su región."
       items: { type: string }
     modalidades:
       type: array
@@ -48,6 +53,7 @@ request:
     regiones:
     modalidades:
     solo_en:
+    comunas:
     sueldo_minimo:
     excluir:
 respond:

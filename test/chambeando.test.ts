@@ -248,6 +248,24 @@ test("solo_en: presencial en Talca, híbrido en Santiago o remoto", async () => 
   assert.deepEqual((await tools.ver_perfil({ phone })).preferencias.solo_en, {});
 });
 
+test("comunas: se guardan, se conservan, una lista vacía las quita y el juez las recibe", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56977770001";
+  const saved = await tools.guardar_preferencias({ phone, resumen: "psicóloga", regiones: ["Valparaíso"], comunas: ["Viña del Mar", "Concón"] });
+  assert.deepEqual(saved.preferencias.comunas, ["Viña del Mar", "Concón"]);
+  await tools.guardar_preferencias({ phone, cargos: ["psicóloga"] });
+  const user = (await import("../src/db.ts")).getUser(db, phone)!;
+  assert.deepEqual(user.localities, ["Viña del Mar", "Concón"]);
+  assert.match(buildPrompt(user, [], []), /Comunas o ciudades donde puede ir a trabajar: Viña del Mar, Concón/);
+  await tools.guardar_preferencias({ phone, comunas: [] });
+  const wide = (await import("../src/db.ts")).getUser(db, phone)!;
+  assert.deepEqual(wide.localities, []);
+  // Sin comunas, el juez sabe que le sirve toda la región.
+  assert.doesNotMatch(buildPrompt(wide, [], []), /Comunas o ciudades donde/);
+  assert.match(buildPrompt(wide, [], []), /Si no nombró comunas ni ciudades, le sirve cualquier lugar de sus regiones/);
+});
+
 test("parseVerdicts tolera texto alrededor del JSON y avisos que faltan", () => {
   const v = parseVerdicts('Claro:\n```json\n{"avisos":[{"n":2,"sirve":true,"motivo":"calza"}]}\n```', 3);
   assert.deepEqual(v.map((x) => x.ok), [false, true, false]);
@@ -329,7 +347,7 @@ test("un aviso de hace más de 3 meses pierde frente a uno reciente igual de par
 test("el juez sabe cuándo solo le sirve remoto, y la plantilla corta el cargo donde termina una parte", () => {
   const user = {
     country: "CL", summary: "ventas", studies: null, first_job: null, job_kinds: [], roles: [], regions: [],
-    modalities: ["remoto"], modality_regions: {}, min_salary: null, exclude: [],
+    modalities: ["remoto"], modality_regions: {}, localities: [], min_salary: null, exclude: [],
   } as any;
   assert.match(buildPrompt(user, [], []), /Modalidad: solo remoto/);
   assert.match(buildPrompt(user, [], []), /salvo si solo le sirve remoto/);

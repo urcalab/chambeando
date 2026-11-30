@@ -45,7 +45,8 @@ flowchart LR
 3. **El backend cruza avisos y personas.** Para cada persona: filtros duros, los 8 avisos más parecidos a
    alguno de sus cargos (cada cargo tiene su propio embedding; sin cargos, se usa el del perfil entero; un aviso
    publicado hace más de 3 meses pierde 0,03 frente a los recientes) y un modelo de lenguaje que decide cuáles
-   valen un mensaje.
+   valen un mensaje. Los filtros van por región; si la persona nombró comunas o ciudades, el modelo descarta los
+   avisos presenciales que quedan lejos de ellas.
 4. **Vatio entrega.** El backend le pide a Vatio que escriba a la persona; Vatio lo manda como mensaje libre si la
    ventana de 24 horas está abierta, o como plantilla aprobada por Meta si no.
 5. **La persona responde.** "Ese no, piden inglés", "postulé al segundo": el agente lo registra y el juez lo lee
