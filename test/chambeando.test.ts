@@ -1550,11 +1550,13 @@ test("analytics: cifras públicas por país, por día de publicación, sin dupli
     await addJob(db, { id, title: `Aviso ${id}`, country }, seen);
     db.prepare(`UPDATE jobs SET published_at = ? ${set} WHERE id = ?`).run(published, id);
   };
+  await job("z", "CL", "2026-11-05T12:00:00Z", null); // desde aquí Chambeando lee el portal en Chile
   await job("a", "CL", "2026-11-25T12:00:00Z", "2026-11-20 10:00");
   await job("b", "CL", "2026-11-29T05:00:00Z", null); // sin fecha: el día en que apareció
   await job("c", "CL", "2026-11-28T12:00:00Z", "2026-12-05"); // fecha después de verlo: el día en que apareció
   await job("d", "CL", "2026-11-27T12:00:00Z", "2026-11-20", ", duplicate_of = 'a', embedding = NULL");
-  await job("e", "MX", "2026-11-12T12:00:00Z", "2026-11-10T08:00:00.000Z", ", embedding = NULL"); // cerrado: cuenta el día, no sigue vigente
+  await job("e", "MX", "2026-11-12T12:00:00Z", "2026-11-12T08:00:00.000Z", ", embedding = NULL"); // cerrado: cuenta el día, no sigue vigente
+  await job("h", "MX", "2026-11-13T12:00:00Z", "2026-11-01"); // publicado antes de que se leyera el portal: no cuenta
   await job("f", "PE", "2026-11-30T09:00:00Z", "2026-11-30"); // hoy: todavía no
   await job("g", "CO", "2026-11-01T12:00:00Z", "2026-10-01"); // antes de la ventana
   const user = db.prepare("INSERT INTO users (phone, country, summary, active, matched_until, created_at, updated_at) VALUES (?, 'CL', 'x', ?, ?, ?, ?)");
@@ -1565,20 +1567,26 @@ test("analytics: cifras públicas por país, por día de publicación, sin dupli
   assert.equal(s.days[0], "2026-10-31");
   assert.equal(s.days.at(-1), "2026-11-29");
   assert.equal(s.people, 2);
-  assert.equal(s.open_jobs, 5); // a, b, c, f, g
+  assert.equal(s.open_jobs, 7); // z, a, b, c, h, f, g
   const by = Object.fromEntries(s.countries.map((c) => [c.country, c]));
   assert.deepEqual(Object.keys(by), ["CL", "MX", "PE", "CO"]);
-  assert.equal(by.CL!.open_jobs, 3);
-  assert.equal(by.MX!.open_jobs, 0);
+  assert.equal(by.CL!.open_jobs, 4);
+  assert.equal(by.MX!.open_jobs, 1);
   const day = (c: string, d: string) => by[c]!.new_jobs[s.days.indexOf(d)];
+  const total = (c: string) => by[c]!.new_jobs.reduce<number>((a, b) => a + (b ?? 0), 0);
+  assert.equal(day("CL", "2026-11-04"), null); // antes de leer el portal: sin dato, no cero
+  assert.equal(day("CL", "2026-11-05"), 1);
+  assert.equal(day("CL", "2026-11-06"), 0);
   assert.equal(day("CL", "2026-11-20"), 1);
   assert.equal(day("CL", "2026-11-29"), 1);
   assert.equal(day("CL", "2026-11-28"), 1);
-  assert.equal(day("MX", "2026-11-10"), 1);
-  assert.equal(by.CL!.new_jobs.reduce((a, b) => a + b, 0), 3);
-  assert.equal(by.PE!.new_jobs.reduce((a, b) => a + b, 0), 0);
-  assert.equal(by.CO!.new_jobs.reduce((a, b) => a + b, 0), 0);
-
+  assert.equal(total("CL"), 4);
+  assert.equal(day("MX", "2026-11-12"), 1);
+  assert.equal(day("MX", "2026-11-01"), null);
+  assert.equal(total("MX"), 1);
+  assert.deepEqual(by.PE!.new_jobs, s.days.map(() => null)); // empezó hoy
+  assert.equal(day("CO", "2026-10-31"), null);
+  assert.equal(total("CO"), 0);
   // Sin clave, legibles desde otro sitio, y sin llenar el registro de llamadas.
   const server = createApp(db, fakeEmbed, "k", null, "").listen(0);
   try {
@@ -1587,7 +1595,7 @@ test("analytics: cifras públicas por país, por día de publicación, sin dupli
     assert.equal(res.headers.get("access-control-allow-origin"), "*");
     const body = await res.json();
     assert.equal(body.people, 2);
-    assert.equal(body.open_jobs, 5);
+    assert.equal(body.open_jobs, 7);
     assert.equal(JSON.stringify(body).includes("+569"), false);
   } finally {
     server.close();

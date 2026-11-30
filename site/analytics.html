@@ -91,6 +91,7 @@ footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; color
 .chart .bar { fill: var(--bar); }
 .chart .bar.dim { opacity: 0.35; }
 .chart .hit { fill: transparent; cursor: default; }
+.chart .empty { fill: var(--muted); font: 400 13px var(--body); }
 .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--paper); font-size: 0.8rem; line-height: 1.3;
   padding: 6px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); }
 .tip b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
@@ -130,7 +131,7 @@ th { font-weight: 600; color: var(--muted); }
 
   <section>
     <h2>Avisos nuevos por día</h2>
-    <p class="muted">Los últimos 30 días completos, por la fecha en que cada portal publicó el aviso y sin contar dos veces el mismo aviso en dos portales. Cada gráfico tiene su propia escala.</p>
+    <p class="muted">Hasta los últimos 30 días completos, por la fecha en que cada portal publicó el aviso y sin contar dos veces el mismo aviso en dos portales. Cada portal cuenta desde el día en que Chambeando empezó a leerlo, así que la serie sube cuando se suma uno. Cada gráfico tiene su propia escala.</p>
     <div class="grid" id="countries"></div>
     <details>
       <summary>Ver como tabla</summary>
@@ -189,12 +190,15 @@ const el = (tag, attrs = {}) => {
   return n;
 };
 
-/** Columnas de un país: crecen desde la base, punta redondeada, 2 px de aire entre ellas y un tooltip al pasar. */
+/**
+ * Columnas de un país: crecen desde la base, punta redondeada, 2 px de aire entre ellas y un tooltip al pasar.
+ * Un día sin dato (null: Chambeando todavía no leía los portales del país) no lleva columna.
+ */
 function drawChart(box, days, values) {
   box.replaceChildren();
   const W = Math.max(box.clientWidth, 240), H = 150, left = 44, bottom = 22, top = 8;
   const plotW = W - left, plotH = H - top - bottom;
-  const max = niceMax(Math.max(...values));
+  const max = niceMax(Math.max(0, ...values.filter((v) => v !== null)));
   const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": box.dataset.label });
   for (const v of [0, max / 2, max].filter(Number.isInteger)) {
     const y = top + plotH - (v / max) * plotH;
@@ -206,7 +210,7 @@ function drawChart(box, days, values) {
   const slot = plotW / days.length;
   const w = Math.min(Math.max(slot - 2, 1), 24);
   const bars = values.map((v, i) => {
-    const h = (v / max) * plotH;
+    const h = ((v ?? 0) / max) * plotH;
     const x = left + i * slot + (slot - w) / 2, y = top + plotH - h;
     const r = Math.min(4, w / 2, h);
     const d = h <= 0 ? "" : `M${x},${top + plotH}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${top + plotH}Z`;
@@ -219,11 +223,17 @@ function drawChart(box, days, values) {
     t.textContent = shortFmt.format(dateOf(d));
     svg.append(t);
   }
+  if (values.every((v) => v === null)) {
+    const t = el("text", { x: left + plotW / 2, y: top + plotH / 2, "text-anchor": "middle", class: "empty" });
+    t.textContent = "Todavía sin días completos";
+    svg.append(t);
+  }
   const tip = document.createElement("div");
   tip.className = "tip";
   tip.hidden = true;
   const hide = () => { tip.hidden = true; bars.forEach((b) => b.classList.remove("dim")); };
   values.forEach((v, i) => {
+    if (v === null) return;
     const hit = el("rect", { x: left + i * slot, y: top, width: slot, height: plotH, class: "hit" });
     hit.addEventListener("pointerenter", () => {
       bars.forEach((b, j) => b.classList.toggle("dim", j !== i));
@@ -241,8 +251,15 @@ function drawChart(box, days, values) {
 
 let last = null;
 
-function render(data) {
-  last = data;
+function render(full) {
+  last = full;
+  // Los días del comienzo en que ningún país tenía todavía datos no se dibujan: el gráfico parte en el primero que sí.
+  const from = Math.max(0, Math.min(...full.countries.map((c) => {
+    const i = c.new_jobs.findIndex((v) => v !== null);
+    return i < 0 ? Infinity : i;
+  })));
+  const cut = Number.isFinite(from) ? from : 0;
+  const data = { ...full, days: full.days.slice(cut), countries: full.countries.map((c) => ({ ...c, new_jobs: c.new_jobs.slice(cut) })) };
   countTo($("people"), data.people);
   countTo($("open"), data.open_jobs);
   const grid = $("countries");
@@ -251,23 +268,26 @@ function render(data) {
       const card = document.createElement("article");
       card.className = "card";
       card.innerHTML = `<header><h3>${c.name}</h3><dl>
-        <div><dt>En 30 días </dt><dd data-f="total"></dd></div><div><dt>Al día </dt><dd data-f="avg"></dd></div></dl></header>
+        <div><dt>Total </dt><dd data-f="total"></dd></div><div><dt>Al día </dt><dd data-f="avg"></dd></div></dl></header>
         <div class="chart" data-label="Avisos nuevos por día en ${c.name}"></div>
-        <p class="small muted"><span class="num" data-f="open"></span> vigentes ahora</p>`;
+        <p class="small muted"><span class="num" data-f="open"></span> vigentes ahora<span data-f="since"></span></p>`;
       card.dataset.country = c.country;
       grid.append(card);
     }
   }
   for (const c of data.countries) {
     const card = grid.querySelector(`[data-country="${c.country}"]`);
-    const total = c.new_jobs.reduce((a, b) => a + b, 0);
-    card.querySelector('[data-f="total"]').textContent = nf.format(total);
-    card.querySelector('[data-f="avg"]').textContent = nf.format(Math.round(total / c.new_jobs.length));
+    const known = c.new_jobs.filter((v) => v !== null);
+    const total = known.reduce((a, b) => a + b, 0);
+    card.querySelector('[data-f="total"]').textContent = known.length ? nf.format(total) : "—";
+    card.querySelector('[data-f="avg"]').textContent = known.length ? nf.format(Math.round(total / known.length)) : "—";
     card.querySelector('[data-f="open"]').textContent = nf.format(c.open_jobs);
+    const first = c.new_jobs.findIndex((v) => v !== null);
+    card.querySelector('[data-f="since"]').textContent = first > 0 ? ` · cuenta desde el ${shortFmt.format(dateOf(data.days[first]))}` : "";
     drawChart(card.querySelector(".chart"), data.days, c.new_jobs);
   }
   const head = `<thead><tr><th>Día</th>${data.countries.map((c) => `<th>${c.name}</th>`).join("")}</tr></thead>`;
-  const rows = data.days.map((d, i) => `<tr><td>${dayFmt.format(dateOf(d))}</td>${data.countries.map((c) => `<td>${nf.format(c.new_jobs[i])}</td>`).join("")}</tr>`).reverse();
+  const rows = data.days.map((d, i) => `<tr><td>${dayFmt.format(dateOf(d))}</td>${data.countries.map((c) => `<td>${c.new_jobs[i] === null ? "—" : nf.format(c.new_jobs[i])}</td>`).join("")}</tr>`).reverse();
   $("table").innerHTML = head + `<tbody>${rows.join("")}</tbody>`;
 }
 

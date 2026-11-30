@@ -273,8 +273,9 @@ uno. Un trigger impide editar filas; solo se borran las de más de 180 días (`A
 avisos nuevos por día de los últimos 30 días en cada país. Lee `GET /analytics.json` (sin clave, con CORS abierto) cada
 30 segundos; el backend recalcula las cifras a lo más cada 30 segundos (`src/analytics.ts`). Solo hay agregados, y las
 personas van en total, no por país. El día de un aviso es el de su publicación en el portal (o el día en que apareció,
-si el portal no la da), así que una fuente nueva no amontona en su primer día los avisos que ya estaban; cada aviso
-cuenta una vez aunque esté en dos portales.
+si el portal no la da), y cada aviso cuenta una vez aunque esté en dos portales. Un portal cuenta desde el día en que
+Chambeando empezó a leerlo: de antes solo vería los avisos que siguen abiertos, y esos días quedarían cortos. Un país
+sin ningún portal todavía tiene esos días en `null`, no en cero.
 
 ## Correr
 

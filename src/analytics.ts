@@ -23,7 +23,8 @@ export type PublicStats = {
   /** Avisos vigentes, sin duplicados: los que Chambeando todavía puede ofrecer. */
   open_jobs: number;
   days: string[];
-  countries: Array<{ country: string; name: string; open_jobs: number; new_jobs: number[] }>;
+  /** null: Chambeando todavía no leía ningún portal del país ese día. */
+  countries: Array<{ country: string; name: string; open_jobs: number; new_jobs: Array<number | null> }>;
 };
 
 export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
@@ -36,14 +37,23 @@ export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
     (db.prepare("SELECT country, COUNT(*) AS n FROM jobs WHERE embedding IS NOT NULL GROUP BY 1").all() as Array<{ country: string; n: number }>)
       .map((r) => [r.country, r.n]),
   );
+  // Un portal cuenta desde el día en que Chambeando empezó a leerlo: de los días anteriores solo vería los avisos que
+  // siguen abiertos, y esos días quedarían cortos. Pasados los 45 días que se guardan los avisos, cuentan todos.
+  const since = `SELECT source, country, substr(MIN(first_seen_at), 1, 10) AS since FROM jobs GROUP BY 1, 2`;
+  const starts = new Map<string, string>();
+  for (const r of db.prepare(since).all() as Array<{ country: string; since: string }>) {
+    if (!starts.has(r.country) || r.since < starts.get(r.country)!) starts.set(r.country, r.since);
+  }
   const daily = db.prepare(
-    `SELECT country, day, COUNT(*) AS n FROM (SELECT country, ${JOB_DAY} AS day FROM jobs WHERE duplicate_of IS NULL)
-     WHERE day >= ? AND day <= ? GROUP BY 1, 2`,
+    `SELECT j.country, j.day, COUNT(*) AS n
+     FROM (SELECT source, country, ${JOB_DAY} AS day FROM jobs WHERE duplicate_of IS NULL) j JOIN (${since}) s USING (source, country)
+     WHERE j.day >= s.since AND j.day >= ? AND j.day <= ? GROUP BY 1, 2`,
   ).all(days[0]!, days.at(-1)!) as Array<{ country: string; day: string; n: number }>;
   const index = new Map(days.map((d, i) => [d, i]));
-  const countries = Object.entries(COUNTRIES).map(([country, name]) => ({
-    country, name, open_jobs: open.get(country) ?? 0, new_jobs: days.map(() => 0),
-  }));
+  const countries = Object.entries(COUNTRIES).map(([country, name]) => {
+    const start = starts.get(country);
+    return { country, name, open_jobs: open.get(country) ?? 0, new_jobs: days.map((d) => (start && d >= start ? 0 : null)) as Array<number | null> };
+  });
   for (const r of daily) {
     const c = countries.find((x) => x.country === r.country);
     const i = index.get(r.day);
