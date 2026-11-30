@@ -1,10 +1,12 @@
-# Chambeando
+# Hola Chamba
 
-Un agente de WhatsApp que busca trabajo por ti. La persona le cuenta qué estudia y qué busca; el agente revisa
+Chamba, un agente de WhatsApp que busca trabajo por ti. La persona le cuenta qué estudia y qué busca; el agente revisa
 cada hora los avisos nuevos de los portales de empleo de su país y le escribe cuando aparece uno que le sirve,
 con el link para postular. Pensado para quien busca su primer trabajo, una práctica o algo part-time.
 
-**https://chambeando.app** · Chile, México, Perú y Colombia · código abierto (MIT)
+**https://holachamba.com** · Chile, México, Perú y Colombia · código abierto (MIT)
+
+Antes se llamaba Chambeando: el repositorio, el workspace de Vatio y los nombres internos (`chambeando`) siguen así.
 
 El agente corre sobre [Vatio](https://vatio.ai), la plataforma para agentes siempre encendidos. Este repositorio es
 el backend que le da los avisos; la conversación, la memoria, WhatsApp y las pruebas del agente las pone Vatio.
@@ -28,7 +30,7 @@ flowchart LR
       R["Links /r/token<br/>cuentan clics"] --> DB
     end
     subgraph Vatio
-      A[Agente Chambeando]
+      A[Agente Chamba]
     end
     P1 & P2 & P3 --> I
     A -- llama --> T
@@ -71,7 +73,7 @@ sin cuenta ni contraseña) y `deliveries` (qué aviso se evaluó para quién, si
 
 ## Hecho con Vatio
 
-Chambeando es un agente siempre encendido: no espera a que le escriban. Encuentra algo nuevo y le escribe a la
+Chamba es un agente siempre encendido: no espera a que le escriban. Encuentra algo nuevo y le escribe a la
 persona, recuerda lo que busca entre conversaciones y aprende de lo que le dicen. Todo eso, salvo los avisos, lo
 pone [Vatio](https://vatio.ai):
 
@@ -243,9 +245,10 @@ cuenta queda igual. Cada pausa y reanudación queda en `user_events`, que se bor
 
 ## Feedback de las recomendaciones
 
-Cada link que recibe una persona pasa por `https://chambeando.app/r/<token>` (`PUBLIC_URL`) antes de llegar al
-portal, así que se cuenta quién abrió qué. En `chambeando.app` el worker de la landing le pasa esos pedidos al
-backend sin seguir la redirección; los links ya enviados con `chambeando.urcalab.com` siguen funcionando. El token sale de un HMAC del teléfono y el aviso, sin datos de la persona, y usa solo minúsculas sin
+Cada link que recibe una persona pasa por `https://holachamba.com/r/<token>` (`PUBLIC_URL`) antes de llegar al
+portal, así que se cuenta quién abrió qué. En `holachamba.com` el worker de la landing le pasa esos pedidos al
+backend sin seguir la redirección; los links ya enviados con `chambeando.app` o `chambeando.urcalab.com` siguen
+funcionando. El token sale de un HMAC del teléfono y el aviso, sin datos de la persona, y usa solo minúsculas sin
 caracteres ambiguos para que el agente lo copie bien. El agente además pregunta si el aviso sirvió y si la
 persona postuló. `GET /stats?days=7` (con la clave del backend) muestra el embudo completo por portal y los
 últimos motivos de "no me sirve".
@@ -272,12 +275,12 @@ uno. Un trigger impide editar filas; solo se borran las de más de 180 días (`A
 
 ## Cifras públicas
 
-`chambeando.app/analytics` muestra cuántas personas tienen la búsqueda activa y cuántos avisos vigentes hay, y los
+`holachamba.com/analytics` muestra cuántas personas tienen la búsqueda activa y cuántos avisos vigentes hay, y los
 avisos nuevos por día de los últimos 30 días en cada país. Lee `GET /analytics.json` (sin clave, con CORS abierto) cada
 30 segundos; el backend recalcula las cifras a lo más cada 30 segundos (`src/analytics.ts`). Solo hay agregados, y las
 personas van en total, no por país. El día de un aviso es el de su publicación en el portal (o el día en que apareció,
 si el portal no la da), y cada aviso cuenta una vez aunque esté en dos portales. Un portal cuenta desde el día en que
-Chambeando empezó a leerlo: de antes solo vería los avisos que siguen abiertos, y esos días quedarían cortos. Un país
+Chamba empezó a leerlo: de antes solo vería los avisos que siguen abiertos, y esos días quedarían cortos. Un país
 sin ningún portal todavía tiene esos días en `null`, no en cero.
 
 ## Correr
@@ -295,10 +298,11 @@ Hugging Face la primera vez y usa unos 550 MB de RAM.
 
 ## Despliegue
 
-La landing (`site/index.html`) la sirve un Worker de Cloudflare en `chambeando.app` (el dominio entero) y en la
-raíz de `chambeando.urcalab.com` (`landing/wrangler.jsonc`, desplegado por `.github/workflows/deploy-landing.yml`), así que las visitas a la
-página no llegan al droplet. El resto de las rutas (`/tools/*`, `/r/*`, `/health`, `/stats`, `/analytics.json`) van
-al backend; en `chambeando.app`, `/r/*` y `/analytics.json` los reenvía el worker.
+La landing (`site/index.html`) la sirve un Worker de Cloudflare en `holachamba.com` (el dominio entero;
+`landing/wrangler.jsonc`, desplegado por `.github/workflows/deploy-landing.yml`), así que las visitas a la página no
+llegan al droplet. El dominio anterior, `chambeando.app`, y las páginas de `chambeando.urcalab.com` redirigen a
+`holachamba.com`. El resto de las rutas (`/tools/*`, `/r/*`, `/health`, `/stats`, `/analytics.json`) van al backend;
+en `holachamba.com` y `chambeando.app`, `/r/*` y `/analytics.json` los reenvía el worker.
 
 Corre en un droplet compartido, detrás de kamal-proxy y Cloudflare, en https://chambeando.urcalab.com.
 `.github/workflows/deploy.yml` solo despliega, con Kamal, en cada push a main que toque el backend. Los tests corren
