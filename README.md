@@ -53,7 +53,7 @@ flowchart LR
 
 | Pieza | Dónde | Qué hace |
 |---|---|---|
-| Conectores | `src/sources/` | Jobint (Laborum, Bumeran), Computrabajo, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Magneto y Get on Board |
+| Conectores | `src/sources/` | Jobint (Laborum, Bumeran), Computrabajo, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Empleos Públicos, Magneto y Get on Board |
 | Ingesta | `src/ingest.ts` | Guarda los avisos nuevos, deduplica y calcula embeddings |
 | Embeddings | `src/embed.ts` | `multilingual-e5-small` en el mismo proceso, sin costo por llamada |
 | Match | `src/match.ts`, `src/llm.ts` | Filtros, similitud y juez (Claude Haiku vía OpenRouter) |
@@ -112,7 +112,7 @@ El servicio está abierto en **Chile, México, Perú y Colombia** (variable `COU
 
 | País | Portales |
 |---|---|
-| Chile | Computrabajo, Laborum, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Get on Board |
+| Chile | Computrabajo, Laborum, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Empleos Públicos, Get on Board |
 | México | Computrabajo, Bumeran, Get on Board |
 | Perú | Computrabajo, Bumeran, Get on Board |
 | Colombia | Computrabajo, Magneto, Get on Board |
@@ -127,7 +127,8 @@ persona sale del código de su número de WhatsApp.
 Computrabajo (`src/sources/computrabajo.ts`) no tiene API: se lee el HTML del listado de cada región,
 ordenado por fecha, y el detalle de cada aviso nuevo (JSON-LD, o el HTML si no lo trae). Es el conector más
 frágil: si el portal cambia su HTML, la corrida lo informa como error de esa fuente. Solo recorre rutas que
-su `robots.txt` permite. Los portales que prohíben el rastreo o lo bloquean no se incluyen. La lista de regiones por
+su `robots.txt` permite. Los portales que prohíben el rastreo o lo bloquean no se incluyen, salvo Empleos Públicos
+(más abajo). La lista de regiones por
 país está en `src/sources/computrabajo-regions.json` y se regenera con `node scripts/computrabajo-regions.ts`.
 
 Solo se recorren las regiones que piden las personas activas (`regionsFor`, con la misma regla del match): alguien
@@ -165,6 +166,21 @@ página sin nada nuevo. Solo sus avisos propios: las "ofertas externas" del busc
 sueldo viene como rango: va como texto al comienzo de la descripción (y en el mensaje), y `salary` guarda el tope,
 para que el filtro de sueldo mínimo descarte solo lo que ni en su tope alcanza.
 
+Empleos Públicos (`src/sources/empleospublicos.ts`, Chile) es el portal de la Dirección Nacional del Servicio Civil
+(DNSC) donde los servicios del Estado publican sus convocatorias: hospitales y servicios de salud, ministerios,
+servicios regionales. Casi ninguna está en los otros portales. Cada corrida lee entero el listado de las abiertas (unas
+300, en un pedido) del JSON que usa su propio buscador (`/apiConvocatorias.ashx`), y pide la ficha de cada convocatoria
+nueva, hasta 150 por corrida. De la ficha se guarda lo que dice del cargo y lo que exige (objetivo, formación,
+experiencia, funciones), con lo que exige primero porque el juez lee el comienzo; lo que es igual en todas (requisitos
+de la ley, etapas, documentos) no. Lo que ya pasó su fecha de cierre no se guarda, y lo que deja de aparecer en el
+listado se cerró y no se ofrece más. La renta viene bruta: va como "Sueldo bruto" al comienzo de la descripción y en
+`salary`. Solo se toman las convocatorias con ficha en el portal: las de difusión, JUNJI, el SII y la CMF llevan a
+otros sitios. Su robots.txt solo permite `/pub/`, donde están las fichas, y `/documentos/`, así que el listado queda
+fuera, y sus condiciones de uso piden autorización escrita de la DNSC para usar sus contenidos: se incluye igual, por
+decisión del proyecto, porque son convocatorias públicas del Estado. El índice de Trabaja en el Estado
+(`elastic.serviciocivil.cl`), que también es de la DNSC, no sirve en su lugar: dejó de recibir estas convocatorias en
+junio de 2026.
+
 Magneto (`src/sources/magneto.ts`, Colombia) es el portal de empleo de Comfama. No tiene API: su buscador es una
 página de Next.js que trae 20 avisos completos por página, del más nuevo al más viejo, dentro del payload de React
 Server Components (`self.__next_f.push`), con la descripción como fila de texto aparte. Las páginas van por ruta
@@ -173,10 +189,9 @@ el servidor lo ignora y responde siempre la primera. Si una primera página vien
 error de esa fuente, y si una página repite la anterior, lo anota y para. El contrato de aprendizaje (SENA) se marca como
 práctica, y el sueldo, si es rango, va como en la BNE.
 
-Se revisaron y no se incluyen: el Portal del Empleo de México, cuya búsqueda pide un hCaptcha; Empleos Públicos
-(Chile), cuyo robots.txt solo permite `/pub/` y el listado está fuera; elempleo.com (Colombia) y Firstjob, cuyos
-términos prohíben extraer avisos sin permiso escrito; OCC (México), que bloquea; LinkedIn e Indeed. Empleos Perú y
-Talento Perú no respondieron desde fuera de Perú.
+Se revisaron y no se incluyen: el Portal del Empleo de México, cuya búsqueda pide un hCaptcha; elempleo.com
+(Colombia) y Firstjob, cuyos términos prohíben extraer avisos sin permiso escrito; OCC (México), que bloquea;
+LinkedIn e Indeed. Empleos Perú y Talento Perú no respondieron desde fuera de Perú.
 
 `node src/cli.ts counts` muestra cuántos avisos declara cada portal; de ahí sale la tabla de la landing.
 

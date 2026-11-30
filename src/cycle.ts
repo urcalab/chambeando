@@ -8,6 +8,7 @@ import { fillRoleVectors, matchAll } from "./match.ts";
 import { notifyAll, vatioSender } from "./notify.ts";
 import { bne } from "./sources/bne.ts";
 import { chiletrabajos } from "./sources/chiletrabajos.ts";
+import { empleospublicos } from "./sources/empleospublicos.ts";
 import { COMPUTRABAJO_SITES, computrabajo, regionsFor, type Region } from "./sources/computrabajo.ts";
 import { getonboard } from "./sources/getonboard.ts";
 import { jobint } from "./sources/jobint.ts";
@@ -45,6 +46,7 @@ export function sources(db: DatabaseSync): Record<string, { source: Source; maxP
   if (isEnabled("CL")) all.trabajando = { source: trabajando, maxPages: config.trabajandoMaxPages };
   if (isEnabled("CL")) all.bne = { source: bne(), maxPages: config.bneMaxPages };
   if (isEnabled("CL")) all.chiletrabajos = { source: chiletrabajos(), maxPages: config.chiletrabajosMaxPages };
+  if (isEnabled("CL")) all.empleospublicos = { source: empleospublicos(), maxPages: config.empleospublicosMaxPages };
   if (isEnabled("CO")) all.magneto = { source: magneto(), maxPages: config.magnetoMaxPages };
   // Get on Board: avisos de tecnología, en todos los países abiertos.
   for (const country of ENABLED_COUNTRIES) {

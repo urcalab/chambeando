@@ -68,7 +68,7 @@ export function sameLocality(a: string[], b: string[]): boolean {
 }
 
 // Portales de un solo sitio: cada uno es su propio operador.
-const SINGLE_SITE = new Set(["trabajando", "bne", "magneto", "chiletrabajos"]);
+const SINGLE_SITE = new Set(["trabajando", "bne", "magneto", "chiletrabajos", "empleospublicos"]);
 
 /** "computrabajo-mx" -> "computrabajo"; los sitios Jobint (laborum, bumeran-*, multitrabajos, konzerta) comparten operador. */
 export function operatorOf(sourceKey: string): string {

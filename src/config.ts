@@ -44,6 +44,8 @@ export const config = {
    * final del día; desde ayer, unas 70, antes de las 2 de la mañana), con un tope de 200 detalles.
    */
   chiletrabajosMaxPages: int(env.CHILETRABAJOS_MAX_PAGES, 70),
+  /** Páginas de 500 convocatorias de Empleos Públicos (Chile); las abiertas caben en una. */
+  empleospublicosMaxPages: int(env.EMPLEOSPUBLICOS_MAX_PAGES, 3),
   /** Páginas de 20 avisos de Magneto (Colombia) en cada corrida; se para en la primera sin nada nuevo. */
   magnetoMaxPages: int(env.MAGNETO_MAX_PAGES, 25),
   /** Avisos que se evalúan con el modelo por usuario en cada corrida. */

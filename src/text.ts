@@ -12,12 +12,19 @@ export function slugify(s: string): string {
   return normalize(s).replace(/ /g, "-");
 }
 
-const ENTITIES: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+// Las tildes y eñes con nombre (&iacute; &Ntilde;) las escriben los editores viejos, como el de Empleos Públicos.
+const ACCENTED: Record<string, string> = { aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", uuml: "ü" };
+const ENTITIES: Record<string, string> = {
+  nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
+  ...Object.fromEntries(Object.entries(ACCENTED).flatMap(([k, v]) => [[k, v], [k[0]!.toUpperCase() + k.slice(1), v.toUpperCase()]])),
+  ordm: "º", ordf: "ª", deg: "°", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", laquo: "«", raquo: "»",
+  ndash: "–", mdash: "—", hellip: "…", bull: "•", middot: "·", iquest: "¿", iexcl: "¡",
+};
 
 /** Entidades HTML con nombre de uso común y todas las numéricas (&#xF3; &#243;). */
 export function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, code: string) => {
-    if (code[0] !== "#") return ENTITIES[code.toLowerCase()] ?? whole;
+    if (code[0] !== "#") return ENTITIES[code] ?? ENTITIES[code.toLowerCase()] ?? whole;
     const n = code[1]!.toLowerCase() === "x" ? Number.parseInt(code.slice(2), 16) : Number.parseInt(code.slice(1), 10);
     return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
   });

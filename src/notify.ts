@@ -14,7 +14,7 @@ const MODALITY_LABEL: Record<string, string | null> = { presencial: null, hibrid
 export const PORTALS: Record<string, string> = {
   computrabajo: "Computrabajo", laborum: "Laborum", bumeran: "Bumeran", multitrabajos: "Multitrabajos",
   konzerta: "Konzerta", trabajando: "Trabajando", getonboard: "Get on Board", bne: "la Bolsa Nacional de Empleo",
-  magneto: "Magneto", chiletrabajos: "Chiletrabajos",
+  magneto: "Magneto", chiletrabajos: "Chiletrabajos", empleospublicos: "Empleos Públicos",
 };
 
 /**

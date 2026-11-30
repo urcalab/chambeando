@@ -37,6 +37,10 @@ else if (cmd === "stats") {
   const { parseListing } = await import("./sources/chiletrabajos.ts");
   const { fetchText: getHtml } = await import("./sources/http.ts");
   out.chiletrabajos = parseListing(await getHtml("https://www.chiletrabajos.cl/encuentra-un-empleo")).total ?? Number.NaN;
+  // Empleos Públicos: las convocatorias abiertas con ficha en el portal (el total del listado suma las de otros sitios).
+  const { listingUrl: epListing, toListed } = await import("./sources/empleospublicos.ts");
+  const ep = (await fetchJson(epListing(1))) as { data: unknown[] };
+  out.empleospublicos = ep.data.map(toListed).filter(Boolean).length;
   // Magneto trae el total de avisos en el payload de su buscador ("cupos" es otra cosa: vacantes por aviso).
   const { rscPayload } = await import("./sources/magneto.ts");
   const m = rscPayload(await getHtml("https://www.magneto365.com/co/trabajos/buscar"));

@@ -24,10 +24,11 @@ import { toJob as trabajandoJob } from "../src/sources/trabajando.ts";
 import { bne, salaryOf, toJob as bneJob } from "../src/sources/bne.ts";
 import { magneto, listingUrl as magnetoUrl, parsePage as magnetoPage, toJob as magnetoJob } from "../src/sources/magneto.ts";
 import { chiletrabajos, listingUrl, parseListing as chiletrabajosListing, toJob as chiletrabajosJob } from "../src/sources/chiletrabajos.ts";
+import { empleospublicos, fichaUrl, isClosed, jornadaOf, salaryOf as epSalary, sourceIdOf, toJob as epJob, toListed } from "../src/sources/empleospublicos.ts";
 import type { NewJob } from "../src/sources/types.ts";
 import type { JobKind, Modality } from "../src/text.ts";
 import { createTools } from "../src/tools.ts";
-import { countryOfPhone, jobKind, localNow, modalityOf, normalizePhone, publishedAgo, regionKey, regionOf } from "../src/text.ts";
+import { countryOfPhone, decodeEntities, jobKind, localNow, modalityOf, normalizePhone, publishedAgo, regionKey, regionOf } from "../src/text.ts";
 
 test("regionKey reconoce los formatos de los dos portales", () => {
   assert.equal(regionKey("Providencia, Región Metropolitana"), "metropolitana");
@@ -1298,4 +1299,139 @@ test("Chiletrabajos: recorre todo el listado de hoy, salta lo conocido y respeta
     chiletrabajos({ get: async () => "<html>Access denied</html>", now: at10, pause })({ maxPages: 10, isKnown: () => false }),
     /no trae el listado/,
   );
+});
+
+// Una convocatoria del listado de Empleos Públicos (`/apiConvocatorias.ashx`), con sus campos tal como vienen.
+const epItem = (over: Record<string, unknown> = {}) => ({
+  "Ministerio": "Ministerio de Obras Públicas",
+  "Institución / Entidad": "Dirección de Vialidad / Dirección Regional de Vialidad Región Metropolitana de Santiago",
+  "Cargo": "OPERADOR(A) DE MAQUINARIA PESADA - CÓDIGO: ST-16-2270",
+  "Nº de Vacantes": "1",
+  "Área de Trabajo": "Area para cumplir misión institucional",
+  "Región": "Región Metropolitana de Santiago",
+  "Ciudad": "Puente Alto",
+  "Tipo de Vacante": "Contrata",
+  "Renta Bruta": "740559,00",
+  "Fecha Inicio": "30/11/2026 0:00:00",
+  "Fecha Cierre Convocatoria": "04/12/2026 23:59:00",
+  "url": "https://www.empleospublicos.cl/pub/convocatorias/convpostularavisoTrabajo.aspx?i=145105&c=0&j=0&tipo=convpostularavisoTrabajo",
+  "Tipo postulacion": "Postulacion en linea",
+  "Cargo Profesional": "Auxiliares",
+  "esPrimerEmpleo": false,
+  "TipoTxt": "Empleos P&uacute;blicos",
+  "Priorizado": "False",
+  "EstadoInferencia": "Abierta",
+  ...over,
+});
+
+// La ficha, acortada: las secciones del cargo, y las de siempre (condiciones generales, requisitos de la ley).
+const epFicha = `<html><head><script>var plantilla = "<h2>no es una sección</h2>";</script><style>h3 { color: red }</style></head><body>
+<div class="detail-template__hero-titleblock"><h1 id="detail-title"> <span id="lblAvisoTrabajo">OPERADOR(A) DE MAQUINARIA PESADA - CÓDIGO: ST-16-2270</span> </h1></div>
+<section class="detail-template-card"><div class="detail-template__module-head"><h2 id="otros-vacantes-title">Vacantes/Requisitos</h2></div>
+<div class="detail-template__subsection"><h3>Condiciones</h3><p><span style="font-size:12pt"><strong>Calidad Jur&iacute;dica o Contractual a Contrata, Estamento Auxiliar, Grado 19&ordm; EUS.</strong></span></p></div>
+<div class="detail-template__subsection"><h3>Condiciones Generales</h3><p>La Direcci&oacute;n de Vialidad ha adaptado los Procesos de Selecci&oacute;n.</p></div></section>
+<section><h2>Descripción del Cargo</h2>
+<div><h3>Funciones del Cargo</h3><ul><li>Inspeccionar y chequear los sistemas de la maquinaria.</li><li>Poner en funcionamiento la maquinaria.</li></ul></div>
+<div><h3>Objetivo del cargo</h3><p>Operar maquinaria pesada en faenas de conservaci&oacute;n de caminos.</p></div></section>
+<section><h2>Perfil de la Función</h2>
+<div><h3>Formación Educacional</h3><p>Licencia de Ense&ntilde;anza Media o equivalente.</p></div>
+<div><h3>Experiencia sector público / sector privado</h3><p>Experiencia laboral m&iacute;nima de 2&nbsp;a&ntilde;os.</p></div>
+<div><h3>Competencias</h3><p>ORIENTACIÓN AL CLIENTE</p></div></section>
+<h3>Requisitos Generales</h3><p>Requisitos exigidos para ingresar a la Administraci&oacute;n P&uacute;blica.</p>
+</body></html>`;
+
+test("Empleos Públicos: convierte una convocatoria con lo que dice de ella su ficha", () => {
+  const listed = toListed(epItem())!;
+  const job = epJob(listed, epFicha);
+  assert.equal(job.id, "empleospublicos:145105");
+  assert.equal(job.url, "https://www.empleospublicos.cl/pub/convocatorias/convpostularavisoTrabajo.aspx?i=145105&c=0&j=0&tipo=convpostularavisoTrabajo");
+  assert.deepEqual([job.source, job.country, job.title], ["empleospublicos", "CL", "OPERADOR(A) DE MAQUINARIA PESADA - CÓDIGO: ST-16-2270"]);
+  assert.equal(job.company, "Dirección de Vialidad / Dirección Regional de Vialidad Región Metropolitana de Santiago");
+  assert.deepEqual([job.location, job.region], ["Puente Alto, Región Metropolitana de Santiago", "metropolitana"]);
+  assert.deepEqual([job.salary, job.job_type, job.published_at], [740559, "Contrata", "2026-11-30"]);
+  // Lo que exige va antes que las funciones; lo que es igual en todas las fichas no va.
+  assert.equal(job.description, [
+    "Sueldo bruto: $740.559.\nContrata · Auxiliares. Postulación hasta el 04/12/2026 a las 23:59.",
+    "Objetivo del cargo:\nOperar maquinaria pesada en faenas de conservación de caminos.",
+    "Formación Educacional:\nLicencia de Enseñanza Media o equivalente.",
+    "Experiencia sector público / sector privado:\nExperiencia laboral mínima de 2 años.",
+    "Funciones del Cargo:\nInspeccionar y chequear los sistemas de la maquinaria.\nPoner en funcionamiento la maquinaria.",
+    "Condiciones:\nCalidad Jurídica o Contractual a Contrata, Estamento Auxiliar, Grado 19º EUS.",
+  ].join("\n\n"));
+  // El mensaje muestra la renta como bruta.
+  assert.equal(salaryLine(job), "Sueldo bruto: $740.559.");
+
+  // Sin renta, en varias regiones, sin experiencia, de jornada parcial y con una ficha que no trae las secciones.
+  const other = epJob(toListed(epItem({
+    "Cargo": "Médico Cirujano Oftalmólogo 22hrs.", "Renta Bruta": "0,00", "Región": "Varias Regiones", "Ciudad": "Ciudades indicadas",
+    "Institución / Entidad": "Defensoría Penal Pública / ", "Área de Trabajo": "Salud", "esPrimerEmpleo": true,
+  }))!, "<html>otra cosa</html>");
+  assert.deepEqual([other.salary, other.region, other.company], [null, null, "Defensoría Penal Pública"]);
+  assert.equal(jobKind(other.job_type, other.title), "part_time");
+  assert.equal(other.description, "Contrata · Auxiliares · Salud. Postulación hasta el 04/12/2026 a las 23:59. No pide experiencia.");
+  for (const [name, key] of [["Región del Libertador Gral. Bernardo O’Higgins", "ohiggins"], ["Región de Aysén del General Carlos Ibáñez del Campo", "aysen"],
+    ["Región de Magallanes y de la Antártica Chilena", "magallanes"], ["Región de Arica y Parinacota", "arica"], ["Región de Ñuble", "nuble"]]) {
+    assert.equal(epJob(toListed(epItem({ "Región": name }))!, "").region, key, name);
+  }
+
+  // Solo convocatorias con ficha en el portal: las de difusión llevan a otros sitios.
+  assert.equal(toListed(epItem({ url: "https://postulaciones.carabineros.cl/", TipoTxt: "DIFUSION" })), null);
+  assert.equal(toListed(epItem({ Cargo: " " })), null);
+  assert.equal(sourceIdOf("https://www.empleospublicos.cl/pub/convocatorias/convpostularjefedpto.aspx?i=3562&c=4056&j=0&tipo=convpostularjefedpto"), "jefedpto-3562");
+  assert.equal(sourceIdOf("https://www.empleospublicos.cl/pub/convocatorias/convFicha.aspx?i=145244&c=0&j=0&tipo=avisopizarronficha"), "145244");
+  assert.equal(sourceIdOf("no es un link"), null);
+  // El aviso de pizarrón está dentro de un iframe.
+  assert.equal(fichaUrl("https://www.empleospublicos.cl/pub/convocatorias/convFicha.aspx?i=145244&c=0&j=0&tipo=avisopizarronficha"),
+    "https://www.empleospublicos.cl/pub/convocatorias/avisopizarronficha.aspx?i=145244");
+
+  assert.equal(jornadaOf("ADMINISTRATIVO(A) 44 HRS (3 VACANTES)"), "Jornada completa");
+  assert.equal(jornadaOf("Médico Hematólogo 11 horas"), "Tiempo parcial (11 horas)");
+  assert.equal(jornadaOf("Médico Anestesiólogo 22-33-44hrs."), null);
+  assert.equal(jornadaOf("Profesional Ley 19.664, año 2026"), null);
+  assert.deepEqual([epSalary("1545167,00"), epSalary("1,00"), epSalary(undefined)], [1545167, null, null]);
+
+  // Cierra a la hora que dice, en la hora de Chile (las 12:00 del 30 de noviembre).
+  const noon = new Date("2026-11-30T15:00:00Z");
+  assert.equal(isClosed(toListed(epItem({ "Fecha Cierre Convocatoria": "30/11/2026 12:00:00" }))!, noon), true);
+  assert.equal(isClosed(toListed(epItem({ "Fecha Cierre Convocatoria": "30/11/2026 16:00:00" }))!, noon), false);
+  assert.equal(isClosed(toListed(epItem({ "Fecha Cierre Convocatoria": "" }))!, noon), false);
+  assert.equal(decodeEntities("Ense&ntilde;anza, CAP&Iacute;TULO 2&ordm; &ldquo;Contrata&rdquo; &foo;"), "Enseñanza, CAPÍTULO 2º “Contrata” &foo;");
+});
+
+test("Empleos Públicos: recorre el listado entero, trae las fichas nuevas y dice cuáles siguen abiertas", async () => {
+  const url = (i: number, tipo = "convpostularavisoTrabajo") =>
+    `https://www.empleospublicos.cl/pub/convocatorias/${tipo === "avisopizarronficha" ? "convFicha" : tipo}.aspx?i=${i}&c=0&j=0&tipo=${tipo}`;
+  const listing: Record<number, unknown> = {
+    1: { total: 5, data: [epItem({ url: url(1) }), epItem({ url: url(2, "avisopizarronficha") }), epItem({ url: "https://postulaciones.carabineros.cl/", TipoTxt: "DIFUSION" })] },
+    2: { total: 5, data: [epItem({ url: url(3), "Fecha Cierre Convocatoria": "20/11/2026 17:00:00" }), epItem({ url: url(4) })] },
+  };
+  const urls: string[] = [];
+  const getJson = async (u: string) => (urls.push(u), listing[Number(new URL(u).searchParams.get("page"))]);
+  const getHtml = async (u: string) => {
+    urls.push(u);
+    if (u.includes("i=4&")) throw new Error("503");
+    return epFicha;
+  };
+  const opts = { getJson, getHtml, now: () => new Date("2026-11-30T15:00:00Z"), pause: async () => {} };
+  const run = await empleospublicos(opts)({ maxPages: 3, isKnown: (id) => id === "empleospublicos:1" });
+  // El 1 ya se conocía, el 3 cerró el 20, el de Carabineros no tiene ficha en el portal y la ficha del 4 no respondió.
+  assert.deepEqual(run.jobs.map((j) => j.id), ["empleospublicos:2"]);
+  assert.deepEqual([run.invalid, run.pages], [1, 2]);
+  // Con el listado entero se sabe qué sigue abierto: el 3 no, aunque el listado lo traiga.
+  assert.deepEqual(run.listed, ["empleospublicos:1", "empleospublicos:2", "empleospublicos:4"]);
+  assert.equal(urls[0], "https://www.empleospublicos.cl/apiConvocatorias.ashx?page=1&pageSize=500&status=Abierta&sort=recent");
+  assert.ok(urls.includes("https://www.empleospublicos.cl/pub/convocatorias/avisopizarronficha.aspx?i=2"));
+  assert.equal(run.note, "3 abiertas con ficha en el portal, de 5");
+
+  // Con tope, lo que falta queda para la próxima corrida.
+  const capped = await empleospublicos({ ...opts, maxDetails: 1 })({ maxPages: 3, isKnown: () => false });
+  assert.deepEqual(capped.jobs.map((j) => j.id), ["empleospublicos:1"]);
+  assert.match(capped.note!, /tope de 1 fichas, 2 quedan para la próxima corrida/);
+  // Sin recorrer todo, no se sabe qué se cerró.
+  const partial = await empleospublicos(opts)({ maxPages: 1, isKnown: () => true });
+  assert.equal(partial.listed, undefined);
+  assert.match(partial.note!, /listado incompleto \(3 de 5\)/);
+  // Un listado vacío es un cambio de la API: tomarlo como entero cerraría todo.
+  await assert.rejects(empleospublicos({ ...opts, getJson: async () => ({ total: 0, data: [] }) })({ maxPages: 3, isKnown: () => false }), /no trae convocatorias/);
+  assert.ok(sources(openDb(":memory:")).empleospublicos);
 });
