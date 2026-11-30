@@ -341,8 +341,19 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <h2>Contacto</h2>
       <p>¿Quieres un agente así para tu negocio? Escríbeme a <a href="mailto:ivan@urcalab.com" data-umami-event="email">ivan@urcalab.com</a></p>
     </div>
-    <p class="legal">Chambeando es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>, hecho con <a href="https://vatio.ai/?utm_source=chambeando&amp;utm_medium=footer" target="_blank" rel="noopener" data-umami-event="vatio">Vatio</a>.</p>
+    <p class="legal">Chambeando es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>.</p>
   </div>
+  <script>
+  // Para quien abra la consola: el repositorio, y con qué está hecho el agente.
+  console.log(
+    "%cChambeando%c es de código abierto: https://github.com/urcalab/chambeando\n\n" +
+      "El agente corre sobre Vatio, la plataforma para agentes siempre encendidos (WhatsApp, web y apps).\n" +
+      "Para construir uno desde tu coding agent: claude mcp add --transport http vatio https://vatio.ai/mcp\n" +
+      "Más en https://vatio.ai",
+    "background:#ffd94a;color:#12241f;font-weight:800;padding:2px 6px;border-radius:3px",
+    "font-weight:400",
+  );
+  </script>
 </footer>
 
 <script>
