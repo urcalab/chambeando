@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  Fuente de brand/whatsapp-perfil.png, la foto de perfil del número de WhatsApp (640x640; WhatsApp la recorta en un
+  círculo, así que el texto queda lejos de las esquinas). Se sube a mano en el WhatsApp Manager de Meta.
+  Para regenerarla, con Chrome instalado:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+      --user-data-dir="$(mktemp -d)" --window-size=640,640 --virtual-time-budget=8000 \
+      --screenshot=brand/whatsapp-perfil.png brand/whatsapp-perfil.html
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap">
+<style>
+* { margin: 0; box-sizing: border-box; }
+html, body { width: 640px; height: 640px; overflow: hidden; }
+body { background: #ffd94a; color: #12241f; display: grid; place-items: center; }
+p { display: grid; justify-items: center; font: 800 138px/0.9 "Bricolage Grotesque", sans-serif; letter-spacing: -0.035em; padding-bottom: 14px; }
+</style>
+</head>
+<body>
+<p><span>Hola</span><span>Chamba</span></p>
+</body>
+</html>
