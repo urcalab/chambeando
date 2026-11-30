@@ -1457,12 +1457,12 @@ test("tres mensajes automáticos sin respuesta: al cuarto día avisa la pausa, y
   db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'a', 1, 'pending', ?)").run(phone, now());
   // La ventana de 24 h está cerrada: sale la plantilla y el aviso sigue pendiente.
   let nextId = 200;
-  const sent: Array<{ text: string; template?: string }> = [];
+  const sent: Array<{ text: string; template?: string; key: string }> = [];
   let optedOut = false;
   const send: Sender = async (m) => {
     if (optedOut) return { status: 403, code: "opted_out" };
     if (!m.template) return { status: 409, code: "outside_window" };
-    sent.push({ text: m.text, template: m.template.name });
+    sent.push({ text: m.text, template: m.template.name, key: m.key });
     return { status: 202, id: nextId++ };
   };
   const answered = new Set<number>();
@@ -1478,6 +1478,8 @@ test("tres mensajes automáticos sin respuesta: al cuarto día avisa la pausa, y
 
   for (const d of [1, 2, 3]) assert.equal((await day(d)).template, 1);
   assert.equal(user().unanswered, 3);
+  // Los mismos avisos siguen pendientes, pero cada día es otro mensaje para Vatio: con la misma clave daba un 409.
+  assert.equal(new Set(sent.map((m) => m.key)).size, 3);
   // Al cuarto día, en vez de otro mensaje con avisos, el de la pausa, con su propia plantilla.
   const fourth = await day(4);
   assert.deepEqual([fourth.paused, fourth.template], [1, 0]);

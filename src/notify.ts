@@ -179,7 +179,7 @@ export async function notifyAll(
       .slice(0, config.maxJobsPerMessage);
     if (!jobs.length) continue;
     try {
-      const result = await sendTo(db, user, jobs, send);
+      const result = await sendTo(db, user, jobs, send, opts.at);
       out[result]++;
       if (result !== "failed") {
         db.prepare("UPDATE users SET unanswered = ? WHERE phone = ?").run(answered === null ? unanswered : unanswered + 1, phone);
@@ -254,10 +254,13 @@ export function markSent(db: DatabaseSync, phone: string, jobIds: string[]): voi
   for (const id of jobIds) stmt.run(phone, id, linkToken(phone, id), t, t);
 }
 
-async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender): Promise<SendResult> {
+async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender, at = new Date()): Promise<SendResult> {
   const total = (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(user.phone) as { n: number }).n;
   const text = formatMessage(jobs, user.phone, total - jobs.length);
-  const key = createHash("sha256").update(`${user.phone}|${jobs.map((j) => j.id).join(",")}`).digest("hex").slice(0, 32);
+  // La clave cambia cada día: con la ventana cerrada los avisos siguen pendientes, y la plantilla de mañana con los mismos
+  // avisos, que dice otro total, con la clave de hoy era un 409 idempotency_conflict, y nunca salía.
+  const day = localNow(user.country, at).date;
+  const key = createHash("sha256").update(`${user.phone}|${day}|${jobs.map((j) => j.id).join(",")}`).digest("hex").slice(0, 32);
 
   const first = await send({ to: user.phone, text, key });
   if (first.status === 200 || first.status === 202) {
