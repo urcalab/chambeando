@@ -2,8 +2,9 @@
 // (src/index.js), sin pasar por el droplet.
 // - chambeando.app y www.chambeando.app: el dominio entero es la landing. Los registros DNS de la zona (importados
 //   de Vercel) solo hacen que el tráfico pase por Cloudflare: el worker responde todo y nunca llega a ese origen.
-// - chambeando.urcalab.com: solo las páginas y las imágenes de site/; los links de avisos (/r/...), /health y las
-//   herramientas de Vatio (/tools/...) siguen yendo al backend. Un archivo nuevo en site/ necesita su ruta aquí.
+// - chambeando.urcalab.com: solo las páginas y las imágenes de site/; los links de avisos (/r/...), /health, las
+//   herramientas de Vatio (/tools/...) y las cifras de /analytics (/analytics.json) siguen yendo al backend. Un archivo
+//   nuevo en site/ necesita su ruta aquí.
 // Lo despliega .github/workflows/deploy-landing.yml en cada cambio de site/ o de este archivo.
 {
   "name": "chambeando-landing",
@@ -23,6 +24,7 @@
     { "pattern": "chambeando.urcalab.com/", "zone_name": "urcalab.com" },
     { "pattern": "chambeando.urcalab.com/terminos", "zone_name": "urcalab.com" },
     { "pattern": "chambeando.urcalab.com/como-funciona", "zone_name": "urcalab.com" },
+    { "pattern": "chambeando.urcalab.com/analytics", "zone_name": "urcalab.com" },
     { "pattern": "chambeando.urcalab.com/og.png", "zone_name": "urcalab.com" },
     { "pattern": "chambeando.urcalab.com/favicon-32.png", "zone_name": "urcalab.com" },
     { "pattern": "chambeando.urcalab.com/apple-touch-icon.png", "zone_name": "urcalab.com" },

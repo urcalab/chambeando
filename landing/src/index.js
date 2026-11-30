@@ -36,6 +36,7 @@ export function personalize(html, country) {
 // Los links de los avisos (/r/<token>) los atiende el backend: cuenta el clic y redirige al portal. En chambeando.app
 // el worker responde todo el dominio, así que se los pasa sin seguir la redirección (el navegador va directo al
 // portal). En chambeando.urcalab.com el worker no tiene la ruta /r/ y el pedido llega al backend por su cuenta.
+// Lo mismo con /analytics.json, las cifras que muestra /analytics.
 export const BACKEND = "https://chambeando.urcalab.com";
 
 /** El pedido de un link de aviso, para el backend: solo las cabeceras que sirven y la IP de quien hizo clic. */
@@ -54,7 +55,7 @@ export function toBackend(request) {
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
-    if (pathname.startsWith("/r/")) return fetch(toBackend(request));
+    if (pathname.startsWith("/r/") || pathname === "/analytics.json") return fetch(toBackend(request));
     const res = await env.ASSETS.fetch(request);
     const type = res.headers.get("content-type") ?? "";
     if (pathname !== "/" || !res.ok || !type.includes("text/html")) return res;

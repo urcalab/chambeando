@@ -267,6 +267,15 @@ Cada llamada a la API (herramientas, consola, estadísticas, links `/r/`) queda 
 ruta, respuesta, duración, quién llamó (`backend`, `admin` o `anon`), IP y el hash del teléfono si la llamada trae
 uno. Un trigger impide editar filas; solo se borran las de más de 180 días (`API_LOG_RETENTION_DAYS`).
 
+## Cifras públicas
+
+`chambeando.app/analytics` muestra cuántas personas tienen la búsqueda activa y cuántos avisos vigentes hay, y los
+avisos nuevos por día de los últimos 30 días en cada país. Lee `GET /analytics.json` (sin clave, con CORS abierto) cada
+30 segundos; el backend recalcula las cifras a lo más cada 30 segundos (`src/analytics.ts`). Solo hay agregados, y las
+personas van en total, no por país. El día de un aviso es el de su publicación en el portal (o el día en que apareció,
+si el portal no la da), así que una fuente nueva no amontona en su primer día los avisos que ya estaban; cada aviso
+cuenta una vez aunque esté en dos portales.
+
 ## Correr
 
     cp .env.example .env    # completar
@@ -278,14 +287,14 @@ uno. Un trigger impide editar filas; solo se borran las de más de 180 días (`A
 Node 22.18 o superior (TypeScript sin compilar, SQLite incluido). El modelo de embeddings se descarga de
 Hugging Face la primera vez y usa unos 550 MB de RAM.
 
-`GET /health` responde sin clave. `POST /run` fuerza una corrida.
+`GET /health` y `GET /analytics.json` responden sin clave. `POST /run` fuerza una corrida.
 
 ## Despliegue
 
 La landing (`site/index.html`) la sirve un Worker de Cloudflare en `chambeando.app` (el dominio entero) y en la
 raíz de `chambeando.urcalab.com` (`landing/wrangler.jsonc`, desplegado por `.github/workflows/deploy-landing.yml`), así que las visitas a la
-página no llegan al droplet. El resto de las rutas (`/tools/*`, `/r/*`, `/health`, `/stats`) van al backend; en
-`chambeando.app`, `/r/*` lo reenvía el worker.
+página no llegan al droplet. El resto de las rutas (`/tools/*`, `/r/*`, `/health`, `/stats`, `/analytics.json`) van
+al backend; en `chambeando.app`, `/r/*` y `/analytics.json` los reenvía el worker.
 
 Corre en un droplet compartido, detrás de kamal-proxy y Cloudflare, en https://chambeando.urcalab.com.
 `.github/workflows/deploy.yml` solo despliega, con Kamal, en cada push a main que toque el backend. Los tests corren
@@ -299,7 +308,8 @@ unos 780 MB.
 
 ## Landing
 
-`site/` es estática, sin build: `index.html`, `terminos.html`, `como-funciona.html` (cómo se eligen los avisos, con un mapa interactivo del parecido) y las imágenes. La publica un Worker de Cloudflare
+`site/` es estática, sin build: `index.html`, `terminos.html`, `como-funciona.html` (cómo se eligen los avisos, con un
+mapa interactivo del parecido), `analytics.html` (las cifras públicas) y las imágenes. La publica un Worker de Cloudflare
 (`landing/`) que en la portada pone primero el país de quien visita, usa una ciudad de ese país en el chat de
 ejemplo y muestra el precio del plan Pro en su moneda. El botón de WhatsApp se activa con el número del agente en
 `WHATSAPP_NUMBER`, al final de `index.html`; mientras esté vacío dice "Muy pronto". Las visitas se miden con Umami.

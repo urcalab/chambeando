@@ -8,6 +8,7 @@ import { config } from "../src/config.ts";
 import { fromBlob, getUser, now, openDb, pauseUser, toBlob } from "../src/db.ts";
 import { linkToken, recordClick, stats } from "../src/feedback.ts";
 import { createAdmin, maskPhone, phoneId } from "../src/admin.ts";
+import { ANALYTICS_DAYS, publicStats } from "../src/analytics.ts";
 import { createApp } from "../src/server.ts";
 import type { AddressInfo } from "node:net";
 import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WORDS, sameLocality, sharedWords } from "../src/ingest.ts";
@@ -1541,3 +1542,55 @@ test("tres mensajes automáticos sin respuesta: al cuarto día avisa la pausa, y
   assert.equal(events().length, 0);
 });
 
+
+test("analytics: cifras públicas por país, por día de publicación, sin duplicados ni el día en curso", async () => {
+  const db = openDb(":memory:");
+  const at = new Date("2026-11-30T15:00:00Z");
+  const job = async (id: string, country: "CL" | "MX" | "PE" | "CO", seen: string, published: string | null, set = "") => {
+    await addJob(db, { id, title: `Aviso ${id}`, country }, seen);
+    db.prepare(`UPDATE jobs SET published_at = ? ${set} WHERE id = ?`).run(published, id);
+  };
+  await job("a", "CL", "2026-11-25T12:00:00Z", "2026-11-20 10:00");
+  await job("b", "CL", "2026-11-29T05:00:00Z", null); // sin fecha: el día en que apareció
+  await job("c", "CL", "2026-11-28T12:00:00Z", "2026-12-05"); // fecha después de verlo: el día en que apareció
+  await job("d", "CL", "2026-11-27T12:00:00Z", "2026-11-20", ", duplicate_of = 'a', embedding = NULL");
+  await job("e", "MX", "2026-11-12T12:00:00Z", "2026-11-10T08:00:00.000Z", ", embedding = NULL"); // cerrado: cuenta el día, no sigue vigente
+  await job("f", "PE", "2026-11-30T09:00:00Z", "2026-11-30"); // hoy: todavía no
+  await job("g", "CO", "2026-11-01T12:00:00Z", "2026-10-01"); // antes de la ventana
+  const user = db.prepare("INSERT INTO users (phone, country, summary, active, matched_until, created_at, updated_at) VALUES (?, 'CL', 'x', ?, ?, ?, ?)");
+  for (const [phone, active] of [["+56911111111", 1], ["+56922222222", 1], ["+56933333333", 0]] as const) user.run(phone, active, now(), now(), now());
+
+  const s = publicStats(db, at);
+  assert.equal(s.days.length, ANALYTICS_DAYS);
+  assert.equal(s.days[0], "2026-10-31");
+  assert.equal(s.days.at(-1), "2026-11-29");
+  assert.equal(s.people, 2);
+  assert.equal(s.open_jobs, 5); // a, b, c, f, g
+  const by = Object.fromEntries(s.countries.map((c) => [c.country, c]));
+  assert.deepEqual(Object.keys(by), ["CL", "MX", "PE", "CO"]);
+  assert.equal(by.CL!.open_jobs, 3);
+  assert.equal(by.MX!.open_jobs, 0);
+  const day = (c: string, d: string) => by[c]!.new_jobs[s.days.indexOf(d)];
+  assert.equal(day("CL", "2026-11-20"), 1);
+  assert.equal(day("CL", "2026-11-29"), 1);
+  assert.equal(day("CL", "2026-11-28"), 1);
+  assert.equal(day("MX", "2026-11-10"), 1);
+  assert.equal(by.CL!.new_jobs.reduce((a, b) => a + b, 0), 3);
+  assert.equal(by.PE!.new_jobs.reduce((a, b) => a + b, 0), 0);
+  assert.equal(by.CO!.new_jobs.reduce((a, b) => a + b, 0), 0);
+
+  // Sin clave, legibles desde otro sitio, y sin llenar el registro de llamadas.
+  const server = createApp(db, fakeEmbed, "k", null, "").listen(0);
+  try {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/analytics.json`);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("access-control-allow-origin"), "*");
+    const body = await res.json();
+    assert.equal(body.people, 2);
+    assert.equal(body.open_jobs, 5);
+    assert.equal(JSON.stringify(body).includes("+569"), false);
+  } finally {
+    server.close();
+  }
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM api_log WHERE path LIKE '/analytics%'").get() as { n: number }).n, 0);
+});

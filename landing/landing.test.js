@@ -60,3 +60,19 @@ test("cada página de site/ tiene su ruta en chambeando.urcalab.com y un link de
     if (path !== "/") assert.match(html, new RegExp(`href="${path}"`), `la portada no tiene link a ${path}`);
   }
 });
+
+test("las cifras de /analytics se piden al backend", async () => {
+  const original = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (req) => {
+    seen.push(req);
+    return new Response("{}", { headers: { "content-type": "application/json" } });
+  };
+  try {
+    const res = await worker.fetch(new Request("https://chambeando.app/analytics.json"), { ASSETS: { fetch: () => assert.fail("no es parte de la landing") } });
+    assert.equal(res.status, 200);
+    assert.equal(seen[0].url, "https://chambeando.urcalab.com/analytics.json");
+  } finally {
+    globalThis.fetch = original;
+  }
+});

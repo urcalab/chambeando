@@ -9,6 +9,7 @@ import { openDb } from "./db.ts";
 import { llmJudge, type Judge } from "./llm.ts";
 import { localEmbedder, type Embedder } from "./embed.ts";
 import { createAdmin, logCall } from "./admin.ts";
+import { publicStats } from "./analytics.ts";
 import { recordClick, stats } from "./feedback.ts";
 import { normalizePhone } from "./text.ts";
 import { ToolError, createProfileSaver, createTools, preferencesOf, type ToolHooks } from "./tools.ts";
@@ -68,13 +69,15 @@ export function createApp(
   const tools = createTools(db, embed, judge, hooks);
   const saveProfile = createProfileSaver(db, embed, hooks);
   const admin = createAdmin(db);
+  // Las cifras públicas se calculan a lo más cada 30 segundos, por mucho que se pidan.
+  let analytics: { at: number; body: string } | null = null;
   return createServer(async (req, res) => {
     const started = performance.now();
     const url = new URL(req.url ?? "/", "http://x");
     const path = url.pathname;
     // Para el registro forense: quién llamó y, si la llamada trae un teléfono, a quién se refiere.
     const audit: { caller: string; phone: string | null; error: string | null; skip: boolean } = {
-      caller: "anon", phone: null, error: null, skip: path === "/health" || path === "/" || path === "/index.html",
+      caller: "anon", phone: null, error: null, skip: path === "/health" || path === "/" || path === "/index.html" || path === "/analytics.json",
     };
     res.on("finish", () => {
       if (audit.skip) return;
@@ -93,6 +96,14 @@ export function createApp(
       if (req.method === "GET" && path === "/health") {
         const count = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
         return send(res, 200, { ok: true, jobs: count("jobs"), users: count("users") });
+      }
+      // Las cifras de chambeando.app/analytics: públicas, y cualquiera las puede leer desde otro sitio.
+      if ((req.method === "GET" || req.method === "HEAD") && path === "/analytics.json") {
+        if (!analytics || Date.now() - analytics.at > 30_000) analytics = { at: Date.now(), body: JSON.stringify(publicStats(db)) };
+        res.writeHead(200, {
+          "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=30", "access-control-allow-origin": "*",
+        });
+        return res.end(req.method === "HEAD" ? undefined : analytics.body);
       }
       // Links de los avisos: públicos, cuentan el clic y redirigen al portal.
       const token = req.method === "GET" ? path.match(/^\/r\/([A-Za-z0-9_-]{1,32})$/)?.[1] : undefined;
