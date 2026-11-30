@@ -1,8 +1,8 @@
 // Sirve site/ y, en la portada, adapta lo que depende del país del visitante (request.cf.country,
 // que Cloudflare resuelve por IP): el país primero en la tabla de fuentes, la ciudad del chat de ejemplo
-// y el precio de Chambeando Pro. La URL es la misma para todos.
+// y el precio de Chamba Pro. La URL es la misma para todos.
 
-// Precio de Chambeando Pro: unos 5 USD llevados a un precio redondo en cada moneda
+// Precio de Chamba Pro: unos 5 USD llevados a un precio redondo en cada moneda
 // (tipo de cambio del 22-11-2026: CLP 1.014, MXN 19,1, PEN 3,44, COP 3.342 por dólar).
 export const GEO = {
   CL: { name: "Chile", city: "Santiago", place: "Providencia, Región Metropolitana", price: "$4.990" },
@@ -33,9 +33,14 @@ export function personalize(html, country) {
   return out;
 }
 
-// Los links de los avisos (/r/<token>) los atiende el backend: cuenta el clic y redirige al portal. En chambeando.app
+// La landing vive en holachamba.com. Los dominios de antes (chambeando.app, www.chambeando.app, las páginas de
+// chambeando.urcalab.com) y www.holachamba.com redirigen ahí con la misma ruta.
+export const HOME = "https://holachamba.com";
+
+// Los links de los avisos (/r/<token>) los atiende el backend: cuenta el clic y redirige al portal. En holachamba.com
 // el worker responde todo el dominio, así que se los pasa sin seguir la redirección (el navegador va directo al
-// portal). En chambeando.urcalab.com el worker no tiene la ruta /r/ y el pedido llega al backend por su cuenta.
+// portal). Los links ya enviados con chambeando.app siguen igual, sin pasar por la redirección a holachamba.com.
+// En chambeando.urcalab.com el worker no tiene la ruta /r/ y el pedido llega al backend por su cuenta.
 // Lo mismo con /analytics.json, las cifras que muestra /analytics.
 export const BACKEND = "https://chambeando.urcalab.com";
 
@@ -54,8 +59,10 @@ export function toBackend(request) {
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
     if (pathname.startsWith("/r/") || pathname === "/analytics.json") return fetch(toBackend(request));
+    if (url.origin !== HOME) return Response.redirect(HOME + pathname + url.search, 301);
     const res = await env.ASSETS.fetch(request);
     const type = res.headers.get("content-type") ?? "";
     if (pathname !== "/" || !res.ok || !type.includes("text/html")) return res;

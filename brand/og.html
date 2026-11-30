@@ -1,0 +1,47 @@
+<!doctype html>
+<!--
+  Fuente de site/og.png, la imagen que se ve al compartir un link de holachamba.com (1200x630).
+  Para regenerarla, con Chrome instalado:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+      --user-data-dir="$(mktemp -d)" --window-size=1200,630 --virtual-time-budget=8000 \
+      --screenshot=site/og.png brand/og.html
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root { --paper: #f2f5f1; --ink: #12241f; --muted: #54655f; --line: #d5ddd7; --marker: #ffd94a; --chat: #e6ebe3; --out: #d6f3c4; }
+* { box-sizing: border-box; margin: 0; }
+html, body { width: 1200px; height: 630px; overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font-family: "Instrument Sans", sans-serif; -webkit-font-smoothing: antialiased; position: relative; }
+.left { position: absolute; left: 72px; top: 82px; width: 600px; }
+.tags { display: flex; align-items: center; gap: 16px; }
+.brand { font: 800 32px/1 "Bricolage Grotesque", sans-serif; letter-spacing: -0.02em; background: var(--marker); padding: 9px 13px 10px; border-radius: 6px; }
+.free { font: 600 23px/1 "Instrument Sans", sans-serif; border: 2px solid var(--ink); border-radius: 999px; padding: 11px 16px; }
+h1 { margin-top: 32px; font: 800 86px/0.98 "Bricolage Grotesque", sans-serif; letter-spacing: -0.035em; }
+h1 mark { background: var(--marker); color: inherit; padding: 0 10px; margin-left: -10px; }
+.lede { margin-top: 34px; font-size: 27px; line-height: 1.36; color: var(--muted); }
+.foot { position: absolute; left: 72px; bottom: 44px; font: 600 21px/1 "Instrument Sans", sans-serif; color: var(--muted); }
+.foot b { color: var(--ink); }
+.phone { position: absolute; left: 700px; top: 160px; width: 430px; background: var(--chat); border: 1px solid var(--line); border-radius: 28px; padding: 24px 22px; transform: rotate(1.6deg); box-shadow: 0 26px 44px -26px rgb(18 36 31 / 0.4); display: flex; flex-direction: column; gap: 14px; font-size: 21px; line-height: 1.32; }
+.msg { max-width: 88%; padding: 13px 17px; border-radius: 16px; background: #fff; align-self: flex-start; border-top-left-radius: 4px; }
+.msg.out { background: var(--out); align-self: flex-end; border-top-left-radius: 16px; border-top-right-radius: 4px; }
+.msg b { font-weight: 600; display: block; margin-top: 2px; }
+.msg small { display: block; color: var(--muted); font-size: 17px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="left">
+  <div class="tags"><span class="brand">Hola Chamba</span><span class="free">Gratis</span></div>
+  <h1>Un agente que busca trabajo <mark>por ti</mark>.</h1>
+  <p class="lede">Tu primera chamba, práctica o part-time.<br>Le escribes por WhatsApp y te avisa.</p>
+</div>
+<p class="foot"><b>holachamba.com</b> · Chile · México · Perú · Colombia</p>
+<div class="phone">
+  <div class="msg out">Hola Chamba, estudio diseño y busco mi primera práctica</div>
+  <div class="msg">Encontré un aviso para ti:<b>Practicante de diseño gráfico</b><small>Guadalajara · híbrido</small></div>
+  <div class="msg out">¡Ese sí! 🙌</div>
+</div>
+</body>
+</html>

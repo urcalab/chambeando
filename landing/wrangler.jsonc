@@ -1,10 +1,13 @@
 // Worker de Cloudflare que sirve la landing (site/index.html), adaptando la portada al país del visitante
 // (src/index.js), sin pasar por el droplet.
-// - chambeando.app y www.chambeando.app: el dominio entero es la landing. Los registros DNS de la zona (importados
-//   de Vercel) solo hacen que el tráfico pase por Cloudflare: el worker responde todo y nunca llega a ese origen.
-// - chambeando.urcalab.com: solo las páginas y las imágenes de site/; los links de avisos (/r/...), /health, las
-//   herramientas de Vatio (/tools/...) y las cifras de /analytics (/analytics.json) siguen yendo al backend. Un archivo
-//   nuevo en site/ necesita su ruta aquí.
+// - holachamba.com y www.holachamba.com: el dominio entero es la landing (www redirige a holachamba.com). Los
+//   registros DNS de la zona solo hacen que el tráfico pase por Cloudflare: el worker responde todo y nunca llega a
+//   ese origen.
+// - chambeando.app y www.chambeando.app, el dominio anterior: el worker redirige todo a holachamba.com, salvo los
+//   links de avisos ya enviados (/r/...), que siguen yendo al backend.
+// - chambeando.urcalab.com: solo las páginas y las imágenes de site/, que redirigen a holachamba.com; los links de
+//   avisos (/r/...), /health, las herramientas de Vatio (/tools/...) y las cifras de /analytics (/analytics.json)
+//   siguen yendo al backend. Un archivo nuevo en site/ necesita su ruta aquí.
 // Lo despliega .github/workflows/deploy-landing.yml en cada cambio de site/ o de este archivo.
 {
   "name": "chambeando-landing",
@@ -19,6 +22,8 @@
   },
   "workers_dev": false,
   "routes": [
+    { "pattern": "holachamba.com/*", "zone_name": "holachamba.com" },
+    { "pattern": "www.holachamba.com/*", "zone_name": "holachamba.com" },
     { "pattern": "chambeando.app/*", "zone_name": "chambeando.app" },
     { "pattern": "www.chambeando.app/*", "zone_name": "chambeando.app" },
     { "pattern": "chambeando.urcalab.com/", "zone_name": "urcalab.com" },

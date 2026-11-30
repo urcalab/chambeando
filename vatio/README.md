@@ -3,7 +3,8 @@
 Vatio guarda el agente; estos archivos son la fuente para crearlo o recrearlo por el MCP.
 
 1. `create_workspace` con el slug elegido (no se puede cambiar después).
-2. `update_agent` con `instructions.md` y `personality.md`.
+2. `update_agent` con `name` `Chamba`, `instructions.md`, `personality.md` y `links` `{"pagina": "https://holachamba.com"}`;
+   `update_business` con `name` `Hola Chamba`.
 3. `set_secret` `CHAMBEANDO_API` (URL pública del backend) y `CHAMBEANDO_API_KEY` (el `BACKEND_API_KEY` del backend).
 4. `set_backend`: base_url `$env.CHAMBEANDO_API`, headers `Authorization: Bearer $env.CHAMBEANDO_API_KEY`.
 5. `set_tool` con cada archivo de `tools/`.

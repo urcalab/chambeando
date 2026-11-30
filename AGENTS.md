@@ -5,7 +5,9 @@ the full product and architecture.
 
 ## What this is
 
-Chambeando is an always-on WhatsApp agent that finds jobs for young people in Chile, Mexico, Peru and Colombia.
+Hola Chamba (https://holachamba.com) is an always-on WhatsApp agent, named Chamba, that finds jobs for young people in
+Chile, Mexico, Peru and Colombia. It used to be called Chambeando: the repository, the Vatio workspace and internal
+names (`chambeando`) keep that name, but everything people see (the landing, links, the agent) says Hola Chamba.
 This repository is its backend: hourly ingestion from job portals (`src/sources/`), matching with local embeddings
 and an LLM judge (`src/match.ts`, `src/llm.ts`), and the HTTP tools the agent calls (`src/tools.ts`). The agent
 itself (conversation, memory, WhatsApp delivery, tests) runs on [Vatio](https://vatio.ai).

@@ -26,7 +26,7 @@ test("un país sin servicio recibe la página sin cambios", () => {
   assert.equal(personalize(html, ""), html);
 });
 
-test("los links de avisos en chambeando.app van al backend, sin seguir la redirección", async () => {
+test("los links de avisos en holachamba.com van al backend, sin seguir la redirección", async () => {
   const seen = [];
   const original = globalThis.fetch;
   globalThis.fetch = async (req) => {
@@ -34,7 +34,7 @@ test("los links de avisos en chambeando.app van al backend, sin seguir la redire
     return new Response(null, { status: 302, headers: { location: "https://portal.example/aviso" } });
   };
   try {
-    const request = new Request("https://chambeando.app/r/sjrr3muj6z?x=1", {
+    const request = new Request("https://holachamba.com/r/sjrr3muj6z?x=1", {
       headers: { "user-agent": "WhatsApp/2", "cf-connecting-ip": "203.0.113.7", cookie: "s=1" },
     });
     const res = await worker.fetch(request, { ASSETS: { fetch: () => assert.fail("un link no es parte de la landing") } });
@@ -45,6 +45,46 @@ test("los links de avisos en chambeando.app van al backend, sin seguir la redire
     assert.equal(seen[0].headers.get("user-agent"), "WhatsApp/2");
     assert.equal(seen[0].headers.get("x-forwarded-for"), "203.0.113.7");
     assert.equal(seen[0].headers.get("cookie"), null);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("los dominios de antes y www redirigen a holachamba.com, con la misma ruta", async () => {
+  const env = { ASSETS: { fetch: () => assert.fail("una redirección no sirve la página") } };
+  for (const [from, to] of [
+    ["https://chambeando.app/", "https://holachamba.com/"],
+    ["https://www.chambeando.app/terminos?utm_source=x", "https://holachamba.com/terminos?utm_source=x"],
+    ["https://chambeando.urcalab.com/como-funciona", "https://holachamba.com/como-funciona"],
+    ["https://www.holachamba.com/analytics", "https://holachamba.com/analytics"],
+    ["http://holachamba.com/", "https://holachamba.com/"],
+  ]) {
+    const res = await worker.fetch(new Request(from), env);
+    assert.equal(res.status, 301, from);
+    assert.equal(res.headers.get("location"), to);
+  }
+});
+
+test("holachamba.com sirve la portada", async () => {
+  let asked;
+  const env = { ASSETS: { fetch: (req) => ((asked = req.url), new Response(html, { headers: { "content-type": "text/html" } })) } };
+  const res = await worker.fetch(new Request("https://holachamba.com/"), env);
+  assert.equal(res.status, 200);
+  assert.equal(asked, "https://holachamba.com/");
+  assert.match(await res.text(), /<title>Hola Chamba/);
+});
+
+test("los links de avisos ya enviados con chambeando.app siguen yendo al backend", async () => {
+  const seen = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = async (req) => {
+    seen.push(req);
+    return new Response(null, { status: 302, headers: { location: "https://portal.example/aviso" } });
+  };
+  try {
+    const res = await worker.fetch(new Request("https://chambeando.app/r/sjrr3muj6z"), { ASSETS: { fetch: () => assert.fail("un link no es parte de la landing") } });
+    assert.equal(res.headers.get("location"), "https://portal.example/aviso");
+    assert.equal(seen[0].url, "https://chambeando.urcalab.com/r/sjrr3muj6z");
   } finally {
     globalThis.fetch = original;
   }
@@ -69,7 +109,7 @@ test("las cifras de /analytics se piden al backend", async () => {
     return new Response("{}", { headers: { "content-type": "application/json" } });
   };
   try {
-    const res = await worker.fetch(new Request("https://chambeando.app/analytics.json"), { ASSETS: { fetch: () => assert.fail("no es parte de la landing") } });
+    const res = await worker.fetch(new Request("https://holachamba.com/analytics.json"), { ASSETS: { fetch: () => assert.fail("no es parte de la landing") } });
     assert.equal(res.status, 200);
     assert.equal(seen[0].url, "https://chambeando.urcalab.com/analytics.json");
   } finally {
