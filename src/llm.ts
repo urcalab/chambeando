@@ -1,12 +1,20 @@
 import { config } from "./config.ts";
 import type { Job, User } from "./db.ts";
+import { factsOf } from "./facts.ts";
 import { COUNTRIES, acceptedModalities } from "./text.ts";
 
 export type Verdict = { ok: boolean; reason: string };
 export type PastFeedback = { title: string; useful: boolean; feedback: string | null };
 
-/** Decide cuáles de los avisos candidatos le sirven de verdad a un usuario. */
-export type Judge = (user: User, past: PastFeedback[], jobs: Job[]) => Promise<Verdict[]>;
+/** Decide cuáles de los avisos candidatos le sirven de verdad a un usuario. `model` queda anotado en cada aviso. */
+export type Judge = ((user: User, past: PastFeedback[], jobs: Job[]) => Promise<Verdict[]>) & { model?: string };
+
+/** El lugar del aviso, con la comuna que sacó la extracción si el portal no la dice. */
+function placeOf(j: Job): string {
+  const comuna = factsOf(j)?.locality;
+  if (!j.location) return comuna ?? "?";
+  return comuna && !j.location.toLowerCase().includes(comuna.toLowerCase()) ? `${j.location} (${comuna})` : j.location;
+}
 
 export function buildPrompt(user: User, past: PastFeedback[], jobs: Job[]): string {
   const profile = [
@@ -32,7 +40,7 @@ export function buildPrompt(user: User, past: PastFeedback[], jobs: Job[]): stri
     [
       `### Aviso ${i + 1}`,
       `Cargo: ${j.title}`,
-      `Empresa: ${j.company ?? "confidencial"} | Lugar: ${j.location ?? "?"} | Modalidad: ${j.modality ?? "?"} | Jornada: ${j.job_type ?? "?"} | Sueldo: ${j.salary ?? "no informado"}`,
+      `Empresa: ${j.company ?? "confidencial"} | Lugar: ${placeOf(j)} | Modalidad: ${j.modality ?? "?"} | Jornada: ${j.job_type ?? "?"} | Sueldo: ${j.salary ?? "no informado"}`,
       j.description.slice(0, 1500),
     ].join("\n"),
   );
@@ -76,12 +84,15 @@ export function parseVerdicts(text: string, count: number): Verdict[] {
   return verdicts;
 }
 
-async function ask(prompt: string): Promise<string> {
+/** Una respuesta del modelo a un prompt, por OpenRouter. */
+export type Complete = (prompt: string, model: string) => Promise<string>;
+
+export const complete: Complete = async (prompt, model) => {
   const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${config.llm.apiKey}` },
     body: JSON.stringify({
-      model: config.llm.model,
+      model,
       // Holgado: los modelos que razonan antes de responder gastan parte de este tope en eso.
       max_tokens: 4000,
       // Sin temperatura fija, los mismos avisos para la misma persona salían aprobados en una corrida y rechazados
@@ -96,14 +107,17 @@ async function ask(prompt: string): Promise<string> {
   const content = JSON.parse(body).choices?.[0]?.message?.content;
   if (typeof content !== "string" || !content) throw new Error("El modelo respondió sin contenido");
   return content;
-}
-
-export const llmJudge: Judge = async (user, past, jobs) => {
-  const prompt = buildPrompt(user, past, jobs);
-  try {
-    return parseVerdicts(await ask(prompt), jobs.length);
-  } catch {
-    // Una respuesta vacía o con JSON mal formado suele salir bien al segundo intento.
-    return parseVerdicts(await ask(prompt), jobs.length);
-  }
 };
+
+export const llmJudge: Judge = Object.assign(
+  async (user: User, past: PastFeedback[], jobs: Job[]) => {
+    const prompt = buildPrompt(user, past, jobs);
+    try {
+      return parseVerdicts(await complete(prompt, config.llm.model), jobs.length);
+    } catch {
+      // Una respuesta vacía o con JSON mal formado suele salir bien al segundo intento.
+      return parseVerdicts(await complete(prompt, config.llm.model), jobs.length);
+    }
+  },
+  { model: config.llm.model },
+);

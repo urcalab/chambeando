@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import { fromBlob, fromBlobs, now, rowToUser, toBlobs, type Job, type User } from "./db.ts";
 import { dot, type Embedder } from "./embed.ts";
+import { excludedTags, factsOf } from "./facts.ts";
 import type { Judge, PastFeedback } from "./llm.ts";
 import { acceptedModalities, daysSincePublished, jobKind, modalityRegionOk, normalize, regionMatches } from "./text.ts";
 
@@ -19,24 +20,62 @@ export function userText(u: Pick<User, "roles" | "summary" | "studies" | "first_
     .join(". ");
 }
 
+/** Palabras de lugar que no dicen la comuna: "Santiago" a secas suele ser toda la ciudad. */
+const BROAD_PLACES = new Set(["santiago", "gran", "chile", "rm", "metropolitana", "lima", "peru", "bogota", "colombia", "mexico", "ciudad", "cdmx"]);
+const PLACE_FILLER = new Set(["de", "del", "la", "las", "los", "el", "y"]);
+const placeWords = (s: string) => normalize(s).split(" ").filter((w) => w && !PLACE_FILLER.has(w));
+
+/**
+ * Si el aviso es en una comuna que la persona no nombró. El lugar sale de lo que dice el portal (`jobs.locality`, las
+ * palabras del lugar sin la región) y de la comuna que sacó la extracción; una comuna de la persona calza si todas sus
+ * palabras están ahí ("Viña del Mar" en "Viña del Mar, Valparaíso"). Sin comuna en el aviso, o solo "Santiago", no se
+ * sabe: no descarta. Las comunas vecinas que le sirven las guarda el agente en la misma lista.
+ */
+export function elsewhere(localities: string[], job: Pick<Job, "locality" | "facts">): boolean {
+  if (!localities.length) return false;
+  const places = new Set([...placeWords(job.locality ?? ""), ...placeWords(factsOf(job)?.locality ?? "")]);
+  if (![...places].some((w) => !BROAD_PLACES.has(w))) return false;
+  return !localities.some((l) => {
+    const words = placeWords(l);
+    return words.length > 0 && words.every((w) => places.has(w));
+  });
+}
+
 /**
  * Filtros duros: solo descartan cuando el aviso dice explícitamente algo que la persona no quiere.
- * Un dato que el aviso no informa (región, modalidad, sueldo) no descarta.
+ * Un dato que el aviso no informa (región, modalidad, sueldo) no descarta. Lo que el portal no trae en sus campos se
+ * completa con lo que la extracción leyó en el aviso (facts.ts): modalidad, sueldo, experiencia, nivel y funciones.
  */
 export function passesFilters(
-  user: Pick<User, "regions" | "modalities" | "modality_regions" | "min_salary" | "exclude" | "job_kinds">,
-  job: Pick<Job, "title" | "region" | "modality" | "salary" | "job_type">,
+  user: Pick<User, "regions" | "modalities" | "modality_regions" | "min_salary" | "exclude" | "job_kinds" | "first_job" | "localities">,
+  job: Pick<Job, "title" | "region" | "modality" | "salary" | "job_type"> & Partial<Pick<Job, "locality" | "facts">>,
 ): boolean {
-  const kind = jobKind(job.job_type, job.title);
+  const facts = factsOf(job);
+  const modality = job.modality ?? facts?.modality ?? null;
+  const kind = jobKind(job.job_type, job.title) ?? (facts?.level === "practica" ? "practica" : null);
   if (user.job_kinds.length && kind && !user.job_kinds.includes(kind)) return false;
-  if (user.regions.length && job.region && job.modality !== "remoto" && !regionMatches(user.regions, job.region)) {
+  if (user.job_kinds.length && facts?.level === "practica" && !user.job_kinds.includes("practica")) return false;
+  // Quien solo busca práctica no quiere un empleo de nivel definido (trainee puede ser para recién egresados: pasa).
+  if (user.job_kinds.length === 1 && user.job_kinds[0] === "practica" && facts?.level && !["practica", "trainee"].includes(facts.level)) {
     return false;
   }
-  if (user.modalities.length && job.modality && !acceptedModalities(user.modalities).includes(job.modality)) return false;
-  if (job.modality && job.region && !modalityRegionOk(user, job.modality, job.region)) return false;
-  if (user.min_salary && job.salary && job.salary < user.min_salary) return false;
+  if (user.first_job === true && facts && ((facts.experience ?? 0) > 1 || ["semi_senior", "senior", "jefatura"].includes(facts.level ?? ""))) {
+    return false;
+  }
+  if (user.regions.length && job.region && modality !== "remoto" && !regionMatches(user.regions, job.region)) {
+    return false;
+  }
+  if (user.modalities.length && modality && !acceptedModalities(user.modalities).includes(modality)) return false;
+  if (modality && job.region && !modalityRegionOk(user, modality, job.region)) return false;
+  if (modality !== "remoto" && elsewhere(user.localities, job)) return false;
+  const salary = job.salary ?? facts?.salary ?? null;
+  if (user.min_salary && salary && salary < user.min_salary) return false;
   const title = ` ${normalize(job.title)} `;
   if (user.exclude.some((x) => normalize(x) && title.includes(` ${normalize(x)} `))) return false;
+  if (facts?.tags.length) {
+    const unwanted = excludedTags(user.exclude);
+    if (facts.tags.some((t) => unwanted.has(t))) return false;
+  }
   return true;
 }
 
@@ -159,7 +198,7 @@ export async function matchAll(
     (r) => ({ user: rowToUser(r), queries: queriesOf(r) }),
   );
   const record = db.prepare(
-    `INSERT OR IGNORE INTO deliveries (phone, job_id, score, reason, status, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO deliveries (phone, job_id, score, reason, status, created_at, model) VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
   const advance = db.prepare("UPDATE users SET matched_until = ? WHERE phone = ?");
   let pending = 0;
@@ -184,11 +223,11 @@ export async function matchAll(
             : judged.map((_, i) => ({ ok: i < 3, reason: "" }));
         judged.forEach((c, i) => {
           const v = verdicts[i]!;
-          record.run(user.phone, c.job.id, c.score, v.reason, v.ok ? "pending" : "rejected", now());
+          record.run(user.phone, c.job.id, c.score, v.reason, v.ok ? "pending" : "rejected", now(), judge?.model ?? null);
           if (v.ok) pending++;
         });
         for (const c of candidates.slice(judged.length)) {
-          record.run(user.phone, c.job.id, c.score, null, "skipped", now());
+          record.run(user.phone, c.job.id, c.score, null, "skipped", now(), null);
           skipped++;
         }
       } catch (e) {

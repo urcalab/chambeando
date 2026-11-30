@@ -230,7 +230,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
     <h2 id="h-embudo">El embudo</h2>
     <ol class="funnel">
       <li><a href="#paso-ingesta"><span class="step">Paso 1</span><h3>Ingesta</h3><span class="big">~2.000 al día</span><p>Cada hora, los avisos nuevos de los portales de empleo de cada país. El mismo aviso en dos portales cuenta una vez.</p></a></li>
-      <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Tipo de trabajo, región, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
+      <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Tipo de trabajo, experiencia, región y comuna, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
       <li><a href="#paso-parecido"><span class="step">Paso 3</span><h3>Parecido</h3><span class="big">8 candidatos</span><p>De los que pasan, los 8 más parecidos a los cargos que buscas. Al juez llegan los que están entre tus más parecidos.</p></a></li>
       <li><a href="#paso-juez"><span class="step">Paso 4</span><h3>Juez</h3><span class="big">~2 de cada 100</span><p>Un modelo de lenguaje lee tu perfil y esos avisos completos, y aprueba solo los que de verdad te sirven.</p></a></li>
       <li><a href="#paso-envio"><span class="step">Paso 5</span><h3>Envío</h3><span class="big">≤ 3 por mensaje</span><p>Por WhatsApp, en horario hábil de tu país y sin llenarte el teléfono.</p></a></li>
@@ -241,13 +241,14 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
     <span class="eyebrow">Paso 1</span>
     <h2 id="h-ingesta">La ingesta: los avisos nuevos de cada portal, cada hora</h2>
     <p>Cada hora el backend le pide a cada portal sus avisos nuevos: en Chile, Computrabajo, Laborum, Trabajando, Chiletrabajos, la Bolsa Nacional de Empleo y Empleos Públicos; en México y Perú, Computrabajo y Bumeran; en Colombia, Computrabajo y Magneto; y en los cuatro, Get on Board para trabajos de tecnología. De cada aviso calcula un <em>embedding</em> (más abajo se explica) con su cargo, empresa, lugar y el comienzo de la descripción.</p>
+    <p>Al llegar, un modelo de lenguaje (Gemma 4, de Google) lee una sola vez cada aviso nuevo y anota lo que dice: cuántos años de experiencia pide, si es práctica, junior, senior o jefatura, la modalidad, la comuna, el sueldo, y si hay que atender público, vender, hacer turnos de noche o salir a terreno. Se hace por aviso y no por persona, así que cuesta lo mismo con 10 personas que con 10.000. Con eso, los filtros del paso 2 descartan sin preguntarle a nadie.</p>
     <p>El mismo aviso suele estar en dos portales, o el mismo portal lo vuelve a publicar. Cuenta como uno si tiene el mismo cargo, empresa y región, y en el mismo lugar: así no te llega dos veces, pero sí la misma vacante en dos sucursales. Si un portal dice la empresa y otro la deja confidencial, se reconoce porque la descripción comparte la mayoría de sus palabras. Cuando un aviso desaparece del portal se deja de ofrecer, y a los 45 días se borra.</p>
   </section>
 
   <section id="paso-filtros" aria-labelledby="h-filtros">
     <span class="eyebrow">Paso 2</span>
     <h2 id="h-filtros">Filtros: descartan solo lo que el aviso dice claramente</h2>
-    <p>Cada filtro mira un dato del aviso. Si el aviso no lo informa (muchos no dicen sueldo ni modalidad), pasa: es mejor que lo vea el juez a perderlo. Los avisos remotos se saltan el filtro de región (las comunas, más finas, las mira el juez), y lo que no quieres descarta los avisos que lo nombran en el cargo. Prueba con un perfil de ejemplo y cambia la modalidad a <strong>solo remoto</strong>: se caen los avisos presenciales e híbridos, y los que no dicen modalidad siguen al juez.</p>
+    <p>Cada filtro mira un dato del aviso. Si el aviso no lo informa (muchos no dicen sueldo ni modalidad), pasa: es mejor que lo vea el juez a perderlo. Los avisos remotos se saltan el filtro de región (las comunas, más finas, las mira el juez), y lo que no quieres descarta los avisos que lo nombran en el cargo. También usan lo que el modelo anotó en el paso 1: si buscas tu primera chamba, no pasan los que piden más de un año de experiencia ni los de nivel semi senior o más; si no quieres atención al público, no pasan los que la piden aunque no lo digan en el cargo; y si nombraste comunas, no pasan los presenciales de otras comunas. Prueba con un perfil de ejemplo y cambia la modalidad a <strong>solo remoto</strong>: se caen los avisos presenciales e híbridos, y los que no dicen modalidad siguen al juez.</p>
     <div class="filters">
       <div class="panel">
         <div class="rules" id="rules"></div>
@@ -304,7 +305,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section id="paso-juez" aria-labelledby="h-juez">
     <span class="eyebrow">Paso 4</span>
     <h2 id="h-juez">El juez lee los más parecidos y decide</h2>
-    <p>El juez es Claude Haiku, un modelo de lenguaje de Anthropic. Recibe tu perfil (lo que buscas, estudios, experiencia, cargos, regiones y comunas, lo que no quieres y lo que dijiste de avisos anteriores) y los candidatos que le llegan, con hasta 1.500 caracteres de cada descripción. Para cada aviso devuelve si sirve y por qué. Es exigente a propósito: de cada 100 candidatos aprueba unos 2.</p>
+    <p>El juez es Gemma 4, un modelo de lenguaje abierto de Google. Recibe tu perfil (lo que buscas, estudios, experiencia, cargos, regiones y comunas, lo que no quieres y lo que dijiste de avisos anteriores) y los candidatos que le llegan, con hasta 1.500 caracteres de cada descripción. Para cada aviso devuelve si sirve y por qué. Es exigente a propósito: de cada 100 candidatos aprueba unos 2.</p>
     <div class="cards">
       <div class="card">
         <h3>Sus reglas</h3>
@@ -313,7 +314,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
           <li>Lo que no quieres cuenta también en las funciones, aunque el aviso lo diga con otras palabras: si no quieres atención al público, no sirve un aviso que pide atender clientes, pacientes o usuarios.</li>
           <li>Si es tu primera chamba, descarta los que piden más de un año de experiencia o jefatura, y prefiere los que dicen sin experiencia, práctica, trainee o junior. Si pediste práctica, un empleo normal no sirve, y al revés.</li>
           <li>Ante la duda, no sirve. Que el aviso no diga sueldo o modalidad no lo descarta, salvo si solo te sirve remoto: entonces sirve solo si el trabajo se puede hacer a distancia, y no si es atender en una tienda o trabajar en terreno.</li>
-          <li>Las regiones son grandes: si nombraste comunas o ciudades, un aviso presencial o híbrido sirve en ellas o en una vecina, y no en otra parte de la región. Si no nombraste ninguna, te sirve toda tu región.</li>
+          <li>Si el aviso no dice la comuna en sus datos, la busca en el texto: si nombraste comunas, un aviso presencial o híbrido sirve en ellas, no en otra parte de la región.</li>
           <li>Lo que le dices al agente de cada aviso ("este no, es call center") lo lee el juez la próxima vez.</li>
           <li>Corre con temperatura 0, para que la misma pregunta dé la misma respuesta, y guarda su motivo en cada aviso.</li>
         </ul>

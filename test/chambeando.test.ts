@@ -15,7 +15,8 @@ import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WOR
 import { newRegions, sources } from "../src/cycle.ts";
 import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, parseVerdicts, type Judge } from "../src/llm.ts";
-import { fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank, STALE_PENALTY } from "../src/match.ts";
+import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank, STALE_PENALTY } from "../src/match.ts";
+import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
 import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries } from "../src/sources/http.ts";
@@ -193,7 +194,7 @@ test("Computrabajo: lee el listado HTML y el JSON-LD del aviso", () => {
 });
 
 test("passesFilters solo descarta por lo que el aviso dice", () => {
-  const user = { regions: ["metropolitana"], modalities: [], modality_regions: {}, min_salary: 900000, exclude: ["call center"], job_kinds: [] as JobKind[] };
+  const user = { regions: ["metropolitana"], modalities: [], modality_regions: {}, min_salary: 900000, exclude: ["call center"], job_kinds: [] as JobKind[], first_job: null, localities: [] };
   const job = { title: "Contador", region: "metropolitana", modality: null, salary: null, job_type: null as string | null };
   assert.equal(passesFilters(user, job), true);
   assert.equal(passesFilters(user, { ...job, region: "biobio" }), false);
@@ -217,7 +218,7 @@ test("solo_en: presencial en Talca, híbrido en Santiago o remoto", async () => 
   // Felipe pidió eso y le llegó un aviso presencial en Providencia (chambeando, 2026-11-24).
   const felipe = {
     regions: ["maule", "metropolitana"], modalities: ["presencial", "hibrido", "remoto"] as Modality[],
-    modality_regions: { presencial: ["maule"] }, min_salary: null, exclude: [], job_kinds: [] as JobKind[],
+    modality_regions: { presencial: ["maule"] }, min_salary: null, exclude: [], job_kinds: [] as JobKind[], first_job: null, localities: [],
   };
   const job = { title: "Jefe de marketing", region: "metropolitana", modality: "presencial" as Modality | null, salary: null, job_type: null };
   assert.equal(passesFilters(felipe, job), false);
@@ -532,6 +533,97 @@ test("con historia, al juez solo llegan los candidatos más parecidos de cada pe
   await createTools(db, fakeEmbed, null).guardar_preferencias({ phone, cargos: ["contador", "vendedor"] });
   assert.equal(db.prepare("SELECT COUNT(*) n FROM deliveries WHERE phone = ? AND status = 'skipped'").get(phone)!.n, 0);
   assert.equal(judgeCutoff(db, phone), null);
+});
+
+test("datos del aviso: se leen con valores válidos o null, y lo que no quiere se traduce a etiquetas", () => {
+  const [a, b, c] = parseFacts(
+    'Listo: {"avisos":[{"n":1,"experiencia":2,"nivel":"junior","modalidad":"presencial","comuna":" Maipú ","sueldo":650000.4,"funciones":["atencion_publico","x"]},' +
+      '{"n":2,"experiencia":"dos","nivel":"gerente","modalidad":"oficina","comuna":"","sueldo":-1,"funciones":"ventas"},{"n":9}]}',
+    3,
+  );
+  assert.deepEqual(a, { experience: 2, level: "junior", modality: "presencial", locality: "Maipú", salary: 650000, tags: ["atencion_publico"] });
+  assert.deepEqual(b, { experience: null, level: null, modality: null, locality: null, salary: null, tags: [] });
+  assert.equal(c, null);
+  assert.throws(() => parseFacts("no sé", 1), /no devolvió JSON/);
+  assert.deepEqual([...excludedTags(["atención al público", "nada de call center", "turnos de noche", "San Felipe"])].sort(), [
+    "atencion_publico", "call_center", "turnos_noche",
+  ]);
+});
+
+test("filtros con los datos del aviso: experiencia, práctica, modalidad, sueldo, funciones y comuna", () => {
+  const user = {
+    regions: [], modalities: [], modality_regions: {}, min_salary: null, exclude: [] as string[], job_kinds: [] as JobKind[],
+    first_job: null as boolean | null, localities: [] as string[],
+  };
+  const job = { title: "Asistente contable", region: "metropolitana", modality: null, salary: null, job_type: null, locality: "", facts: null as string | null };
+  const withFacts = (f: Partial<JobFacts>) => ({
+    ...job, facts: JSON.stringify({ experience: null, level: null, modality: null, locality: null, salary: null, tags: [], ...f }),
+  });
+  // Sin datos, nada cambia.
+  assert.ok(passesFilters({ ...user, first_job: true, exclude: ["atención al público"], localities: ["Maipú"] }, job));
+  // Primer trabajo: más de un año de experiencia, o un nivel semi senior o más arriba, no.
+  assert.ok(!passesFilters({ ...user, first_job: true }, withFacts({ experience: 3 })));
+  assert.ok(passesFilters({ ...user, first_job: true }, withFacts({ experience: 1, level: "junior" })));
+  assert.ok(!passesFilters({ ...user, first_job: true }, withFacts({ level: "senior" })));
+  assert.ok(passesFilters({ ...user, first_job: false }, withFacts({ experience: 3 })));
+  // Práctica o empleo.
+  assert.ok(!passesFilters({ ...user, job_kinds: ["full_time"] }, withFacts({ level: "practica" })));
+  assert.ok(!passesFilters({ ...user, job_kinds: ["practica"] }, withFacts({ level: "junior" })));
+  assert.ok(passesFilters({ ...user, job_kinds: ["practica"] }, withFacts({ level: "trainee" })));
+  assert.ok(passesFilters({ ...user, job_kinds: ["practica", "full_time"] }, withFacts({ level: "junior" })));
+  // Modalidad y sueldo que el portal no trae en sus campos.
+  assert.ok(!passesFilters({ ...user, modalities: ["remoto"] as Modality[] }, withFacts({ modality: "presencial" })));
+  assert.ok(!passesFilters({ ...user, min_salary: 700000 }, withFacts({ salary: 500000 })));
+  // Lo que no quiere, en las funciones aunque no esté en el título.
+  assert.ok(!passesFilters({ ...user, exclude: ["atención al público"] }, withFacts({ tags: ["atencion_publico"] })));
+  assert.ok(passesFilters({ ...user, exclude: ["call center"] }, withFacts({ tags: ["atencion_publico"] })));
+  // Comuna: la del portal o la que se leyó en el aviso; "Santiago" a secas no dice la comuna; remoto, en cualquier parte.
+  const maipu = { ...user, localities: ["Maipú", "Cerrillos", "Viña del Mar"] };
+  assert.ok(!passesFilters(maipu, { ...job, locality: "quilicura" }));
+  assert.ok(passesFilters(maipu, { ...job, locality: "maipu" }));
+  assert.ok(passesFilters(maipu, { ...job, locality: "mar vina" }));
+  assert.ok(passesFilters(maipu, { ...job, locality: "santiago" }));
+  assert.ok(!passesFilters(maipu, withFacts({ locality: "Quilicura" })));
+  assert.ok(passesFilters(maipu, { ...withFacts({ locality: "Quilicura", modality: "remoto" }) }));
+  assert.ok(!elsewhere([], { locality: "quilicura", facts: null }));
+});
+
+test("la extracción lee solo los avisos nuevos, no repetidos, de países con alguien activo", async () => {
+  const db = openDb(":memory:");
+  await createTools(db, fakeEmbed, null).guardar_preferencias({ phone: "+56911110088", resumen: "contador", cargos: ["contador"] });
+  // Los avisos llegan después de guardar el perfil: la corrida solo mira los que llegaron desde entonces.
+  await new Promise((r) => setTimeout(r, 5));
+  const old = new Date(Date.now() - 3 * 3_600_000).toISOString();
+  await addJob(db, { id: "nuevo", title: "Contador junior" });
+  await addJob(db, { id: "viejo", title: "Contador senior" }, old);
+  await addJob(db, { id: "repetido", title: "Contador junior" });
+  db.prepare("UPDATE jobs SET duplicate_of = 'nuevo' WHERE id = 'repetido'").run();
+  await addJob(db, { id: "peru", title: "Contador", country: "PE", region: "lima" });
+  const prompts: string[] = [];
+  const reply = (prompt: string) => {
+    prompts.push(prompt);
+    const n = prompt.match(/### Aviso/g)!.length;
+    return JSON.stringify({ avisos: Array.from({ length: n }, (_, i) => ({ n: i + 1, experiencia: 0, nivel: "junior", funciones: [] })) });
+  };
+  const report = await extractFacts(db, async (p) => reply(p), { model: "x/modelo" });
+  assert.deepEqual(report, { jobs: 1, extracted: 1, errors: 0 });
+  assert.match(prompts[0]!, /Contador junior/);
+  const facts = (id: string) => (db.prepare("SELECT facts FROM jobs WHERE id = ?").get(id) as { facts: string | null }).facts;
+  assert.equal(JSON.parse(facts("nuevo")!).level, "junior");
+  assert.equal(facts("viejo"), null);
+  assert.equal(facts("repetido"), null);
+  assert.equal(facts("peru"), null);
+  // Lo ya leído no se vuelve a leer; un lote que falla dos veces queda para la próxima corrida.
+  assert.deepEqual(await extractFacts(db, async (p) => reply(p)), { jobs: 0, extracted: 0, errors: 0 });
+  await addJob(db, { id: "otro", title: "Contador de costos" });
+  assert.deepEqual(await extractFacts(db, async () => "sin json"), { jobs: 1, extracted: 0, errors: 1 });
+  assert.equal(facts("otro"), null);
+
+  // El modelo del juez queda anotado en cada aviso que revisó.
+  const judge = Object.assign(async (_u: any, _p: any, jobs: any[]) => jobs.map(() => ({ ok: true, reason: "calza" })), { model: "x/juez" });
+  await matchAll(db, judge);
+  const models = db.prepare("SELECT DISTINCT model FROM deliveries WHERE phone = '+56911110088'").all() as Array<{ model: string }>;
+  assert.deepEqual(models.map((m) => m.model), ["x/juez"]);
 });
 
 test("perfil: primer trabajo, estudios y tipo de trabajo se guardan y filtran", async () => {
@@ -1121,7 +1213,7 @@ test("BNE: convierte un aviso, con el rango de sueldo como texto y el tope para 
   assert.equal(jobKind(job.job_type, job.title), "full_time");
   // El filtro de sueldo mínimo mira el tope: un aviso de hasta $760.000 sirve a quien pide $700.000.
   assert.equal(job.salary, 760000);
-  const user = { regions: [], modalities: [], exclude: [], job_kinds: [] as JobKind[] };
+  const user = { regions: [], modalities: [], modality_regions: {}, exclude: [], job_kinds: [] as JobKind[], first_job: null, localities: [] };
   assert.ok(passesFilters({ ...user, min_salary: 700000 }, job));
   assert.ok(!passesFilters({ ...user, min_salary: 800000 }, job));
   assert.match(job.description, /^Sueldo: \$610\.001 a \$760\.000\.\n\nFunciones:\n• Vigilar al paciente\./);

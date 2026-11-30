@@ -75,6 +75,15 @@ export function stats(db: DatabaseSync, days = 7) {
      WHERE d.status = 'sent' AND d.created_at >= ? GROUP BY 1, 2 ORDER BY sent DESC`,
     since,
   );
+  // Cada modelo que juzgó, para compararlos con lo que hizo la gente. Lo anterior al registro es Claude Haiku 5.5.
+  const byModel = all<Record<string, unknown>>(
+    `SELECT COALESCE(model, 'anthropic/claude-haiku-5.5') model, COUNT(*) judged,
+            COALESCE(SUM(status IN ('pending', 'sent')), 0) approved, COALESCE(SUM(status = 'sent'), 0) sent,
+            COALESCE(SUM(status = 'sent' AND clicks > 0), 0) clicked, COALESCE(SUM(useful = 1), 0) useful,
+            COALESCE(SUM(useful = 0), 0) not_useful, COALESCE(SUM(applied = 1), 0) applied
+     FROM deliveries WHERE created_at >= ? AND status != 'skipped' AND reason NOT LIKE 'sin revisión%' GROUP BY 1 ORDER BY 2 DESC`,
+    since,
+  );
   const complaints = all<{ title: string; feedback: string }>(
     `SELECT j.title, d.feedback FROM deliveries d JOIN jobs j ON j.id = d.job_id
      WHERE d.useful = 0 AND d.feedback IS NOT NULL AND d.created_at >= ? ORDER BY d.sent_at DESC LIMIT 20`,
@@ -92,6 +101,7 @@ export function stats(db: DatabaseSync, days = 7) {
       applied_pct: pct(funnel.applied!, funnel.sent!),
     },
     by_source: bySource,
+    by_model: byModel,
     complaints,
   };
 }

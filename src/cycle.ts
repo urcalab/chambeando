@@ -3,7 +3,8 @@ import { config } from "./config.ts";
 import { now, type User } from "./db.ts";
 import type { Embedder } from "./embed.ts";
 import { ingest, type IngestReport } from "./ingest.ts";
-import { llmJudge } from "./llm.ts";
+import { extractFacts } from "./facts.ts";
+import { complete, llmJudge } from "./llm.ts";
 import { fillRoleVectors, matchAll } from "./match.ts";
 import { notifyAll, vatioSender } from "./notify.ts";
 import { bne } from "./sources/bne.ts";
@@ -105,12 +106,17 @@ async function cycle(db: DatabaseSync, embed: Embedder) {
   const run = db.prepare("INSERT INTO ingest_runs (started_at) VALUES (?)").run(now()).lastInsertRowid;
   try {
     const ingested = await ingest(db, embed, sources(db));
+    // Los datos de cada aviso nuevo, antes de cruzar: los filtros los usan.
+    // Si falla, se cruza igual: sin datos los filtros no descartan nada.
+    const facts = config.llm.apiKey
+      ? await extractFacts(db, complete).catch((e: Error) => ({ error: e.message }))
+      : { skipped: "sin LLM_API_KEY" };
     await fillRoleVectors(db, embed);
     const matched = await matchAll(db, config.llm.apiKey ? llmJudge : null);
     const notified = config.vatio.serverKey
       ? await notifyAll(db, vatioSender)
       : { skipped: "falta VATIO_SERVER_KEY: los avisos quedan pendientes" };
-    const result = { ingested, matched, notified };
+    const result = { ingested, facts, matched, notified };
     db.prepare("UPDATE ingest_runs SET finished_at = ?, result = ? WHERE id = ?").run(now(), JSON.stringify(result), run);
     return result;
   } catch (e) {

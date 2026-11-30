@@ -43,14 +43,17 @@ flowchart LR
    es su primer trabajo, si busca práctica, part-time o jornada completa, y dónde. Lo guarda llamando a una
    herramienta de este backend, que le devuelve los avisos que ya le sirven.
 2. **El backend trae avisos.** Cada hora pide los avisos nuevos a cada portal, los normaliza, descarta los
-   repetidos y calcula un embedding de cada uno.
-3. **El backend cruza avisos y personas.** Para cada persona: filtros duros, los 8 avisos más parecidos a
-   alguno de sus cargos (cada cargo tiene su propio embedding; sin cargos, se usa el del perfil entero; un aviso
+   repetidos y calcula un embedding de cada uno. Un modelo lee una sola vez cada aviso nuevo y anota lo que dice:
+   años de experiencia, nivel, modalidad, comuna, sueldo y funciones como atención al público (`src/facts.ts`).
+3. **El backend cruza avisos y personas.** Para cada persona: filtros duros, con los campos del portal y lo que
+   anotó el modelo (a quien busca su primera chamba no le llegan avisos que piden más de un año de experiencia, y a
+   quien nombró comunas, no le llegan presenciales de otras); los 8 avisos más parecidos a alguno de sus cargos
+   (cada cargo tiene su propio embedding; sin cargos, se usa el del perfil entero; un aviso
    publicado hace más de 3 meses pierde 0,03 frente a los recientes) y un modelo de lenguaje que decide cuáles
    valen un mensaje. Al modelo solo llegan los que están en el 30% más parecido de los últimos candidatos de esa
-   persona (`judgeCutoff`): rechazaba casi todos los demás, y así se hacen un 70% menos de llamadas. Los filtros
-   van por región; si la persona nombró comunas o ciudades, el modelo descarta los avisos presenciales que quedan
-   lejos de ellas.
+   persona (`judgeCutoff`): rechazaba casi todos los demás, y así se hacen un 70% menos de llamadas. El juez y la
+   lectura de avisos usan Gemma 4 de Google (`google/gemma-4-26b-a4b-it`); cada aviso guarda qué modelo lo juzgó
+   (`deliveries.model`) y `GET /stats` los compara en `by_model`.
 4. **Vatio entrega.** El backend le pide a Vatio que escriba a la persona; Vatio lo manda como mensaje libre si la
    ventana de 24 horas está abierta, o como plantilla aprobada por Meta si no.
 5. **La persona responde.** "Ese no, piden inglés", "postulé al segundo": el agente lo registra y el juez lo lee
@@ -61,7 +64,8 @@ flowchart LR
 | Conectores | `src/sources/` | Jobint (Laborum, Bumeran), Computrabajo, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Empleos Públicos, Magneto y Get on Board |
 | Ingesta | `src/ingest.ts` | Guarda los avisos nuevos, deduplica y calcula embeddings |
 | Embeddings | `src/embed.ts` | `multilingual-e5-small` en el mismo proceso, sin costo por llamada |
-| Match | `src/match.ts`, `src/llm.ts` | Filtros, similitud y juez (Claude Haiku vía OpenRouter) |
+| Datos del aviso | `src/facts.ts` | Un modelo lee cada aviso nuevo una vez: experiencia, nivel, modalidad, comuna, sueldo, funciones |
+| Match | `src/match.ts`, `src/llm.ts` | Filtros, similitud y juez (Gemma 4 vía OpenRouter) |
 | Envío | `src/notify.ts` | API de servidor de Vatio: un mensaje automático al día por persona, otro solo si respondió |
 | Herramientas | `src/tools.ts`, `vatio/tools/` | Lo que el agente puede hacer en el backend |
 | Feedback | `src/feedback.ts` | Links con token, clics, "me sirvió", "postulé" y `GET /stats` |

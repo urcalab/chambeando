@@ -21,7 +21,7 @@ parameters:
     comunas:
       type: array
       maxItems: 15
-      description: "Comunas o ciudades donde puede ir a trabajar, solo si las nombró, como 'Maipú' o 'Viña del Mar'. Siempre la lista completa. Una lista vacía las quita: le sirve toda su región."
+      description: "Comunas o ciudades donde puede ir a trabajar, con las vecinas que le sirven, como ['Maipú', 'Cerrillos', 'Estación Central']. Los avisos presenciales de otras comunas no le llegan. Siempre la lista completa. Una lista vacía las quita: le sirve toda su región."
       items: { type: string }
     modalidades:
       type: array

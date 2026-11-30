@@ -183,20 +183,23 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
     });
     // Cada aviso que sale guarda por qué: el motivo del modelo, o que salió sin revisión. Sin eso no se puede saber
     // después si un aviso que no calzaba lo aprobó el modelo o lo dejó pasar el respaldo.
-    let keep = found.slice(0, config.maxJobsPerMessage).map((f) => ({ ...f, reason: judge ? "sin revisión: el modelo falló" : "sin revisión: no hay modelo" }));
+    let keep = found
+      .slice(0, config.maxJobsPerMessage)
+      .map((f) => ({ ...f, reason: judge ? "sin revisión: el modelo falló" : "sin revisión: no hay modelo", model: null as string | null }));
     if (judge && found.length) {
       try {
         const verdicts = await judge(user, pastFeedback(db, user.phone), found.map((f) => f.job));
         const reject = db.prepare(
           // Un aviso que la corrida dejó sin revisar (`skipped`) sí lo revisó el modelo ahora.
-          `INSERT INTO deliveries (phone, job_id, score, reason, status, created_at) VALUES (?, ?, ?, ?, 'rejected', ?)
-           ON CONFLICT (phone, job_id) DO UPDATE SET status = 'rejected', reason = excluded.reason WHERE deliveries.status = 'skipped'`,
+          `INSERT INTO deliveries (phone, job_id, score, reason, status, created_at, model) VALUES (?, ?, ?, ?, 'rejected', ?, ?)
+           ON CONFLICT (phone, job_id) DO UPDATE SET status = 'rejected', reason = excluded.reason, model = excluded.model
+           WHERE deliveries.status = 'skipped'`,
         );
         found.forEach((f, i) => {
-          if (!verdicts[i]!.ok) reject.run(user.phone, f.job.id, f.score, verdicts[i]!.reason, now());
+          if (!verdicts[i]!.ok) reject.run(user.phone, f.job.id, f.score, verdicts[i]!.reason, now(), judge.model ?? null);
         });
         keep = found
-          .map((f, i) => ({ ...f, reason: verdicts[i]!.reason }))
+          .map((f, i) => ({ ...f, reason: verdicts[i]!.reason, model: judge.model ?? null }))
           .filter((_, i) => verdicts[i]!.ok)
           .slice(0, config.maxJobsPerMessage);
       } catch (e) {
@@ -204,8 +207,8 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       }
     }
     markSent(db, user.phone, keep.map((f) => f.job.id));
-    const why = db.prepare("UPDATE deliveries SET score = ?, reason = ? WHERE phone = ? AND job_id = ?");
-    for (const f of keep) why.run(f.score, f.reason, user.phone, f.job.id);
+    const why = db.prepare("UPDATE deliveries SET score = ?, reason = ?, model = ? WHERE phone = ? AND job_id = ?");
+    for (const f of keep) why.run(f.score, f.reason, f.model, user.phone, f.job.id);
     return keep.map((f) => present(f.job, user.phone));
   }
 

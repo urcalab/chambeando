@@ -20,6 +20,10 @@ export type Job = {
   description: string;
   published_at: string | null;
   first_seen_at: string;
+  /** Las palabras del lugar sin la región (ingest.ts, localityOf), separadas por espacio. */
+  locality?: string | null;
+  /** Lo que la extracción leyó en el aviso, en JSON (facts.ts, JobFacts). null si no se extrajo. */
+  facts?: string | null;
 };
 
 export type User = {
@@ -80,7 +84,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   -- duplicate_of apunta a ese y este no se ofrece a nadie.
   dedupe_key TEXT,
   locality TEXT,
-  duplicate_of TEXT
+  duplicate_of TEXT,
+  facts TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_dedupe ON jobs(dedupe_key);
 CREATE INDEX IF NOT EXISTS jobs_country_seen ON jobs(country, first_seen_at);
@@ -130,6 +135,8 @@ CREATE TABLE IF NOT EXISTS deliveries (
   first_click_at TEXT,
   created_at TEXT NOT NULL,
   sent_at TEXT,
+  -- El modelo que juzgó el aviso, para comparar modelos con usuarios reales. NULL: antes del 30-11-2026, Claude Haiku 5.5.
+  model TEXT,
   PRIMARY KEY (phone, job_id)
 );
 CREATE INDEX IF NOT EXISTS deliveries_status ON deliveries(status);
@@ -200,6 +207,8 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ["users", "paused_reason", "TEXT"],
   ["users", "paused_at", "TEXT"],
   ["users", "localities", "TEXT NOT NULL DEFAULT '[]'"],
+  ["jobs", "facts", "TEXT"],
+  ["deliveries", "model", "TEXT"],
   ["deliveries", "applied", "INTEGER"],
   ["deliveries", "token", "TEXT"],
   ["deliveries", "clicks", "INTEGER NOT NULL DEFAULT 0"],
