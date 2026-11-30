@@ -114,7 +114,8 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TEXT NOT NULL
 );
 
--- Un aviso evaluado para un usuario: pending (por mandar), sent, o rejected (el modelo lo descartó).
+-- Un aviso evaluado para un usuario: pending (por mandar), sent, rejected (el modelo lo descartó) o skipped (no
+-- llegó al juez: no estaba entre los más parecidos de esa persona, ver judgeCutoff).
 CREATE TABLE IF NOT EXISTS deliveries (
   phone TEXT NOT NULL,
   job_id TEXT NOT NULL,

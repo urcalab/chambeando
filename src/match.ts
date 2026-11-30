@@ -112,6 +112,31 @@ export function rank(
   return unique;
 }
 
+/**
+ * El juez solo revisa los candidatos que están entre los más parecidos que ha tenido cada persona: el 30% de arriba
+ * de sus últimos candidatos. Cada hora entran los 8 avisos nuevos más parecidos aunque ninguno se acerque, y el juez
+ * rechazaba casi todos: en la semana del 24 de noviembre, de cada persona, casi todos los rechazados tenían menos
+ * parecido que el peor aprobado, y con este corte se mantenían todos los aprobados con un 70% menos de llamadas.
+ * El corte es relativo a cada persona porque el parecido de e5 no se compara entre perfiles (los aprobados de una
+ * historiadora parten en 0,82 y los rechazados de un desarrollador llegan a 0,90). Los que no pasan quedan como
+ * `skipped`, con su parecido, para que el corte siga midiéndose sobre todos los candidatos y no suba solo.
+ * Con menos de `JUDGE_MIN_HISTORY` candidatos (un perfil nuevo o recién cambiado) se juzgan todos.
+ */
+export const JUDGE_TOP_SHARE = 0.3;
+export const JUDGE_HISTORY = 300;
+export const JUDGE_MIN_HISTORY = 100;
+
+/** El parecido mínimo para que un candidato de esta persona vaya al juez; null si todavía no hay historia. */
+export function judgeCutoff(db: DatabaseSync, phone: string): number | null {
+  const scores = (
+    db.prepare("SELECT score FROM deliveries WHERE phone = ? AND score IS NOT NULL ORDER BY created_at DESC LIMIT ?").all(phone, JUDGE_HISTORY) as Array<{ score: number }>
+  )
+    .map((r) => r.score)
+    .sort((a, b) => b - a);
+  if (scores.length < JUDGE_MIN_HISTORY) return null;
+  return scores[Math.ceil(scores.length * JUDGE_TOP_SHARE) - 1]!;
+}
+
 export function pastFeedback(db: DatabaseSync, phone: string): PastFeedback[] {
   const rows = db
     .prepare(
@@ -126,7 +151,10 @@ export function pastFeedback(db: DatabaseSync, phone: string): PastFeedback[] {
  * Evalúa para cada persona activa los avisos que llegaron desde su última corrida y deja
  * como `pending` los que el modelo aprueba. Devuelve cuántos quedaron por mandar.
  */
-export async function matchAll(db: DatabaseSync, judge: Judge | null): Promise<{ users: number; pending: number; errors: string[] }> {
+export async function matchAll(
+  db: DatabaseSync,
+  judge: Judge | null,
+): Promise<{ users: number; pending: number; skipped: number; errors: string[] }> {
   const users = (db.prepare("SELECT * FROM users WHERE active = 1 AND embedding IS NOT NULL").all() as any[]).map(
     (r) => ({ user: rowToUser(r), queries: queriesOf(r) }),
   );
@@ -135,25 +163,34 @@ export async function matchAll(db: DatabaseSync, judge: Judge | null): Promise<{
   );
   const advance = db.prepare("UPDATE users SET matched_until = ? WHERE phone = ?");
   let pending = 0;
+  let skipped = 0;
   const errors: string[] = [];
   for (const { user, queries } of users) {
     const startedAt = now();
     const candidates = rank(db, user, queries, {
       since: user.matched_until,
       limit: config.candidatesPerUser,
-      skipStatuses: ["pending", "sent", "rejected"],
+      skipStatuses: ["pending", "sent", "rejected", "skipped"],
     });
     if (candidates.length) {
       try {
+        const cutoff = judge ? judgeCutoff(db, user.phone) : null;
+        const judged = cutoff === null ? candidates : candidates.filter((c) => c.score >= cutoff);
         // Sin modelo configurado se mandan los 3 más parecidos, sin revisión.
-        const verdicts = judge
-          ? await judge(user, pastFeedback(db, user.phone), candidates.map((c) => c.job))
-          : candidates.map((_, i) => ({ ok: i < 3, reason: "" }));
-        candidates.forEach((c, i) => {
+        const verdicts = !judged.length
+          ? []
+          : judge
+            ? await judge(user, pastFeedback(db, user.phone), judged.map((c) => c.job))
+            : judged.map((_, i) => ({ ok: i < 3, reason: "" }));
+        judged.forEach((c, i) => {
           const v = verdicts[i]!;
           record.run(user.phone, c.job.id, c.score, v.reason, v.ok ? "pending" : "rejected", now());
           if (v.ok) pending++;
         });
+        for (const c of candidates.slice(judged.length)) {
+          record.run(user.phone, c.job.id, c.score, null, "skipped", now());
+          skipped++;
+        }
       } catch (e) {
         // No se avanza el cursor: estos avisos se vuelven a evaluar en la próxima corrida.
         errors.push(`${user.phone.slice(0, 5)}…: ${(e as Error).message}`);
@@ -162,5 +199,5 @@ export async function matchAll(db: DatabaseSync, judge: Judge | null): Promise<{
     }
     advance.run(startedAt, user.phone);
   }
-  return { users: users.length, pending, errors };
+  return { users: users.length, pending, skipped, errors };
 }

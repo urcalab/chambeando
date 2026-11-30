@@ -147,7 +147,7 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
     // Lo evaluado con el perfil anterior ya no vale: se olvida, y la próxima corrida vuelve a mirar los avisos
     // de los últimos 3 días con el perfil nuevo.
     if (old) {
-      db.prepare("DELETE FROM deliveries WHERE phone = ? AND status IN ('pending', 'rejected')").run(p.phone);
+      db.prepare("DELETE FROM deliveries WHERE phone = ? AND status IN ('pending', 'rejected', 'skipped')").run(p.phone);
       db.prepare("UPDATE users SET matched_until = ? WHERE phone = ?").run(new Date(Date.now() - 3 * 86_400_000).toISOString(), p.phone);
     }
     const user = getUser(db, p.phone)!;
@@ -188,7 +188,9 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       try {
         const verdicts = await judge(user, pastFeedback(db, user.phone), found.map((f) => f.job));
         const reject = db.prepare(
-          `INSERT OR IGNORE INTO deliveries (phone, job_id, score, reason, status, created_at) VALUES (?, ?, ?, ?, 'rejected', ?)`,
+          // Un aviso que la corrida dejó sin revisar (`skipped`) sí lo revisó el modelo ahora.
+          `INSERT INTO deliveries (phone, job_id, score, reason, status, created_at) VALUES (?, ?, ?, ?, 'rejected', ?)
+           ON CONFLICT (phone, job_id) DO UPDATE SET status = 'rejected', reason = excluded.reason WHERE deliveries.status = 'skipped'`,
         );
         found.forEach((f, i) => {
           if (!verdicts[i]!.ok) reject.run(user.phone, f.job.id, f.score, verdicts[i]!.reason, now());

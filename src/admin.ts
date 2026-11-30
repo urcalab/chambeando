@@ -39,8 +39,8 @@ export function createAdmin(db: DatabaseSync) {
     overview(days: number) {
       const from = since(days);
       const daily = all(
-        `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS evaluated,
-                COALESCE(SUM(status = 'rejected'), 0) AS rejected, COALESCE(SUM(status = 'sent'), 0) AS sent,
+        `SELECT substr(created_at, 1, 10) AS day, COALESCE(SUM(status != 'skipped'), 0) AS evaluated,
+                COALESCE(SUM(status = 'skipped'), 0) AS skipped, COALESCE(SUM(status = 'rejected'), 0) AS rejected, COALESCE(SUM(status = 'sent'), 0) AS sent,
                 COALESCE(SUM(clicks > 0), 0) AS clicked, COALESCE(SUM(useful = 1), 0) AS useful,
                 COALESCE(SUM(applied = 1), 0) AS applied
          FROM deliveries WHERE created_at >= ? GROUP BY 1 ORDER BY 1`,

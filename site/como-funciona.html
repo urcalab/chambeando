@@ -200,8 +200,8 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
     <ol class="funnel">
       <li><a href="#paso-ingesta"><span class="step">Paso 1</span><h3>Ingesta</h3><span class="big">~2.000 al día</span><p>Cada hora, los avisos nuevos de los portales de empleo de cada país. El mismo aviso en dos portales cuenta una vez.</p></a></li>
       <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Tipo de trabajo, región, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
-      <li><a href="#paso-parecido"><span class="step">Paso 3</span><h3>Parecido</h3><span class="big">8 candidatos</span><p>De los que pasan, los 8 más parecidos a los cargos que buscas.</p></a></li>
-      <li><a href="#paso-juez"><span class="step">Paso 4</span><h3>Juez</h3><span class="big">~2 de cada 100</span><p>Un modelo de lenguaje lee tu perfil y los 8 avisos completos, y aprueba solo los que de verdad te sirven.</p></a></li>
+      <li><a href="#paso-parecido"><span class="step">Paso 3</span><h3>Parecido</h3><span class="big">8 candidatos</span><p>De los que pasan, los 8 más parecidos a los cargos que buscas. Al juez llegan los que están entre tus más parecidos.</p></a></li>
+      <li><a href="#paso-juez"><span class="step">Paso 4</span><h3>Juez</h3><span class="big">~2 de cada 100</span><p>Un modelo de lenguaje lee tu perfil y esos avisos completos, y aprueba solo los que de verdad te sirven.</p></a></li>
       <li><a href="#paso-envio"><span class="step">Paso 5</span><h3>Envío</h3><span class="big">≤ 3 por mensaje</span><p>Por WhatsApp, en horario hábil de tu país y sin llenarte el teléfono.</p></a></li>
     </ol>
   </section>
@@ -234,7 +234,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section id="paso-parecido" aria-labelledby="h-parecido">
     <span class="eyebrow">Paso 3</span>
     <h2 id="h-parecido">Parecido: un punto por cada cargo que buscas</h2>
-    <p>Un embedding convierte un texto en un punto, y los textos de temas parecidos quedan cerca. Cada cargo que le contaste al agente es un punto, y cada aviso vale lo que su cargo más cercano: así, si buscas cosas distintas (archivo <em>o</em> administración), cada una encuentra lo suyo. Pasan al juez los 8 avisos más cercanos. El embedding de verdad tiene 384 dimensiones; este mapa es un dibujo en 2 para entender la idea.</p>
+    <p>Un embedding convierte un texto en un punto, y los textos de temas parecidos quedan cerca. Cada cargo que le contaste al agente es un punto, y cada aviso vale lo que su cargo más cercano: así, si buscas cosas distintas (archivo <em>o</em> administración), cada una encuentra lo suyo. Cada hora se toman los 8 avisos nuevos más cercanos, y al juez llegan los que están en el 30% más cercano de tus últimos candidatos: los demás casi siempre los rechazaba, y así lee un 70% menos sin perder los buenos. Si tu perfil es nuevo o lo cambiaste, los lee todos hasta juntar 100 candidatos. El embedding de verdad tiene 384 dimensiones; este mapa es un dibujo en 2 para entender la idea.</p>
     <p>Prueba también con <strong>un solo punto para el perfil</strong>, que es como se buscaba antes: el promedio de los cargos y del resumen (sueldo, ciudad, jornada) cae al medio del mapa, justo donde están los avisos largos y genéricos que se parecen un poco a todo.</p>
 
     <div class="controls">
@@ -260,7 +260,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <div class="panel">
         <svg class="map" id="map" viewBox="0 0 100 100" role="img" aria-label="Mapa de avisos y de lo que busca la persona"></svg>
         <div class="legend" id="legend"></div>
-        <p class="note">Rombos oscuros: un cargo. Rombo amarillo: el punto del perfil entero. Círculos con borde: los 8 que pasan al juez. Punteados: avisos que no pasaron los filtros.</p>
+        <p class="note">Rombos oscuros: un cargo. Rombo amarillo: el punto del perfil entero. Círculos con borde: los 8 candidatos. Punteados: avisos que no pasaron los filtros.</p>
       </div>
       <div class="panel">
         <div class="verdict" id="verdict" aria-live="polite"></div>
@@ -272,8 +272,8 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
 
   <section id="paso-juez" aria-labelledby="h-juez">
     <span class="eyebrow">Paso 4</span>
-    <h2 id="h-juez">El juez lee los 8 y decide</h2>
-    <p>El juez es Claude Haiku, un modelo de lenguaje de Anthropic. Recibe tu perfil (lo que buscas, estudios, experiencia, cargos, regiones y comunas, lo que no quieres y lo que dijiste de avisos anteriores) y los 8 candidatos con hasta 1.500 caracteres de cada descripción. Para cada aviso devuelve si sirve y por qué. Es exigente a propósito: en una semana normal aprueba unos 2 de cada 100 avisos que lee.</p>
+    <h2 id="h-juez">El juez lee los más parecidos y decide</h2>
+    <p>El juez es Claude Haiku, un modelo de lenguaje de Anthropic. Recibe tu perfil (lo que buscas, estudios, experiencia, cargos, regiones y comunas, lo que no quieres y lo que dijiste de avisos anteriores) y los candidatos que le llegan, con hasta 1.500 caracteres de cada descripción. Para cada aviso devuelve si sirve y por qué. Es exigente a propósito: de cada 100 candidatos aprueba unos 2.</p>
     <div class="cards">
       <div class="card">
         <h3>Sus reglas</h3>

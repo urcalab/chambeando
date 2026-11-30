@@ -57,7 +57,8 @@ export function stats(db: DatabaseSync, days = 7) {
     "SELECT COUNT(*) total, COALESCE(SUM(active), 0) active, COALESCE(SUM(first_job = 1), 0) first_job FROM users",
   );
   const funnel = one<Record<string, number>>(
-    `SELECT COUNT(*) evaluated,
+    `SELECT COALESCE(SUM(status != 'skipped'), 0) evaluated,
+            COALESCE(SUM(status = 'skipped'), 0) skipped,
             COALESCE(SUM(status = 'rejected'), 0) rejected,
             COALESCE(SUM(status = 'sent'), 0) sent,
             COALESCE(SUM(status = 'sent' AND clicks > 0), 0) clicked,

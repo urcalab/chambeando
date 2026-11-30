@@ -15,7 +15,7 @@ import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WOR
 import { newRegions, sources } from "../src/cycle.ts";
 import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, parseVerdicts, type Judge } from "../src/llm.ts";
-import { fillRoleVectors, matchAll, passesFilters, queriesOf, rank, STALE_PENALTY } from "../src/match.ts";
+import { fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank, STALE_PENALTY } from "../src/match.ts";
 import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries } from "../src/sources/http.ts";
@@ -498,6 +498,40 @@ test("cada persona solo recibe avisos de su país", async () => {
   await assert.rejects(tools.guardar_preferencias({ phone: "+5511912345678", resumen: "vendedor" }), /Países disponibles/);
   const co = await tools.guardar_preferencias({ phone: "+5511912345678", resumen: "vendedor", pais: "Chile" });
   assert.deepEqual(co.avisos.map((a) => a.id), ["cl"]);
+});
+
+test("con historia, al juez solo llegan los candidatos más parecidos de cada persona; los demás quedan sin revisar", async () => {
+  const db = openDb(":memory:");
+  const phone = "+56911110077";
+  await createTools(db, fakeEmbed, null).guardar_preferencias({ phone, resumen: "contador", cargos: ["contador"] });
+  assert.equal(judgeCutoff(db, phone), null);
+  // 100 candidatos anteriores con parecido 0,00 a 0,99: el 30% de arriba parte en 0,70.
+  const old = new Date(Date.now() - 86_400_000).toISOString();
+  const past = db.prepare("INSERT INTO deliveries (phone, job_id, score, reason, status, created_at) VALUES (?, ?, ?, '', 'rejected', ?)");
+  for (let i = 0; i < JUDGE_MIN_HISTORY; i++) past.run(phone, `antes:${i}`, i / 100, old);
+  assert.ok(Math.abs(judgeCutoff(db, phone)! - 0.7) < 1e-9);
+
+  await new Promise((r) => setTimeout(r, 5));
+  await addJob(db, { id: "cerca", title: "Contador tributario" });
+  await addJob(db, { id: "lejos", title: "Vendedor de tienda" });
+  const judged: string[] = [];
+  const judge: Judge = async (_u, _p, jobs) => jobs.map((j) => (judged.push(j.id), { ok: true, reason: "calza" }));
+  const run = await matchAll(db, judge);
+  assert.deepEqual(judged, ["cerca"]);
+  assert.equal(run.skipped, 1);
+  const status = (id: string) => (db.prepare("SELECT status FROM deliveries WHERE phone = ? AND job_id = ?").get(phone, id) as any).status;
+  assert.equal(status("lejos"), "skipped");
+  // No se vuelve a considerar en la corrida siguiente, y el embudo no lo cuenta como evaluado.
+  judged.length = 0;
+  await matchAll(db, judge);
+  assert.deepEqual(judged, []);
+  const funnel = stats(db).funnel as Record<string, number>;
+  assert.equal(funnel.skipped, 1);
+  assert.equal(funnel.evaluated, JUDGE_MIN_HISTORY + 1);
+  // Cambiar el perfil borra los candidatos sin revisar, como los rechazados: se vuelven a mirar con el perfil nuevo.
+  await createTools(db, fakeEmbed, null).guardar_preferencias({ phone, cargos: ["contador", "vendedor"] });
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM deliveries WHERE phone = ? AND status = 'skipped'").get(phone)!.n, 0);
+  assert.equal(judgeCutoff(db, phone), null);
 });
 
 test("perfil: primer trabajo, estudios y tipo de trabajo se guardan y filtran", async () => {
