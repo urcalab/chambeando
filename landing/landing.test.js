@@ -131,3 +131,40 @@ test("todas las páginas de site/ tienen el mismo footer, con sus mismos estilos
     assert.deepEqual(parts(file), [footer, css], `el footer de ${file} no es el de la portada`);
   }
 });
+
+test("todas las páginas de site/ tienen el mismo navbar, con sus mismos estilos", async () => {
+  const { readdirSync } = await import("node:fs");
+  const parts = (file) => {
+    const page = readFileSync(new URL(`../site/${file}`, import.meta.url), "utf8");
+    return [page.match(/<header class="site">[\s\S]*?<\/header>/)?.[0], page.match(/\/\* navbar: el mismo[\s\S]*?\/\* navbar: fin \*\//)?.[0]];
+  };
+  const [navbar, css] = parts("index.html");
+  assert.ok(navbar && css);
+  assert.match(navbar, /class="wa" href="https:\/\/wa\.me\//);
+  for (const file of readdirSync(new URL("../site/", import.meta.url)).filter((f) => f.endsWith(".html"))) {
+    assert.deepEqual(parts(file), [navbar, css], `el navbar de ${file} no es el de la portada`);
+  }
+});
+
+test("Cómo funciona y En cifras cierran con el mismo llamado a WhatsApp", () => {
+  const parts = (file) => {
+    const page = readFileSync(new URL(`../site/${file}`, import.meta.url), "utf8");
+    return [page.match(/<section class="try"[\s\S]*?<\/section>/)?.[0], page.match(/\/\* llamado a WhatsApp: el mismo[\s\S]*?\/\* llamado a WhatsApp: fin \*\//)?.[0]];
+  };
+  const [block, css] = parts("como-funciona.html");
+  assert.ok(block && css);
+  assert.deepEqual(parts("analytics.html"), [block, css]);
+});
+
+test("los links a WhatsApp de site/ van al número de la portada, con su primer mensaje", async () => {
+  const { readdirSync } = await import("node:fs");
+  const number = html.match(/const WHATSAPP_NUMBER = "(\d+)";/)[1];
+  const message = html.match(/const FIRST_MESSAGE = "([^"]+)";/)[1];
+  const expected = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+  for (const file of readdirSync(new URL("../site/", import.meta.url)).filter((f) => f.endsWith(".html"))) {
+    const page = readFileSync(new URL(`../site/${file}`, import.meta.url), "utf8");
+    const links = [...page.matchAll(/href="(https:\/\/wa\.me\/[^"]*)"/g)].map((m) => m[1]);
+    assert.ok(links.length > 0, `${file} no tiene link a WhatsApp`);
+    for (const link of links) assert.equal(link, expected, file);
+  }
+});
