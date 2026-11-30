@@ -47,7 +47,14 @@ export type User = {
   last_notified_at: string | null;
   /** El id en Vatio del último mensaje automático, para saber si la persona le respondió. */
   last_message_id: number | null;
+  /** Mensajes automáticos seguidos a los que no respondió, contando el último. */
+  unanswered: number;
+  /** Por qué no está activa: no respondía, lo pidió o se dio de baja en WhatsApp. null si está activa. */
+  paused_reason: PauseReason | null;
+  paused_at: string | null;
 };
+
+export type PauseReason = "sin_respuesta" | "pedido" | "baja";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS jobs (
@@ -97,6 +104,9 @@ CREATE TABLE IF NOT EXISTS users (
   searched_at TEXT,
   last_notified_at TEXT,
   last_message_id INTEGER,
+  unanswered INTEGER NOT NULL DEFAULT 0,
+  paused_reason TEXT,
+  paused_at TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -138,6 +148,17 @@ CREATE INDEX IF NOT EXISTS api_log_at ON api_log(at);
 CREATE TRIGGER IF NOT EXISTS api_log_no_update BEFORE UPDATE ON api_log
 BEGIN SELECT RAISE(ABORT, 'api_log es de solo agregar'); END;
 
+-- Cada pausa y reanudación de una persona, con el motivo de la pausa: cuántos se pausan por no responder y cuántos
+-- vuelven. Se borran con sus datos.
+CREATE TABLE IF NOT EXISTS user_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phone TEXT NOT NULL,
+  at TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  reason TEXT
+);
+CREATE INDEX IF NOT EXISTS user_events_at ON user_events(at);
+
 -- Una fila por corrida horaria, con lo que trajo cada fuente, el match y los envíos.
 CREATE TABLE IF NOT EXISTS ingest_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,6 +192,9 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ["users", "last_message_id", "INTEGER"],
   // Un vector por cargo, uno detrás de otro. NULL: todavía no se calculan (los completa la corrida).
   ["users", "role_embeddings", "BLOB"],
+  ["users", "unanswered", "INTEGER NOT NULL DEFAULT 0"],
+  ["users", "paused_reason", "TEXT"],
+  ["users", "paused_at", "TEXT"],
   ["deliveries", "applied", "INTEGER"],
   ["deliveries", "token", "TEXT"],
   ["deliveries", "clicks", "INTEGER NOT NULL DEFAULT 0"],
@@ -242,7 +266,33 @@ export function rowToUser(r: Row): User {
     searched_at: (r.searched_at as string | null) ?? null,
     last_notified_at: (r.last_notified_at as string | null) ?? null,
     last_message_id: (r.last_message_id as number | null) ?? null,
+    unanswered: (r.unanswered as number | null) ?? 0,
+    paused_reason: (r.paused_reason as PauseReason | null) ?? null,
+    paused_at: (r.paused_at as string | null) ?? null,
   };
+}
+
+/** Pausa los avisos automáticos de una persona, con el motivo, y lo anota si cambió algo. */
+export function pauseUser(db: DatabaseSync, phone: string, reason: PauseReason, at = now()): void {
+  const prev = db.prepare("SELECT active, paused_reason FROM users WHERE phone = ?").get(phone) as Row | undefined;
+  if (!prev || (prev.active === 0 && prev.paused_reason === reason)) return;
+  db.prepare("UPDATE users SET active = 0, paused_reason = ?, paused_at = ?, updated_at = ? WHERE phone = ?").run(reason, at, at, phone);
+  db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'pausa', ?)").run(phone, at, reason);
+}
+
+/**
+ * Reanuda los avisos de quien estaba en pausa: busca desde ahora (lo acumulado durante la pausa no se manda de golpe) y
+ * la cuenta de mensajes sin respuesta parte de cero. La reanudación se anota con el motivo de la pausa. false si ya
+ * estaba activa.
+ */
+export function resumeUser(db: DatabaseSync, phone: string, at = now()): boolean {
+  const prev = db.prepare("SELECT active, paused_reason FROM users WHERE phone = ?").get(phone) as Row | undefined;
+  if (!prev || prev.active === 1) return false;
+  db.prepare(
+    "UPDATE users SET active = 1, paused_reason = NULL, paused_at = NULL, unanswered = 0, matched_until = ?, updated_at = ? WHERE phone = ?",
+  ).run(at, at, phone);
+  db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'reanuda', ?)").run(phone, at, prev.paused_reason ?? null);
+  return true;
 }
 
 export function getUser(db: DatabaseSync, phone: string): User | null {

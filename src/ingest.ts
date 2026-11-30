@@ -50,6 +50,15 @@ export function sharedWords(a: string, b: string): number {
  */
 export const SAME_AD_WORDS = 0.5;
 
+/**
+ * Dos sueldos que no pueden ser del mismo aviso: uno pasa de 1,5 veces el otro. El mismo cargo de la misma empresa en
+ * el mismo lugar puede ser dos vacantes: en Empleos Públicos, un "Analista" profesional por $3.119.367 y uno técnico por
+ * $1.308.696. El mismo aviso con el sueldo bruto en un portal y el líquido en otro no llega a esa diferencia.
+ */
+export function differentSalary(a: number | null | undefined, b: number | null | undefined): boolean {
+  return !!a && !!b && Math.max(a, b) > 1.5 * Math.min(a, b);
+}
+
 const PLACE_NOISE = new Set(["region", "provincia", "departamento", "estado", "de", "del", "la", "las", "los", "el", "y", "r", "d", "c", "df", "dc"]);
 
 /**
@@ -96,22 +105,25 @@ export async function ingest(
        description, published_at, first_seen_at, embedding, dedupe_key, locality, duplicate_of)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  const originals = db.prepare("SELECT id, locality FROM jobs WHERE dedupe_key = ? AND duplicate_of IS NULL");
+  const originals = db.prepare("SELECT id, locality, salary FROM jobs WHERE dedupe_key = ? AND duplicate_of IS NULL");
   const sameTitle = db.prepare(
-    "SELECT id, company, description, dedupe_key FROM jobs WHERE dedupe_key >= ? AND dedupe_key < ? AND duplicate_of IS NULL",
+    "SELECT id, company, description, dedupe_key, salary FROM jobs WHERE dedupe_key >= ? AND dedupe_key < ? AND duplicate_of IS NULL",
   );
   const findOriginal = (key: string, locality: string[], job: NewJob): string | null => {
-    const rows = originals.all(key) as Array<{ id: string; locality: string | null }>;
-    const exact = rows.find((r) => sameLocality(locality, r.locality ? r.locality.split(" ") : []))?.id;
+    const rows = originals.all(key) as Array<{ id: string; locality: string | null; salary: number | null }>;
+    const exact = rows.find((r) =>
+      sameLocality(locality, r.locality ? r.locality.split(" ") : []) && !differentSalary(job.salary, r.salary),
+    )?.id;
     if (exact) return exact;
     // El mismo aviso con la empresa en un portal y sin ella en otro (ver SAME_AD_WORDS).
     const [country, title] = key.split("|");
     const prefix = `${country}|${title}|`;
     const hidden = !companyKey(job.company);
-    const candidates = sameTitle.all(prefix, `${prefix}\uffff`) as Array<{ id: string; company: string | null; description: string; dedupe_key: string }>;
+    const candidates = sameTitle.all(prefix, `${prefix}\uffff`) as Array<{ id: string; company: string | null; description: string; dedupe_key: string; salary: number | null }>;
     return candidates.find((r) =>
       r.dedupe_key.split("|").at(-1) === (job.region ?? "") &&
       !companyKey(r.company) !== hidden &&
+      !differentSalary(job.salary, r.salary) &&
       sharedWords(r.description, job.description) >= SAME_AD_WORDS,
     )?.id ?? null;
   };
@@ -129,11 +141,13 @@ export async function ingest(
       // Los duplicados se guardan (para no volver a pedirlos al portal) pero sin embedding: nunca se ofrecen.
       // Se decide aquí, sin esperas de por medio, para que dos portales en paralelo no guarden el mismo aviso.
       const keyed = res.jobs.map((j) => ({ job: j, key: dedupeKey(j), locality: localityOf(j) }));
-      const inBatch = new Map<string, Array<{ id: string; locality: string[] }>>();
+      const inBatch = new Map<string, Array<{ id: string; locality: string[]; salary: number | null }>>();
       const dupOf = keyed.map(({ job, key, locality }) => {
         const prior =
-          findOriginal(key, locality, job) ?? inBatch.get(key)?.find((o) => sameLocality(locality, o.locality))?.id ?? null;
-        if (!prior) inBatch.set(key, [...(inBatch.get(key) ?? []), { id: job.id, locality }]);
+          findOriginal(key, locality, job) ??
+          inBatch.get(key)?.find((o) => sameLocality(locality, o.locality) && !differentSalary(job.salary, o.salary))?.id ??
+          null;
+        if (!prior) inBatch.set(key, [...(inBatch.get(key) ?? []), { id: job.id, locality, salary: job.salary }]);
         return prior;
       });
       const fresh = keyed.filter((_, i) => !dupOf[i]);

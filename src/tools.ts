@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { config } from "./config.ts";
-import { getUser, now, toBlob, toBlobs, type Job, type User } from "./db.ts";
+import { getUser, now, pauseUser, resumeUser, toBlob, toBlobs, type Job, type User } from "./db.ts";
 import type { Embedder } from "./embed.ts";
 import type { Judge } from "./llm.ts";
 import { pastFeedback, queriesOf, rank, userText } from "./match.ts";
@@ -130,12 +130,17 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
          country = excluded.country, name = excluded.name, summary = excluded.summary, studies = excluded.studies,
          first_job = excluded.first_job, job_kinds = excluded.job_kinds, roles = excluded.roles, regions = excluded.regions,
          modalities = excluded.modalities, modality_regions = excluded.modality_regions, min_salary = excluded.min_salary, exclude = excluded.exclude,
-         embedding = excluded.embedding, role_embeddings = excluded.role_embeddings, active = 1, updated_at = excluded.updated_at`,
+         embedding = excluded.embedding, role_embeddings = excluded.role_embeddings, active = 1, paused_reason = NULL,
+         paused_at = NULL, unanswered = 0, updated_at = excluded.updated_at`,
     ).run(
       p.phone, country, next.name, next.summary, next.studies,
       next.first_job === null ? null : next.first_job ? 1 : 0, JSON.stringify(next.job_kinds), JSON.stringify(next.roles), JSON.stringify(next.regions),
       JSON.stringify(next.modalities), JSON.stringify(next.modality_regions), next.min_salary, JSON.stringify(next.exclude), toBlob(vector!), toBlobs(roleVectors), t, t, t,
     );
+    // Guardar el perfil reanuda los avisos de quien estaba en pausa.
+    if (old && !old.active) {
+      db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'reanuda', ?)").run(p.phone, t, old.paused_reason);
+    }
     // Lo evaluado con el perfil anterior ya no vale: se olvida, y la próxima corrida vuelve a mirar los avisos
     // de los últimos 3 días con el perfil nuevo.
     if (old) {
@@ -150,6 +155,17 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
 
 export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | null = null, hooks: ToolHooks = {}) {
   const saveProfile = createProfileSaver(db, embed, hooks);
+
+  /**
+   * La persona está hablando con el agente: si su búsqueda estaba en pausa porque no respondía, vuelve. Una pausa que
+   * pidió no se levanta sola.
+   */
+  function engaged(user: User): User {
+    if (user.active || user.paused_reason !== "sin_respuesta" || !resumeUser(db, user.phone)) return user;
+    const resumed = getUser(db, user.phone)!;
+    hooks.profileSaved?.(user, resumed);
+    return resumed;
+  }
 
   /**
    * La búsqueda con el perfil: marca como enviados los resultados y los devuelve para que el agente los muestre.
@@ -222,7 +238,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
     /** Lo que tenemos guardado de la persona, para mostrárselo. */
     async ver_perfil(input: unknown) {
       const p = z.object({ phone: Phone }).parse(input);
-      const user = requireUser(db, p.phone);
+      const user = engaged(requireUser(db, p.phone));
       const count = (status: string) =>
         (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = ?").get(p.phone, status) as { n: number }).n;
       return {
@@ -240,7 +256,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
      */
     async buscar_avisos(input: unknown) {
       const p = z.object({ phone: Phone }).parse(input);
-      const user = requireUser(db, p.phone);
+      const user = engaged(requireUser(db, p.phone));
       const queries = userQueries(db, p.phone);
       const hasPending = db.prepare("SELECT 1 FROM deliveries WHERE phone = ? AND status = 'pending' LIMIT 1").get(p.phone);
       const fresh =
@@ -254,7 +270,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
     /** Los avisos que el match dejó listos y todavía no se le mostraron. */
     async avisos_pendientes(input: unknown) {
       const p = z.object({ phone: Phone }).parse(input);
-      requireUser(db, p.phone);
+      engaged(requireUser(db, p.phone));
       const jobs = pendingJobs(db, p.phone, config.maxJobsPerMessage);
       markSent(db, p.phone, jobs.map((j) => j.id));
       return { avisos: jobs.map((j) => present(j, p.phone)) };
@@ -272,6 +288,8 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
           motivo: z.string().trim().max(300).optional(),
         })
         .parse(input);
+      const who = getUser(db, p.phone);
+      if (who) engaged(who);
       const jobId = resolveJobId(p.phone, p.aviso_id);
       if (!jobId) throw new ToolError(404, `No le hemos mandado el aviso ${p.aviso_id} a esta persona.`);
       // Postular implica que le sirvió. Un dato que no viene no borra el que ya estaba.
@@ -287,18 +305,21 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       // Como en registrar_opinion: Vatio no manda `pausar: false`, así que si no viene es reanudar.
       const p = z.object({ phone: Phone, pausar: z.boolean().default(false) }).parse(input);
       const old = requireUser(db, p.phone);
-      // Al reanudar no se mandan de golpe los avisos acumulados durante la pausa.
-      db.prepare("UPDATE users SET active = ?, matched_until = ?, updated_at = ? WHERE phone = ?").run(
-        p.pausar ? 0 : 1, now(), now(), p.phone,
-      );
-      if (!p.pausar) hooks.profileSaved?.(old, getUser(db, p.phone)!);
-      return { activo: !p.pausar };
+      if (p.pausar) {
+        pauseUser(db, p.phone, "pedido");
+        return { activo: false };
+      }
+      // Al reanudar no se mandan de golpe los avisos acumulados durante la pausa (resumeUser busca desde ahora).
+      if (!resumeUser(db, p.phone)) db.prepare("UPDATE users SET matched_until = ?, updated_at = ? WHERE phone = ?").run(now(), now(), p.phone);
+      hooks.profileSaved?.(old, getUser(db, p.phone)!);
+      return { activo: true };
     },
 
     /** Borra todo lo que guardamos de la persona. */
     async borrar_mis_datos(input: unknown) {
       const p = z.object({ phone: Phone }).parse(input);
       db.prepare("DELETE FROM deliveries WHERE phone = ?").run(p.phone);
+      db.prepare("DELETE FROM user_events WHERE phone = ?").run(p.phone);
       const res = db.prepare("DELETE FROM users WHERE phone = ?").run(p.phone);
       return { borrado: res.changes > 0 };
     },

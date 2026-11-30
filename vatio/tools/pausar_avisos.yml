@@ -1,6 +1,6 @@
 # pausar_avisos
 description: Pausa o reanuda los avisos automáticos de trabajo.
-when_to_use: La persona pide que no le escribamos más, dice que ya encontró trabajo, o pide volver a recibir avisos.
+when_to_use: La persona pide que no le escribamos más, dice que ya encontró trabajo, pide volver a recibir avisos, o vuelve a escribir después de que su búsqueda quedó en pausa por no responder.
 parameters:
   type: object
   properties:

@@ -161,8 +161,8 @@ blockquote cite { display: block; font-style: normal; color: var(--muted); font-
 .track .dot { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 600 0.7rem/22px var(--mono); text-align: center; }
 .track .dot.hi { background: var(--marker); color: var(--marker-ink); }
 .axis { display: flex; justify-content: space-between; font: 0.72rem/1 var(--mono); color: var(--muted); }
-.send { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-@media (max-width: 720px) { .send { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.send { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 860px) { .send { grid-template-columns: repeat(2, minmax(0, 1fr)); } .send li:last-child { grid-column: span 2; } }
 .send li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 0.9rem; display: grid; gap: 4px; align-content: start; }
 .send b { font: 600 1.15rem/1.1 var(--mono); }
 .close { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
@@ -294,6 +294,7 @@ blockquote cite { display: block; font-style: normal; color: var(--muted); font-
       <li><b>8 a 19 h</b>en la hora de tu país.</li>
       <li><b>1 al día</b>mensaje automático. Otro el mismo día, solo si respondiste el anterior.</li>
       <li><b>24 h</b>sin que escribas, WhatsApp solo deja mandar una plantilla: te dice cuántos avisos hay y te llegan cuando respondes.</li>
+      <li><b>3</b>mensajes seguidos sin respuesta y tu búsqueda queda en pausa, con un mensaje que te lo dice. Vuelve apenas escribes.</li>
     </ol>
     <p>Antes de mandarlo, cada aviso se revisa otra vez contra tu perfil de ese momento: si cambiaste lo que buscas, no te llega lo que ya no calza.</p>
   </section>

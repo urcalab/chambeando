@@ -60,7 +60,46 @@ export function createAdmin(db: DatabaseSync) {
           "SELECT country, COUNT(*) AS jobs, COALESCE(SUM(duplicate_of IS NULL), 0) AS unique_jobs FROM jobs GROUP BY 1 ORDER BY 2 DESC",
         ),
         daily: { deliveries: daily, new_users: newUsers, new_jobs: newJobs },
+        engagement: this.engagement(days),
         last_run: this.runs(1)[0] ?? null,
+      };
+    },
+
+    /**
+     * Si la gente responde los mensajes automáticos: quién está activo y quién en pausa (y por qué), cuántos mensajes
+     * seguidos lleva sin responder cada activo, y las pausas y reanudaciones de los últimos `days` días.
+     */
+    engagement(days: number) {
+      const from = since(days);
+      const count = (sql: string, ...args: unknown[]) => Number(one(sql, ...args).n ?? 0);
+      const events = (kind: string, reason: string) =>
+        count("SELECT COUNT(*) AS n FROM user_events WHERE kind = ? AND reason IS ? AND at >= ?", kind, reason, from);
+      return {
+        active: count("SELECT COUNT(*) AS n FROM users WHERE active = 1"),
+        // `otro`: pausas de antes de que se anotara el motivo.
+        paused: {
+          sin_respuesta: count("SELECT COUNT(*) AS n FROM users WHERE active = 0 AND paused_reason = 'sin_respuesta'"),
+          pedido: count("SELECT COUNT(*) AS n FROM users WHERE active = 0 AND paused_reason = 'pedido'"),
+          baja: count("SELECT COUNT(*) AS n FROM users WHERE active = 0 AND paused_reason = 'baja'"),
+          otro: count("SELECT COUNT(*) AS n FROM users WHERE active = 0 AND paused_reason IS NULL"),
+        },
+        // Activos por mensajes automáticos seguidos sin responder; con `max_unanswered`, el siguiente es el de la pausa.
+        max_unanswered: config.maxUnanswered,
+        unanswered: all(
+          `SELECT MIN(unanswered, ?) AS streak, COUNT(*) AS users FROM users WHERE active = 1 GROUP BY 1 ORDER BY 1`,
+          config.maxUnanswered,
+        ),
+        period: {
+          paused_no_reply: events("pausa", "sin_respuesta"),
+          resumed_after_no_reply: events("reanuda", "sin_respuesta"),
+          paused_requested: events("pausa", "pedido"),
+          resumed_after_request: events("reanuda", "pedido"),
+          opted_out: events("pausa", "baja"),
+        },
+        daily: all(
+          `SELECT substr(at, 1, 10) AS day, kind, reason, COUNT(*) AS n FROM user_events WHERE at >= ? GROUP BY 1, 2, 3 ORDER BY 1`,
+          from,
+        ),
       };
     },
 
@@ -91,6 +130,7 @@ export function createAdmin(db: DatabaseSync) {
         return {
           id: phoneId(u.phone), phone: maskPhone(u.phone), country: u.country, summary: u.summary, studies: u.studies,
           first_job: u.first_job, job_kinds: u.job_kinds, roles: u.roles, regions: u.regions, active: u.active,
+          paused_reason: u.paused_reason, paused_at: u.paused_at, unanswered: u.unanswered, last_notified_at: u.last_notified_at,
           created_at: r.created_at, updated_at: r.updated_at, sent: r.sent, clicked: r.clicked, useful: r.useful,
           not_useful: r.not_useful, last_sent_at: r.last_sent_at,
         };
@@ -113,8 +153,9 @@ export function createAdmin(db: DatabaseSync) {
          FROM deliveries d LEFT JOIN jobs j ON j.id = d.job_id WHERE d.phone = ? ORDER BY d.created_at DESC LIMIT 200`,
         u.phone,
       );
+      const events = all("SELECT at, kind, reason FROM user_events WHERE phone = ? ORDER BY id DESC LIMIT 50", u.phone);
       const { phone: _p, ...profile } = u;
-      return { id, phone: maskPhone(u.phone), profile, created_at: r.created_at, updated_at: r.updated_at, deliveries };
+      return { id, phone: maskPhone(u.phone), profile, created_at: r.created_at, updated_at: r.updated_at, deliveries, events };
     },
 
     /** Corridas horarias, de la más nueva a la más vieja. */

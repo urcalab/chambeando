@@ -16,6 +16,8 @@ export const config = {
     workspace: env.VATIO_WORKSPACE ?? "chambeando",
     serverKey: env.VATIO_SERVER_KEY ?? "",
     template: env.VATIO_TEMPLATE ?? "nuevos_avisos",
+    /** La plantilla que avisa que la búsqueda quedó en pausa porque no respondía. Sin parámetros. */
+    pauseTemplate: env.VATIO_PAUSE_TEMPLATE ?? "busqueda_en_pausa",
   },
   llm: {
     baseUrl: env.LLM_BASE_URL ?? "https://openrouter.ai/api/v1",
@@ -52,6 +54,13 @@ export const config = {
   magnetoMaxPages: int(env.MAGNETO_MAX_PAGES, 25),
   /** Avisos que se evalúan con el modelo por usuario en cada corrida. */
   candidatesPerUser: 8,
+  /**
+   * Mensajes automáticos seguidos sin respuesta después de los cuales la búsqueda queda en pausa: en vez del siguiente
+   * sale el aviso de la pausa. Se reanuda cuando la persona vuelve a escribir.
+   */
+  maxUnanswered: 3,
+  /** Días en que la corrida le pregunta a Vatio si quien quedó en pausa por no responder ya escribió. */
+  resumeCheckDays: 30,
   /** Avisos que se mandan como máximo en un mensaje. */
   maxJobsPerMessage: 3,
   /** Horario en que se mandan mensajes automáticos, en la hora local del país de la persona: [desde, hasta). */

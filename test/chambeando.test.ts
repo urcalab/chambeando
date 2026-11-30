@@ -5,17 +5,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "../src/config.ts";
-import { fromBlob, now, openDb, toBlob } from "../src/db.ts";
+import { fromBlob, getUser, now, openDb, pauseUser, toBlob } from "../src/db.ts";
 import { linkToken, recordClick, stats } from "../src/feedback.ts";
-import { maskPhone, phoneId } from "../src/admin.ts";
+import { createAdmin, maskPhone, phoneId } from "../src/admin.ts";
 import { createApp } from "../src/server.ts";
 import type { AddressInfo } from "node:net";
-import { companyKey, dedupeKey, ingest, localityOf, SAME_AD_WORDS, sameLocality, sharedWords } from "../src/ingest.ts";
+import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WORDS, sameLocality, sharedWords } from "../src/ingest.ts";
 import { newRegions, sources } from "../src/cycle.ts";
 import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, parseVerdicts, type Judge } from "../src/llm.ts";
 import { fillRoleVectors, matchAll, passesFilters, queriesOf, rank, STALE_PENALTY } from "../src/match.ts";
-import { canMessageNow, formatMessage, notifyAll, salaryLine, templateTitle, type Replied, type Sender } from "../src/notify.ts";
+import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
@@ -609,6 +609,17 @@ test("duplicados: el mismo aviso en dos portales o republicado se guarda una vez
   assert.equal(dupOf("computrabajo-pe:22"), "bumeran-pe:20");
   assert.equal(dupOf("computrabajo-pe:23"), null);
   assert.ok(sharedWords(text, otherAd.description) < SAME_AD_WORDS);
+
+  // El mismo cargo de la misma empresa en el mismo lugar, con sueldos muy distintos, son dos vacantes (un analista
+  // profesional y uno técnico). El bruto en un portal y el líquido en otro no llegan a esa diferencia.
+  const analyst = { ...base, id: "bumeran-pe:30", source_id: "30", title: "Analista", company: "Concesiones", salary: 3_119_367, description: "Gestionar requerimientos" };
+  const analystTech = { ...analyst, id: "bumeran-pe:31", source_id: "31", salary: 1_308_696, description: "Apoyar requerimientos" };
+  const analystElsewhere = { ...analyst, id: "computrabajo-pe:32", source_id: "32", source: "computrabajo", salary: 2_600_000 };
+  const fourth = await ingest(db, fakeEmbed, { "bumeran-pe": { source: source([analyst, analystTech]), maxPages: 1 } });
+  assert.deepEqual([fourth["bumeran-pe"]!.added, fourth["bumeran-pe"]!.duplicates], [2, 0]);
+  await ingest(db, fakeEmbed, { "computrabajo-pe": { source: source([analystElsewhere]), maxPages: 1 } });
+  assert.equal(dupOf("computrabajo-pe:32"), "bumeran-pe:30");
+  assert.deepEqual([differentSalary(3_119_367, 1_308_696), differentSalary(3_119_367, 2_600_000), differentSalary(900_000, null)], [true, false, false]);
 });
 
 test("feedback: links con token cuentan clics, y la opinión y la postulación llegan a las métricas", async () => {
@@ -907,19 +918,20 @@ test("un mensaje automático al día, y otro el mismo día solo si respondió al
   assert.equal((await run("2026-11-23T13:00:00Z")).sent, 1);
   notifiedAt("2026-11-23T13:00:00Z");
 
-  // A ese no respondió: el siguiente espera hasta mañana, y mañana sale sin preguntar.
+  // A ese no respondió: el siguiente espera hasta mañana, y mañana sale. Se le pregunta igual a Vatio, para contar los
+  // mensajes seguidos sin respuesta.
   await pend("c");
   assert.equal((await run("2026-11-23T19:00:00Z")).waiting, 1);
   assert.deepEqual(asked, [100, 100, 101]);
   assert.equal((await run("2026-11-24T11:00:00Z")).sent, 1);
-  assert.equal(asked.length, 3);
+  assert.deepEqual(asked, [100, 100, 101, 101]);
   notifiedAt("2026-11-24T11:00:00Z");
 
   // Un mensaje de antes de guardar su id cuenta como sin respuesta, sin preguntarle a Vatio.
   db.prepare("UPDATE users SET last_message_id = NULL WHERE phone = ?").run(phone);
   await pend("d");
   assert.equal((await run("2026-11-24T15:00:00Z")).waiting, 1);
-  assert.equal(asked.length, 3);
+  assert.equal(asked.length, 4);
   // Si Vatio falla al leer el mensaje, también espera, y el error queda en el resultado.
   db.prepare("UPDATE users SET last_message_id = 102 WHERE phone = ?").run(phone);
   const failing = await notifyAll(db, send, { at: new Date("2026-11-24T15:00:00Z"), replied: async () => { throw new Error("Vatio 500"); } });
@@ -1435,3 +1447,95 @@ test("Empleos Públicos: recorre el listado entero, trae las fichas nuevas y dic
   await assert.rejects(empleospublicos({ ...opts, getJson: async () => ({ total: 0, data: [] }) })({ maxPages: 3, isKnown: () => false }), /no trae convocatorias/);
   assert.ok(sources(openDb(":memory:")).empleospublicos);
 });
+
+test("tres mensajes automáticos sin respuesta: al cuarto día avisa la pausa, y vuelve cuando responde", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56966665555";
+  await tools.guardar_preferencias({ phone, resumen: "contador" });
+  await addJob(db, { id: "a", title: "Contador a" });
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'a', 1, 'pending', ?)").run(phone, now());
+  // La ventana de 24 h está cerrada: sale la plantilla y el aviso sigue pendiente.
+  let nextId = 200;
+  const sent: Array<{ text: string; template?: string }> = [];
+  let optedOut = false;
+  const send: Sender = async (m) => {
+    if (optedOut) return { status: 403, code: "opted_out" };
+    if (!m.template) return { status: 409, code: "outside_window" };
+    sent.push({ text: m.text, template: m.template.name });
+    return { status: 202, id: nextId++ };
+  };
+  const answered = new Set<number>();
+  let vatioDown = false;
+  const replied: Replied = async (id) => {
+    if (vatioDown) throw new Error("Vatio 500");
+    return answered.has(id);
+  };
+  // Las 9 de la mañana en Santiago del día `d` (desde el 23 de noviembre).
+  const day = (d: number) => notifyAll(db, send, { at: new Date(Date.UTC(2026, 10, 22 + d, 12)), replied });
+  const user = () => getUser(db, phone)!;
+  const events = () => db.prepare("SELECT kind, reason FROM user_events WHERE phone = ? ORDER BY id").all(phone).map((e: any) => `${e.kind} ${e.reason}`);
+
+  for (const d of [1, 2, 3]) assert.equal((await day(d)).template, 1);
+  assert.equal(user().unanswered, 3);
+  // Al cuarto día, en vez de otro mensaje con avisos, el de la pausa, con su propia plantilla.
+  const fourth = await day(4);
+  assert.deepEqual([fourth.paused, fourth.template], [1, 0]);
+  assert.deepEqual(sent.map((m) => m.template), ["nuevos_avisos", "nuevos_avisos", "nuevos_avisos", "busqueda_en_pausa"]);
+  assert.equal(sent.at(-1)!.text, PAUSE_TEXT);
+  assert.deepEqual([user().active, user().paused_reason, user().last_message_id], [false, "sin_respuesta", 203]);
+  // En pausa no se le escribe.
+  const fifth = await day(5);
+  assert.deepEqual([fifth.template, fifth.resumed, sent.length], [0, 0, 4]);
+  // Responde al aviso de la pausa: vuelve, la cuenta parte de cero y le llega lo pendiente.
+  answered.add(203);
+  const sixth = await day(6);
+  assert.deepEqual([sixth.resumed, sixth.template], [1, 1]);
+  assert.deepEqual([user().active, user().paused_reason, user().unanswered], [true, null, 1]);
+  assert.deepEqual(events(), ["pausa sin_respuesta", "reanuda sin_respuesta"]);
+
+  // Si Vatio falla al leer la respuesta, no se pausa a nadie: sale el mensaje y la cuenta queda igual.
+  db.prepare("UPDATE users SET unanswered = 3 WHERE phone = ?").run(phone);
+  vatioDown = true;
+  const seventh = await day(7);
+  assert.deepEqual([seventh.paused, seventh.template, seventh.errors], [0, 1, ["Vatio 500"]]);
+  assert.equal(user().unanswered, 3);
+  // Responder cualquier mensaje reinicia la cuenta.
+  vatioDown = false;
+  answered.add(user().last_message_id!);
+  await day(8);
+  assert.equal(user().unanswered, 1);
+  // Si al avisarle la pausa resulta que se dio de baja en WhatsApp, queda como baja.
+  db.prepare("UPDATE users SET unanswered = 3 WHERE phone = ?").run(phone);
+  optedOut = true;
+  assert.equal((await day(9)).paused, 0);
+  assert.deepEqual([user().active, user().paused_reason], [false, "baja"]);
+
+  // Una pausa que pidió no se levanta sola, ni aunque responda o use una herramienta; una por no responder, sí.
+  const asked = "+56966665556";
+  const quiet = "+56966665557";
+  await tools.guardar_preferencias({ phone: asked, resumen: "diseñador" });
+  await tools.guardar_preferencias({ phone: quiet, resumen: "vendedor" });
+  await tools.pausar_avisos({ phone: asked, pausar: true });
+  db.prepare("UPDATE users SET last_message_id = 900 WHERE phone = ?").run(asked);
+  answered.add(900);
+  assert.equal((await day(10)).resumed, 0);
+  assert.equal((await tools.ver_perfil({ phone: asked })).avisos_automaticos, "en pausa");
+  pauseUser(db, quiet, "sin_respuesta");
+  assert.equal((await tools.ver_perfil({ phone: quiet })).avisos_automaticos, "activos");
+
+  // La consola muestra quién está en pausa y por qué, y las pausas y reanudaciones.
+  const admin = createAdmin(db);
+  const eng = admin.engagement(30);
+  assert.equal(eng.active, 1);
+  assert.deepEqual(eng.paused, { sin_respuesta: 0, pedido: 1, baja: 1, otro: 0 });
+  assert.deepEqual(eng.period, { paused_no_reply: 2, resumed_after_no_reply: 2, paused_requested: 1, resumed_after_request: 0, opted_out: 1 });
+  assert.deepEqual(eng.unanswered.map((r) => ({ ...r })), [{ streak: 0, users: 1 }]);
+  const listed = admin.users(10).find((u) => u.id === phoneId(asked))!;
+  assert.deepEqual([listed.active, listed.paused_reason], [false, "pedido"]);
+  assert.deepEqual(admin.user(phoneId(phone))!.events.map((e) => e.kind), ["pausa", "reanuda", "pausa"]);
+  // Al borrar sus datos se borran también sus pausas.
+  await tools.borrar_mis_datos({ phone });
+  assert.equal(events().length, 0);
+});
+

@@ -203,7 +203,9 @@ El mismo aviso puede estar en dos portales o republicarse con otro id. Al guarda
 huella (`dedupeKey` en `src/ingest.ts`): país, cargo, empresa sin forma societaria y región; si la empresa
 no viene o es confidencial, el comienzo de la descripción en su lugar. Dos avisos con la misma huella y una
 localidad en común son el mismo: el primero queda como original y los demás se guardan con `duplicate_of`, sin
-embedding, y nunca se ofrecen. La misma vacante en dos comunas distintas cuenta como dos avisos.
+embedding, y nunca se ofrecen. La misma vacante en dos comunas distintas cuenta como dos avisos, y también el mismo
+cargo con sueldos muy distintos, uno más de 1,5 veces el otro (`differentSalary`): en Empleos Públicos, un "Analista"
+profesional y uno técnico de la misma institución.
 
 Cuando un portal dice la empresa y otro no, las huellas no coinciden. Ese aviso es el mismo si tiene el mismo
 cargo y región, y comparte al menos la mitad de las palabras de la descripción (`SAME_AD_WORDS`). El parecido de
@@ -227,6 +229,15 @@ al anterior, que Vatio marca con `replied_at`, sale en la corrida siguiente. Cad
 ofrece los que no caben. Con la ventana de 24 horas de WhatsApp cerrada va como plantilla, así que sale como mucho
 una al día: para un segundo mensaje tuvo que responder, y eso abre la ventana.
 
+Antes de cada mensaje automático se le pregunta a Vatio si la persona respondió el anterior, y así se cuentan los
+mensajes seguidos sin respuesta (`unanswered`). Con tres (`maxUnanswered`), en vez del cuarto sale uno que le dice que
+su búsqueda quedó en pausa (como texto, o con la plantilla `busqueda_en_pausa` si la ventana está cerrada), y la
+persona queda inactiva con `paused_reason = 'sin_respuesta'`. Vuelve apenas escribe: la corrida le pregunta a Vatio,
+durante 30 días, si respondió el aviso de la pausa; el agente la reanuda con `pausar_avisos` cuando le escribe, y
+también la reanudan sus otras herramientas y guardar el perfil. Una pausa que pidió la persona (`pedido`) o una baja
+de WhatsApp (`baja`) no se levanta sola. Si Vatio falla al leer la respuesta, nadie queda en pausa: el mensaje sale y la
+cuenta queda igual. Cada pausa y reanudación queda en `user_events`, que se borra con los datos de la persona.
+
 ## Feedback de las recomendaciones
 
 Cada link que recibe una persona pasa por `https://chambeando.app/r/<token>` (`PUBLIC_URL`) antes de llegar al
@@ -244,10 +255,10 @@ muestra enmascarada (`+56 9 •••• 4110`).
 
 | Ruta | Qué devuelve |
 |---|---|
-| `GET /admin/overview?days=7` | Embudo, series por día, personas y avisos por país, última corrida |
+| `GET /admin/overview?days=7` | Embudo, series por día, personas y avisos por país, última corrida, y `engagement`: activos, en pausa por motivo, activos por mensajes seguidos sin responder, y pausas y reanudaciones del período |
 | `GET /admin/sources` | Avisos por fuente, nuevos en 24 h, duplicados y resultado de la última corrida |
-| `GET /admin/users?limit=100` | Personas con su perfil y cuántos avisos recibieron, abrieron y calificaron |
-| `GET /admin/users/:id` | Una persona y cada aviso que se evaluó para ella, con el motivo del juez o si salió sin revisión |
+| `GET /admin/users?limit=100` | Personas con su perfil, si están en pausa y por qué, cuántos mensajes seguidos llevan sin responder, y cuántos avisos recibieron, abrieron y calificaron |
+| `GET /admin/users/:id` | Una persona, cada aviso que se evaluó para ella (con el motivo del juez o si salió sin revisión) y sus pausas y reanudaciones |
 | `PATCH /admin/users/:id` | Corrige sus preferencias, con los campos de `guardar_preferencias` (solo los que cambian). No le busca avisos: la próxima corrida evalúa los de los últimos 3 días con el perfil nuevo |
 | `GET /admin/runs?limit=24` | Corridas horarias: qué trajo cada fuente, el match y los envíos |
 | `GET /admin/log?limit=200&path=&caller=&status=` | Registro de llamadas a la API |

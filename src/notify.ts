@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
-import { now, rowToUser, type Job, type User } from "./db.ts";
+import { getUser, now, pauseUser, resumeUser, rowToUser, type Job, type User } from "./db.ts";
 import { passesFilters } from "./match.ts";
 import { localNow, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
@@ -114,19 +114,29 @@ export const vatioReplied: Replied = async (id) => {
   return Boolean(((await res.json()) as { replied_at?: string | null }).replied_at);
 };
 
+/** Lo que dice el mensaje que avisa la pausa, y la plantilla aprobada con el mismo texto. */
+export const PAUSE_TEXT =
+  "Como no he sabido de ti en los últimos días, dejé en pausa tu búsqueda para no llenarte de mensajes. Cuando quieras que siga buscando, respóndeme y la retomo.";
+
+export type NotifyResult = Record<SendResult | "waiting" | "paused" | "resumed", number> & { errors: string[] };
+
 /**
  * Manda a cada persona sus avisos pendientes.
  * - Ventana abierta: van como texto y quedan `sent`.
  * - Ventana cerrada: va la plantilla; los avisos siguen `pending` hasta que la persona responde y el agente los
  *   entrega con `avisos_pendientes`.
- * Cuándo se le puede escribir lo decide `canMessageNow`; si depende de que haya respondido, se le pregunta a Vatio.
+ * Cuándo se le puede escribir lo decide `canMessageNow`. Antes de cada mensaje se le pregunta a Vatio si respondió el
+ * anterior: así se cuentan los mensajes seguidos sin respuesta, y con `maxUnanswered` de ellos, en vez del siguiente
+ * sale el aviso de la pausa. Quien responde a ese aviso vuelve (`resumeReplied`).
  */
 export async function notifyAll(
   db: DatabaseSync,
   send: Sender,
   opts: { at?: Date; ignoreSchedule?: boolean; replied?: Replied } = {},
-): Promise<Record<SendResult | "waiting", number> & { errors: string[] }> {
-  const out = { sent: 0, template: 0, failed: 0, waiting: 0, errors: [] as string[] };
+): Promise<NotifyResult> {
+  const out: NotifyResult = { sent: 0, template: 0, failed: 0, waiting: 0, paused: 0, resumed: 0, errors: [] };
+  const replied = opts.replied ?? vatioReplied;
+  out.resumed = await resumeReplied(db, replied, out.errors, opts.at);
   const phones = db
     .prepare(
       `SELECT DISTINCT d.phone FROM deliveries d JOIN users u ON u.phone = d.phone
@@ -136,8 +146,30 @@ export async function notifyAll(
   for (const { phone } of phones) {
     const user = rowToUser(db.prepare("SELECT * FROM users WHERE phone = ?").get(phone) as any);
     const can = opts.ignoreSchedule || canMessageNow(user, opts.at);
-    if (can === false || (can === "if_replied" && !(await repliedToLast(user, opts.replied ?? vatioReplied, out.errors)))) {
+    if (can === false) {
       out.waiting++;
+      continue;
+    }
+    // Si respondió el último mensaje automático. Sin su id (uno de antes de guardarlo), no; si Vatio falla, no se sabe.
+    const answered = user.last_message_id === null ? false : await repliedTo(user.last_message_id, replied, out.errors);
+    if (can === "if_replied" && answered !== true) {
+      out.waiting++;
+      continue;
+    }
+    // Mensajes seguidos sin respuesta: el último cuenta si no lo respondió. Si no se sabe, la cuenta queda como estaba.
+    const unanswered = answered === true ? 0 : user.unanswered;
+    if (answered === false && unanswered >= config.maxUnanswered) {
+      try {
+        await sendPauseNotice(db, user, send);
+      } catch (e) {
+        out.errors.push((e as Error).message);
+      }
+      // La pausa vale aunque el aviso no haya salido: seguir escribiéndole a quien no responde es peor. Si al avisarle
+      // resultó que se dio de baja en WhatsApp, queda así.
+      if (getUser(db, phone)?.active) {
+        pauseUser(db, phone, "sin_respuesta");
+        out.paused++;
+      }
       continue;
     }
     // Un aviso aprobado con un perfil anterior puede ya no calzar: se revisa contra el perfil de hoy.
@@ -149,12 +181,31 @@ export async function notifyAll(
     try {
       const result = await sendTo(db, user, jobs, send);
       out[result]++;
+      if (result !== "failed") {
+        db.prepare("UPDATE users SET unanswered = ? WHERE phone = ?").run(answered === null ? unanswered : unanswered + 1, phone);
+      }
     } catch (e) {
       out.failed++;
       out.errors.push((e as Error).message);
     }
   }
   return out;
+}
+
+/**
+ * Reanuda a quien quedó en pausa por no responder y después escribió: Vatio marca la respuesta en el aviso de la pausa.
+ * Solo por `resumeCheckDays` días; después la reanudan el agente o cualquier herramienta que use (ver `engaged`).
+ */
+export async function resumeReplied(db: DatabaseSync, replied: Replied, errors: string[], at = new Date()): Promise<number> {
+  const since = new Date(at.getTime() - config.resumeCheckDays * 86_400_000).toISOString();
+  const paused = db
+    .prepare("SELECT phone, last_message_id FROM users WHERE active = 0 AND paused_reason = 'sin_respuesta' AND paused_at >= ? AND last_message_id IS NOT NULL")
+    .all(since) as Array<{ phone: string; last_message_id: number }>;
+  let resumed = 0;
+  for (const u of paused) {
+    if ((await repliedTo(u.last_message_id, replied, errors)) && resumeUser(db, u.phone)) resumed++;
+  }
+  return resumed;
 }
 
 /**
@@ -171,14 +222,13 @@ export function canMessageNow(user: Pick<User, "country" | "last_notified_at">, 
   return localNow(user.country, new Date(user.last_notified_at)).date === date ? "if_replied" : true;
 }
 
-/** Si respondió al último mensaje automático. Sin su id (uno de antes de guardarlo) o si Vatio falla, no. */
-async function repliedToLast(user: User, replied: Replied, errors: string[]): Promise<boolean> {
-  if (user.last_message_id === null) return false;
+/** Si la persona respondió el mensaje con ese id en Vatio; null si Vatio falla (el error queda en `errors`). */
+async function repliedTo(id: number, replied: Replied, errors: string[]): Promise<boolean | null> {
   try {
-    return await replied(user.last_message_id);
+    return await replied(id);
   } catch (e) {
     errors.push((e as Error).message);
-    return false;
+    return null;
   }
 }
 
@@ -216,7 +266,7 @@ async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender): 
     return "sent";
   }
   if (first.code === "opted_out") {
-    db.prepare("UPDATE users SET active = 0, updated_at = ? WHERE phone = ?").run(now(), user.phone);
+    pauseUser(db, user.phone, "baja");
     return "failed";
   }
   if (first.code !== "outside_window") throw new Error(`Vatio ${first.status} ${first.code ?? ""}: ${first.message ?? ""}`);
@@ -236,4 +286,21 @@ async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender): 
   }
   db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(now(), second.id ?? null, user.phone);
   return "template";
+}
+
+/**
+ * Le avisa a la persona que su búsqueda quedó en pausa: como texto si la ventana de 24 h está abierta, o con la
+ * plantilla `pauseTemplate`. Su id queda como el del último mensaje, para saber cuándo responde.
+ */
+async function sendPauseNotice(db: DatabaseSync, user: User, send: Sender): Promise<void> {
+  const key = createHash("sha256").update(`${user.phone}|pausa|${user.last_message_id ?? ""}`).digest("hex").slice(0, 32);
+  let res = await send({ to: user.phone, text: PAUSE_TEXT, key });
+  if (res.code === "outside_window") {
+    res = await send({ to: user.phone, text: PAUSE_TEXT, key: `${key}-t`, template: { name: config.vatio.pauseTemplate, language: "es", params: [] } });
+  }
+  if (res.status !== 200 && res.status !== 202) {
+    if (res.code === "opted_out") return pauseUser(db, user.phone, "baja");
+    throw new Error(`Vatio ${res.status} ${res.code ?? ""} al avisar la pausa: ${res.message ?? ""}`);
+  }
+  db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(now(), res.id ?? null, user.phone);
 }
