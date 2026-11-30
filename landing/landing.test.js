@@ -49,3 +49,14 @@ test("los links de avisos en chambeando.app van al backend, sin seguir la redire
     globalThis.fetch = original;
   }
 });
+
+test("cada página de site/ tiene su ruta en chambeando.urcalab.com y un link desde la portada", async () => {
+  const { readdirSync } = await import("node:fs");
+  const wrangler = readFileSync(new URL("./wrangler.jsonc", import.meta.url), "utf8");
+  const routes = [...wrangler.matchAll(/"chambeando\.urcalab\.com(\/[^"]*)"/g)].map((m) => m[1]);
+  for (const file of readdirSync(new URL("../site/", import.meta.url)).filter((f) => f.endsWith(".html"))) {
+    const path = file === "index.html" ? "/" : `/${file.replace(/\.html$/, "")}`;
+    assert.ok(routes.includes(path), `falta la ruta de ${file} en landing/wrangler.jsonc`);
+    if (path !== "/") assert.match(html, new RegExp(`href="${path}"`), `la portada no tiene link a ${path}`);
+  }
+});

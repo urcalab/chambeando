@@ -288,7 +288,7 @@ unos 780 MB.
 
 ## Landing
 
-`site/` es estática, sin build: `index.html`, `terminos.html` y las imágenes. La publica un Worker de Cloudflare
+`site/` es estática, sin build: `index.html`, `terminos.html`, `como-funciona.html` (cómo se eligen los avisos, con un mapa interactivo del parecido) y las imágenes. La publica un Worker de Cloudflare
 (`landing/`) que en la portada pone primero el país de quien visita, usa una ciudad de ese país en el chat de
 ejemplo y muestra el precio del plan Pro en su moneda. El botón de WhatsApp se activa con el número del agente en
 `WHATSAPP_NUMBER`, al final de `index.html`; mientras esté vacío dice "Muy pronto". Las visitas se miden con Umami.

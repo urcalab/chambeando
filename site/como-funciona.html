@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>¿Cómo elige Chambeando tus avisos?</title>
+<meta name="description" content="Los cinco pasos entre los avisos de los portales y tu WhatsApp: ingesta, filtros, parecido, el juez y el envío. El paso del parecido lo puedes mover con las manos.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://chambeando.app/como-funciona">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Chambeando">
+<meta property="og:locale" content="es_419">
+<meta property="og:url" content="https://chambeando.app/como-funciona">
+<meta property="og:title" content="¿Cómo elige Chambeando tus avisos?">
+<meta property="og:description" content="Los cinco pasos entre los avisos de los portales y tu WhatsApp.">
+<meta property="og:image" content="https://chambeando.app/og.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script defer src="https://umami.urcalab.com/script.js" data-website-id="18c03b51-2f6a-4f2e-9209-ab8ba3002ddd"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: una sola columna de lectura, con los colores y el amarillo de destacador de la portada; el laboratorio
+   (mapa + lista) y los filtros se abren a dos columnas en pantallas anchas. */
+:root {
+  --paper: #f2f5f1; --surface: #ffffff; --ink: #12241f; --muted: #54655f; --line: #d5ddd7;
+  --marker: #ffd94a; --marker-ink: #12241f; --soft: #e6ebe3;
+  --c-archivo: #1f8a70; --c-admin: #2f6fd1; --c-ventas: #d9731a; --c-tech: #8a4fc7; --c-hub: #8f9a95; --c-cond: #b8a04a;
+  --ok: #1f8a4c; --bad: #c2412d;
+  --display: "Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1a17; --surface: #17251f; --ink: #edf3ee; --muted: #a3b3ab; --line: #2b3b34;
+    --marker: #ffd94a; --marker-ink: #12241f; --soft: #1c2d27;
+    --c-archivo: #3fbf9a; --c-admin: #6aa0f0; --c-ventas: #f09a4a; --c-tech: #b78af0; --c-hub: #7d8984; --c-cond: #d6c06a;
+    --ok: #57c787; --bad: #f07a63; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f1a17; --surface: #17251f; --ink: #edf3ee; --muted: #a3b3ab; --line: #2b3b34;
+  --marker: #ffd94a; --marker-ink: #12241f; --soft: #1c2d27;
+  --c-archivo: #3fbf9a; --c-admin: #6aa0f0; --c-ventas: #f09a4a; --c-tech: #b78af0; --c-hub: #7d8984; --c-cond: #d6c06a;
+  --ok: #57c787; --bad: #f07a63; color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1rem/1.55 var(--body); -webkit-font-smoothing: antialiased; }
+.page { max-width: 1080px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main.page { padding-block: 16px 64px; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3.2rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 800; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 65ch; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+:focus-visible { outline: 3px solid var(--marker); outline-offset: 3px; }
+.lede { font-size: 1.15rem; color: var(--muted); margin-top: 12px; }
+.eyebrow { font: 600 0.75rem/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+mark { background: var(--marker); color: var(--marker-ink); padding: 0 0.2em; border-radius: 2px; }
+section { display: grid; gap: 16px; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+.site-top { display: flex; align-items: center; padding-block: 1.25rem; }
+.brand { font: 800 1.5rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; }
+.brand span { background: var(--marker); color: var(--marker-ink); padding: 0.1em 0.3em; border-radius: 3px; }
+footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; color: var(--muted); font-size: 0.875rem; }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; }
+
+/* Embudo */
+.funnel { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.funnel li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; }
+.funnel li a { color: inherit; text-decoration: none; display: grid; gap: 6px; }
+.funnel li a:hover h3, .funnel li a:focus-visible h3 { text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; }
+.funnel .step { font: 600 0.72rem/1 var(--mono); color: var(--muted); }
+.funnel p { font-size: 0.88rem; color: var(--muted); }
+.funnel .big { font: 600 1.05rem/1.2 var(--mono); }
+@media (max-width: 820px) { .funnel { grid-template-columns: repeat(2, minmax(0, 1fr)); } .funnel li:last-child { grid-column: span 2; } }
+
+/* Controles */
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--surface); gap: 2px; flex-wrap: wrap; }
+.seg button { font: 500 0.9rem/1 var(--body); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.check { display: inline-flex; align-items: center; gap: 8px; font-size: 0.92rem; color: var(--muted); cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 500 0.85rem/1 var(--body); border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 999px; padding: 7px 11px; cursor: pointer; }
+.chip[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; background: transparent; }
+.label { font: 600 0.75rem/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+
+/* Laboratorio */
+.lab { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .lab { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.map { width: 100%; max-width: 100%; aspect-ratio: 1; display: block; }
+.map .grid { stroke: var(--line); stroke-width: 0.15; }
+.map .zone { font: 600 2.3px var(--mono); fill: var(--muted); letter-spacing: 0.05px; text-transform: uppercase; }
+.map .job { stroke: var(--surface); stroke-width: 0.35; }
+.map .job.out { fill: none !important; stroke: var(--c-hub); stroke-width: 0.3; stroke-dasharray: 0.6 0.5; opacity: 0.7; }
+.map .ring { fill: none; stroke: var(--ink); stroke-width: 0.45; }
+.map .rank { font: 600 2.4px var(--mono); fill: var(--ink); }
+.map .link { stroke: var(--ink); stroke-width: 0.22; opacity: 0.45; }
+.map .avg { stroke: var(--muted); stroke-width: 0.2; stroke-dasharray: 0.8 0.6; opacity: 0.8; }
+.map .q { fill: var(--marker); stroke: var(--ink); stroke-width: 0.35; }
+.map .q.role { fill: var(--ink); stroke: none; }
+.map .q.ghost { fill: var(--surface); stroke: var(--muted); stroke-width: 0.3; }
+.map .qlabel { font: 600 2.2px var(--body); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 0.6px; }
+.archivo { fill: var(--c-archivo); --c: var(--c-archivo); } .admin { fill: var(--c-admin); --c: var(--c-admin); }
+.ventas { fill: var(--c-ventas); --c: var(--c-ventas); } .tech { fill: var(--c-tech); --c: var(--c-tech); }
+.hub { fill: var(--c-hub); --c: var(--c-hub); } .cond { fill: var(--c-cond); --c: var(--c-cond); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); display: inline-block; }
+.note { font-size: 0.85rem; color: var(--muted); }
+
+.ranks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ranks li { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--soft); }
+.ranks .r { font: 600 0.85rem/1 var(--mono); color: var(--muted); }
+.ranks .t { font-weight: 600; font-size: 0.92rem; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: center; }
+.ranks .t i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.ranks .s { font: 600 0.85rem/1 var(--mono); }
+.ranks .via { grid-column: 2 / 4; font-size: 0.78rem; color: var(--muted); }
+.ranks .bar { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ranks .bar b { display: block; height: 100%; background: var(--c); }
+.verdict { font-weight: 600; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); font-size: 0.95rem; }
+.verdict.good { border-color: var(--ok); } .verdict.bad { border-color: var(--bad); }
+
+/* Filtros */
+.filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .filters { grid-template-columns: minmax(0, 1fr); } }
+.rules { display: grid; gap: 10px; }
+.rule { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 8px; align-items: center; font-size: 0.92rem; }
+@media (max-width: 480px) { .rule { grid-template-columns: minmax(0, 1fr); } }
+.rule .k { color: var(--muted); font-size: 0.85rem; }
+.jobs-table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 0.72rem/1.2 var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+td.state { white-space: nowrap; font-weight: 600; }
+td.state.ok { color: var(--ok); } td.state.no { color: var(--bad); }
+tr.no td:not(.state) { color: var(--muted); }
+
+/* Juez, mediciones y envío */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .cards { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 8px; align-content: start; }
+.card ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 4px; font-size: 0.92rem; }
+blockquote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--line); font-size: 0.9rem; color: var(--ink); }
+blockquote cite { display: block; font-style: normal; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+.runs { display: grid; gap: 14px; }
+.run { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 10px; align-items: center; }
+@media (max-width: 560px) { .run { grid-template-columns: minmax(0, 1fr); } }
+.run .n { font-size: 0.92rem; font-weight: 600; }
+.run .n small { display: block; font-weight: 400; color: var(--muted); font-size: 0.8rem; }
+.track { position: relative; height: 30px; border-radius: 6px; background: var(--soft); }
+.track .dot { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--ink); color: var(--paper); font: 600 0.7rem/22px var(--mono); text-align: center; }
+.track .dot.hi { background: var(--marker); color: var(--marker-ink); }
+.axis { display: flex; justify-content: space-between; font: 0.72rem/1 var(--mono); color: var(--muted); }
+.send { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .send { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.send li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 0.9rem; display: grid; gap: 4px; align-content: start; }
+.send b { font: 600 1.15rem/1.1 var(--mono); }
+.close { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+@media (prefers-reduced-motion: no-preference) { .ranks .bar b { transition: width 0.25s ease; } }
+</style>
+</head>
+<body>
+<header class="page site-top"><a class="brand" href="https://chambeando.app/"><span>Chambeando</span></a></header>
+<main class="page">
+  <header>
+    <span class="eyebrow">Cómo funciona</span>
+    <h1>¿Cómo elige Chambeando tus avisos?</h1>
+    <p class="lede">Los portales que lee el agente tienen unos 25.000 avisos vigentes, y a ti te llegan pocos: como mucho tres por mensaje. Entre unos y otros hay cinco pasos. El tercero, el <mark>parecido</mark>, lo puedes mover con las manos más abajo.</p>
+  </header>
+
+  <section aria-labelledby="h-embudo">
+    <h2 id="h-embudo">El embudo</h2>
+    <ol class="funnel">
+      <li><a href="#paso-ingesta"><span class="step">Paso 1</span><h3>Ingesta</h3><span class="big">~2.000 al día</span><p>Cada hora, los avisos nuevos de los portales de empleo de cada país. El mismo aviso en dos portales cuenta una vez.</p></a></li>
+      <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Tipo de trabajo, región, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
+      <li><a href="#paso-parecido"><span class="step">Paso 3</span><h3>Parecido</h3><span class="big">8 candidatos</span><p>De los que pasan, los 8 más parecidos a los cargos que buscas.</p></a></li>
+      <li><a href="#paso-juez"><span class="step">Paso 4</span><h3>Juez</h3><span class="big">~2 de cada 100</span><p>Un modelo de lenguaje lee tu perfil y los 8 avisos completos, y aprueba solo los que de verdad te sirven.</p></a></li>
+      <li><a href="#paso-envio"><span class="step">Paso 5</span><h3>Envío</h3><span class="big">≤ 3 por mensaje</span><p>Por WhatsApp, en horario hábil de tu país y sin llenarte el teléfono.</p></a></li>
+    </ol>
+  </section>
+
+  <section id="paso-ingesta" aria-labelledby="h-ingesta">
+    <span class="eyebrow">Paso 1</span>
+    <h2 id="h-ingesta">La ingesta: los avisos nuevos de cada portal, cada hora</h2>
+    <p>Cada hora el backend le pide a cada portal sus avisos nuevos: en Chile, Computrabajo, Laborum, Trabajando, Chiletrabajos, la Bolsa Nacional de Empleo y Empleos Públicos; en México y Perú, Computrabajo y Bumeran; en Colombia, Computrabajo y Magneto; y en los cuatro, Get on Board para trabajos de tecnología. De cada aviso calcula un <em>embedding</em> (más abajo se explica) con su cargo, empresa, lugar y el comienzo de la descripción.</p>
+    <p>El mismo aviso suele estar en dos portales, o el mismo portal lo vuelve a publicar. Cuenta como uno si tiene el mismo cargo, empresa y región, y en el mismo lugar: así no te llega dos veces, pero sí la misma vacante en dos sucursales. Si un portal dice la empresa y otro la deja confidencial, se reconoce porque la descripción comparte la mayoría de sus palabras. Cuando un aviso desaparece del portal se deja de ofrecer, y a los 45 días se borra.</p>
+  </section>
+
+  <section id="paso-filtros" aria-labelledby="h-filtros">
+    <span class="eyebrow">Paso 2</span>
+    <h2 id="h-filtros">Filtros: descartan solo lo que el aviso dice claramente</h2>
+    <p>Cada filtro mira un dato del aviso. Si el aviso no lo informa (muchos no dicen sueldo ni modalidad), pasa: es mejor que lo vea el juez a perderlo. Los avisos remotos se saltan el filtro de región, y lo que no quieres descarta los avisos que lo nombran en el cargo. Prueba con un perfil de ejemplo y cambia la modalidad a <strong>solo remoto</strong>: se caen los avisos presenciales e híbridos, y los que no dicen modalidad siguen al juez.</p>
+    <div class="filters">
+      <div class="panel">
+        <div class="rules" id="rules"></div>
+        <p class="note" id="filter-count"></p>
+      </div>
+      <div class="panel jobs-table" tabindex="0" aria-label="Avisos de ejemplo y si pasan los filtros">
+        <table>
+          <thead><tr><th>Aviso</th><th>Dónde · modalidad</th><th>Filtros</th></tr></thead>
+          <tbody id="jobs-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="paso-parecido" aria-labelledby="h-parecido">
+    <span class="eyebrow">Paso 3</span>
+    <h2 id="h-parecido">Parecido: un punto por cada cargo que buscas</h2>
+    <p>Un embedding convierte un texto en un punto, y los textos de temas parecidos quedan cerca. Cada cargo que le contaste al agente es un punto, y cada aviso vale lo que su cargo más cercano: así, si buscas cosas distintas (archivo <em>o</em> administración), cada una encuentra lo suyo. Pasan al juez los 8 avisos más cercanos. El embedding de verdad tiene 384 dimensiones; este mapa es un dibujo en 2 para entender la idea.</p>
+    <p>Prueba también con <strong>un solo punto para el perfil</strong>, que es como se buscaba antes: el promedio de los cargos y del resumen (sueldo, ciudad, jornada) cae al medio del mapa, justo donde están los avisos largos y genéricos que se parecen un poco a todo.</p>
+
+    <div class="controls">
+      <div>
+        <div class="label" id="lbl-preset">Perfil de ejemplo</div>
+        <div class="seg" role="group" aria-labelledby="lbl-preset" id="presets"></div>
+      </div>
+      <div>
+        <div class="label" id="lbl-mode">Cómo se busca</div>
+        <div class="seg" role="group" aria-labelledby="lbl-mode" id="modes">
+          <button type="button" data-mode="ahora">Un punto por cargo</button>
+          <button type="button" data-mode="antes">Un solo punto para el perfil</button>
+        </div>
+      </div>
+      <label class="check" id="summary-wrap"><input type="checkbox" id="summary" checked> El resumen también cuenta (sueldo, ciudad, jornada)</label>
+    </div>
+    <div>
+      <div class="label">Cargos (toca para quitar o poner)</div>
+      <div class="chips" id="roles"></div>
+    </div>
+
+    <div class="lab">
+      <div class="panel">
+        <svg class="map" id="map" viewBox="0 0 100 100" role="img" aria-label="Mapa de avisos y de lo que busca la persona"></svg>
+        <div class="legend" id="legend"></div>
+        <p class="note">Rombos oscuros: un cargo. Rombo amarillo: el punto del perfil entero. Círculos con borde: los 8 que pasan al juez. Punteados: avisos que no pasaron los filtros.</p>
+      </div>
+      <div class="panel">
+        <div class="verdict" id="verdict" aria-live="polite"></div>
+        <ol class="ranks" id="ranks"></ol>
+      </div>
+    </div>
+    <p class="note">Un aviso publicado hace más de tres meses que sigue abierto casi siempre es una búsqueda permanente, como las de consultoras que dejan el mismo aviso todo el año. No se descarta, pero pierde 0,03 de parecido frente a los recientes: entre los candidatos de una persona la diferencia suele ser de centésimas.</p>
+  </section>
+
+  <section id="paso-juez" aria-labelledby="h-juez">
+    <span class="eyebrow">Paso 4</span>
+    <h2 id="h-juez">El juez lee los 8 y decide</h2>
+    <p>El juez es Claude Haiku, un modelo de lenguaje de Anthropic. Recibe tu perfil (lo que buscas, estudios, experiencia, cargos, lugares, lo que no quieres y lo que dijiste de avisos anteriores) y los 8 candidatos con hasta 1.500 caracteres de cada descripción. Para cada aviso devuelve si sirve y por qué. Es exigente a propósito: en una semana normal aprueba unos 2 de cada 100 avisos que lee.</p>
+    <div class="cards">
+      <div class="card">
+        <h3>Sus reglas</h3>
+        <ul>
+          <li>El cargo tiene que corresponder a tu profesión y nivel.</li>
+          <li>Lo que no quieres cuenta también en las funciones, aunque el aviso lo diga con otras palabras: si no quieres atención al público, no sirve un aviso que pide atender clientes, pacientes o usuarios.</li>
+          <li>Si es tu primera chamba, descarta los que piden más de un año de experiencia o jefatura, y prefiere los que dicen sin experiencia, práctica, trainee o junior. Si pediste práctica, un empleo normal no sirve, y al revés.</li>
+          <li>Ante la duda, no sirve. Que el aviso no diga sueldo o modalidad no lo descarta, salvo si solo te sirve remoto: entonces sirve solo si el trabajo se puede hacer a distancia, y no si es atender en una tienda o trabajar en terreno.</li>
+          <li>Lo que le dices al agente de cada aviso ("este no, es call center") lo lee el juez la próxima vez.</li>
+          <li>Corre con temperatura 0, para que la misma pregunta dé la misma respuesta, y guarda su motivo en cada aviso.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Motivos del juez, con un perfil de historia que no quiere atender público</h3>
+        <blockquote>Es un cargo senior de desarrollo de software que exige 5 años de experiencia e ingeniería informática.<cite>Ingeniero de Desarrollo Senior · no sirve</cite></blockquote>
+        <blockquote>Incluye tareas de venta a particulares que implican atención al público.<cite>Administrativo y ventas · no sirve</cite></blockquote>
+        <blockquote>Es un cargo de remuneraciones, no de archivo, historia ni gestión documental.<cite>Analista de remuneraciones junior · no sirve</cite></blockquote>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-medido">
+    <span class="eyebrow">Cómo lo medimos</span>
+    <h2 id="h-medido">Por qué un punto por cargo</h2>
+    <p>Con un solo punto por perfil, a quien buscaba cosas distintas le llegaban al juez avisos genéricos, y el juez hacía bien su trabajo: los rechazaba todos. El problema no era el juez sino lo que le llegaba. Para elegir, tomamos 8 perfiles reales de Chile y 1.473 avisos reales, buscamos los 8 primeros candidatos de cada perfil con cada forma de buscar y le preguntamos al juez cuántos servían. Cada punto es una corrida; el máximo posible es 64.</p>
+    <div class="panel runs" id="runs"></div>
+    <p class="note">Un punto por cargo mejora en los perfiles con varios cargos, empata en los enfocados y pierde uno en desarrollo junior, porque el cargo solo no dice "junior". Agregar "junior" a cada cargo sube el total, pero confunde "back office junior" con "Back-end Developer Junior", así que no lo usamos. Estas corridas son de antes de fijar la temperatura en 0, así que las diferencias chicas son ruido.</p>
+  </section>
+
+  <section id="paso-envio" aria-labelledby="h-envio">
+    <span class="eyebrow">Paso 5</span>
+    <h2 id="h-envio">El envío</h2>
+    <ol class="send">
+      <li><b>≤ 3</b>avisos por mensaje, con el link de cada uno. Si hay más, se los pides cuando quieras.</li>
+      <li><b>8 a 19 h</b>en la hora de tu país.</li>
+      <li><b>1 al día</b>mensaje automático. Otro el mismo día, solo si respondiste el anterior.</li>
+      <li><b>24 h</b>sin que escribas, WhatsApp solo deja mandar una plantilla: te dice cuántos avisos hay y te llegan cuando respondes.</li>
+    </ol>
+    <p>Antes de mandarlo, cada aviso se revisa otra vez contra tu perfil de ese momento: si cambiaste lo que buscas, no te llega lo que ya no calza.</p>
+  </section>
+
+  <section class="close" aria-labelledby="h-close">
+    <h2 id="h-close">¿Lo pruebas?</h2>
+    <p>Cuéntale al agente por WhatsApp qué estudias y qué buscas, y te escribe cuando aparezca algo para ti. Es gratis: empieza en <a href="https://chambeando.app/">chambeando.app</a>.</p>
+  </section>
+</main>
+<footer>
+  <div class="page foot">
+    <p>Chambeando es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>, hecho con <a href="https://vatio.ai/?utm_source=chambeando&amp;utm_medium=footer" target="_blank" rel="noopener">Vatio</a>. <a href="https://chambeando.app/terminos">Términos y privacidad</a>.</p>
+    <p><a href="https://chambeando.app/">Volver a Chambeando</a></p>
+  </div>
+</footer>
+
+<script>
+const ZONES = { archivo: "Archivo y cultura", admin: "Administración", ventas: "Ventas", tech: "Tecnología", hub: "Avisos largos que se parecen a todo", cond: "Avisos que hablan de condiciones" };
+const ZONE_LABELS = [["archivo", 8, 9], ["admin", 8, 91], ["ventas", 70, 95], ["tech", 70, 9], ["hub", 34, 37], ["cond", 47, 67]];
+const R = { RM: "Santiago", VA: "Valparaíso", BI: "Biobío" };
+const MOD = { presencial: "presencial", hibrido: "híbrido", remoto: "remoto" };
+// Títulos de avisos reales; región, modalidad, sueldo y fecha, de ejemplo. `old`: publicado hace más de 3 meses.
+const JOBS = [
+  { t: "Asistente de archivo y gestión documental", z: "archivo", x: 18, y: 23, region: "VA", mod: "presencial", kind: "full", sal: null },
+  { t: "Documentalista", z: "archivo", x: 24, y: 27, region: "RM", mod: "hibrido", kind: "full", sal: 900000 },
+  { t: "Bibliotecario/a de colegio", z: "archivo", x: 13, y: 31, region: "RM", mod: "presencial", kind: "full", sal: 750000 },
+  { t: "Gestor/a cultural municipal", z: "archivo", x: 29, y: 17, region: "VA", mod: "presencial", kind: "full", sal: null },
+  { t: "Asistente administrativo", z: "admin", x: 24, y: 68, region: "RM", mod: "presencial", kind: "full", sal: null },
+  { t: "Recepcionista administrativa", z: "admin", x: 18, y: 62, region: "RM", mod: "presencial", kind: "full", sal: 650000 },
+  { t: "Administrativo de tesorería", z: "admin", x: 30, y: 74, region: "RM", mod: "presencial", kind: "full", sal: 850000 },
+  { t: "Back office / call center", z: "admin", x: 35, y: 66, region: "RM", mod: "presencial", kind: "full", sal: null },
+  { t: "Secretaria de notaría", z: "admin", x: 21, y: 78, region: "VA", mod: "presencial", kind: "full", sal: 800000 },
+  { t: "Ejecutivo de atención al público", z: "admin", x: 30, y: 60, region: "RM", mod: "presencial", kind: "full", sal: 720000 },
+  { t: "Administrativo y ventas", z: "admin", x: 45, y: 75, region: "RM", mod: "presencial", kind: "full", sal: 700000 },
+  { t: "Asesor de ventas", z: "ventas", x: 73, y: 81, region: "RM", mod: null, kind: "full", sal: null },
+  { t: "Ejecutivo/a de ventas", z: "ventas", x: 78, y: 76, region: "RM", mod: null, kind: "full", sal: null, old: true },
+  { t: "Vendedor de mesón", z: "ventas", x: 69, y: 87, region: "BI", mod: "presencial", kind: "full", sal: null },
+  { t: "Promotora vendedora", z: "ventas", x: 81, y: 85, region: "RM", mod: "presencial", kind: "part", sal: null },
+  { t: "Ejecutivo/a de televentas", z: "ventas", x: 63, y: 79, region: null, mod: "remoto", kind: "full", sal: null },
+  { t: "Analista QA", z: "tech", x: 79, y: 21, region: "RM", mod: "hibrido", kind: "full", sal: null },
+  { t: "QA Automation Engineer", z: "tech", x: 84, y: 16, region: null, mod: "remoto", kind: "full", sal: null },
+  { t: "Tester de software junior", z: "tech", x: 75, y: 26, region: "RM", mod: "presencial", kind: "full", sal: null },
+  { t: "Desarrollador/a Back-end", z: "tech", x: 87, y: 28, region: null, mod: "remoto", kind: "full", sal: null },
+  { t: "Administrador/a de Infraestructura Linux", z: "hub", x: 47, y: 45, region: null, mod: "remoto", kind: "full", sal: null },
+  { t: "Desarrollador/a Full-Stack (NestJS + Angular)", z: "hub", x: 51, y: 42, region: null, mod: "remoto", kind: "full", sal: null },
+  { t: "Data Consultant", z: "hub", x: 44, y: 49, region: null, mod: "remoto", kind: "full", sal: null, old: true },
+  { t: "Ingeniero de Desarrollo Senior", z: "hub", x: 53, y: 48, region: "RM", mod: "hibrido", kind: "full", sal: null },
+  { t: "690.000 al mes / 100% remoto", z: "cond", x: 58, y: 58, region: null, mod: "remoto", kind: "full", sal: 690000 },
+  { t: "Part time desde 18 años", z: "cond", x: 55, y: 62, region: "RM", mod: "presencial", kind: "part", sal: null },
+  { t: "Trabajo inmediato, jornada completa", z: "cond", x: 61, y: 54, region: "RM", mod: null, kind: "full", sal: null },
+];
+// Perfiles inventados, parecidos a los que llegan.
+const PRESETS = {
+  historia: {
+    label: "Historia · 8 cargos", want: ["archivo", "admin"],
+    summary: { x: 55, y: 55, text: "Jornada completa en Santiago o Valparaíso, desde $700.000. No quiere atender público." },
+    roles: [["archivista", 17, 24], ["documentalista", 23, 29], ["gestión documental", 20, 20], ["bibliotecaria", 13, 28], ["gestión cultural", 30, 19],
+            ["administrativa", 25, 69], ["back office", 34, 68], ["secretaria", 21, 75]],
+    filters: { regions: ["RM", "VA"], kinds: ["full"], min: 700000, exclude: ["atención al público"], mod: [] },
+  },
+  qa: {
+    label: "Tester QA · 4 cargos", want: ["tech"],
+    summary: { x: 55, y: 55, text: "QA con algo de experiencia, jornada completa, en Santiago o remoto." },
+    roles: [["QA", 80, 21], ["Tester", 77, 25], ["Software Tester", 79, 27], ["QA Automation", 84, 18]],
+    filters: { regions: ["RM"], kinds: ["full"], min: null, exclude: [], mod: [] },
+  },
+  ventas: {
+    label: "Ventas, solo remoto · 2 cargos", want: ["ventas"],
+    summary: { x: 57, y: 58, text: "Ventas a distancia, por teléfono o redes sociales, desde su casa." },
+    roles: [["ejecutiva de ventas", 74, 79], ["televentas", 64, 77]],
+    filters: { regions: [], kinds: ["full", "part"], min: null, exclude: [], mod: ["remoto"] },
+  },
+};
+
+const state = { preset: "historia", mode: "ahora", summary: true, off: new Set(), mod: null, exclude: true };
+const STALE_PENALTY = 0.03;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]+/g, " ").trim();
+const money = (n) => "$" + n.toLocaleString("es-CL");
+const fmt = (n) => n.toFixed(2).replace(".", ",");
+const sim = (a, b) => Math.max(0, 1 - Math.hypot(a.x - b.x, a.y - b.y) / 100);
+const remoteOnly = (f) => f.mod.length === 1 && f.mod[0] === "remoto";
+
+function filtersNow() {
+  const f = PRESETS[state.preset].filters;
+  return { ...f, mod: state.mod ?? f.mod, exclude: state.exclude ? f.exclude : [] };
+}
+function accepted(mods) { return mods.includes("presencial") && !mods.includes("hibrido") ? [...mods, "hibrido"] : mods; }
+// La misma lógica que passesFilters en src/match.ts.
+function why(j, f) {
+  if (f.kinds.length && j.kind && !f.kinds.includes(j.kind)) return "tipo de trabajo";
+  if (f.regions.length && j.region && j.mod !== "remoto" && !f.regions.includes(j.region)) return "región";
+  if (f.mod.length && j.mod && !accepted(f.mod).includes(j.mod)) return "modalidad";
+  if (f.min && j.sal && j.sal < f.min) return "sueldo bajo su mínimo";
+  if (f.exclude.some((x) => ` ${norm(j.t)} `.includes(` ${norm(x)} `))) return "lo que no quiere, en el cargo";
+  return null;
+}
+
+function activeRoles() {
+  return PRESETS[state.preset].roles.filter(([n]) => !state.off.has(n)).map(([n, x, y]) => ({ n, x, y }));
+}
+function profilePoint() {
+  const p = PRESETS[state.preset], roles = activeRoles();
+  const mean = roles.length ? { x: roles.reduce((s, r) => s + r.x, 0) / roles.length, y: roles.reduce((s, r) => s + r.y, 0) / roles.length } : p.summary;
+  if (!state.summary || !roles.length) return mean;
+  // En el texto del perfil el resumen es una parte grande: aquí pesa un 40 %.
+  return { x: 0.6 * mean.x + 0.4 * p.summary.x, y: 0.6 * mean.y + 0.4 * p.summary.y };
+}
+function ranking() {
+  const f = filtersNow(), roles = activeRoles(), prof = profilePoint();
+  const queries = state.mode === "ahora" && roles.length ? roles : [{ n: null, ...prof }];
+  const scored = [];
+  for (const j of JOBS) {
+    if (why(j, f)) continue;
+    let best = -1, via = null;
+    for (const q of queries) { const s = sim(q, j); if (s > best) (best = s), (via = q); }
+    scored.push({ j, s: best - (j.old ? STALE_PENALTY : 0), via });
+  }
+  scored.sort((a, b) => b.s - a.s);
+  return { top: scored.slice(0, 8), prof, queries };
+}
+
+function renderRules() {
+  const p = PRESETS[state.preset], f = filtersNow();
+  const modBtn = (val, txt) => `<button type="button" data-mod="${val}" aria-pressed="${JSON.stringify(f.mod) === val}">${txt}</button>`;
+  $("rules").innerHTML = `
+    <p class="note">${esc(p.summary.text)}</p>
+    <div class="rule"><span class="k">Regiones</span><span>${f.regions.length ? f.regions.map((r) => R[r]).join(", ") : "cualquiera"}</span></div>
+    <div class="rule"><span class="k">Tipo</span><span>${f.kinds.map((k) => (k === "full" ? "jornada completa" : "part-time")).join(", ")}</span></div>
+    <div class="rule"><span class="k">Sueldo mínimo</span><span class="num">${f.min ? money(f.min) : "no dijo"}</span></div>
+    <div class="rule"><span class="k">Modalidad</span><span class="seg" role="group" aria-label="Modalidad">${modBtn("[]", "Cualquiera")}${modBtn('["remoto"]', "Solo remoto")}</span></div>
+    <div class="rule"><span class="k">No quiere</span><span>${p.filters.exclude.length ? `<label class="check"><input type="checkbox" id="excl" ${state.exclude ? "checked" : ""}> ${esc(p.filters.exclude.join(", "))}</label>` : "nada en particular"}</span></div>`;
+  $("rules").querySelectorAll("[data-mod]").forEach((b) => b.addEventListener("click", () => { state.mod = JSON.parse(b.dataset.mod); render(); }));
+  const ex = $("excl"); if (ex) ex.addEventListener("change", () => { state.exclude = ex.checked; render(); });
+}
+
+function renderTable() {
+  const f = filtersNow();
+  let pass = 0;
+  $("jobs-body").innerHTML = JOBS.map((j) => {
+    const w = why(j, f); if (!w) pass++;
+    const where = [j.region ? R[j.region] : "sin región", j.mod ? MOD[j.mod] : "no dice"].join(" · ");
+    const sal = j.sal ? ` · <span class="num">${money(j.sal)}</span>` : "";
+    const judge = !w && remoteOnly(f) && !j.mod ? " (el juez ve si es a distancia)" : "";
+    return `<tr class="${w ? "no" : ""}"><td>${esc(j.t)}</td><td>${where}${sal}</td><td class="state ${w ? "no" : "ok"}">${w ? "✗ " + w : "✓ pasa" + judge}</td></tr>`;
+  }).join("");
+  $("filter-count").textContent = `Pasan ${pass} de ${JOBS.length} avisos de ejemplo. Los que pasan siguen al paso 3.`;
+}
+
+function diamond(x, y, r, cls) { return `<path class="${cls}" d="M${x} ${y - r} L${x + r} ${y} L${x} ${y + r} L${x - r} ${y} Z"/>`; }
+
+function renderMap(rank) {
+  const f = filtersNow(), roles = activeRoles(), p = PRESETS[state.preset];
+  const topIdx = new Map(rank.top.map((r, i) => [r.j, i + 1]));
+  let s = "";
+  for (let i = 10; i < 100; i += 10) s += `<line class="grid" x1="${i}" y1="0" x2="${i}" y2="100"/><line class="grid" x1="0" y1="${i}" x2="100" y2="${i}"/>`;
+  for (const [z, x, y] of ZONE_LABELS) s += `<text class="zone" x="${x}" y="${y}">${esc(ZONES[z])}</text>`;
+  // Líneas: de cada candidato al punto con que se encontró.
+  for (const r of rank.top) s += `<line class="link" x1="${r.via.x}" y1="${r.via.y}" x2="${r.j.x}" y2="${r.j.y}"/>`;
+  for (const j of JOBS) {
+    const out = why(j, f);
+    s += `<circle class="job ${j.z}${out ? " out" : ""}" cx="${j.x}" cy="${j.y}" r="1.5"><title>${esc(j.t)}${out ? " — no pasa: " + out : ""}</title></circle>`;
+  }
+  for (const r of rank.top) {
+    const n = topIdx.get(r.j);
+    s += `<circle class="ring" cx="${r.j.x}" cy="${r.j.y}" r="2.6"/><text class="rank" x="${r.j.x + 2.6}" y="${r.j.y - 2.2}">${n}</text>`;
+  }
+  if (state.mode === "antes" || !roles.length) {
+    for (const r of roles) s += `<line class="avg" x1="${r.x}" y1="${r.y}" x2="${rank.prof.x}" y2="${rank.prof.y}"/>` + diamond(r.x, r.y, 1.1, "q ghost");
+    if (state.summary && roles.length) s += `<line class="avg" x1="${p.summary.x}" y1="${p.summary.y}" x2="${rank.prof.x}" y2="${rank.prof.y}"/><rect class="q ghost" x="${p.summary.x - 1.1}" y="${p.summary.y - 1.1}" width="2.2" height="2.2"/><text class="qlabel" x="${p.summary.x + 2}" y="${p.summary.y + 3.6}">resumen</text>`;
+    s += diamond(rank.prof.x, rank.prof.y, 2.4, "q") + `<text class="qlabel" x="${rank.prof.x + 3}" y="${rank.prof.y + 0.8}">perfil</text>`;
+  } else {
+    for (const r of roles) s += diamond(r.x, r.y, 1.5, "q role") + `<text class="qlabel" x="${r.x + 2.2}" y="${r.y + 0.8}">${esc(r.n)}</text>`;
+  }
+  $("map").innerHTML = s;
+}
+
+function renderRanks(rank) {
+  const p = PRESETS[state.preset], f = filtersNow();
+  const vals = rank.top.map((r) => r.s), lo = Math.min(...vals, 1) - 0.05, hi = Math.max(...vals, 0);
+  $("ranks").innerHTML = rank.top.map((r, i) => {
+    const w = hi > lo ? ((r.s - lo) / (hi - lo)) * 100 : 100;
+    const via = [
+      r.via.n ? `parecido a “${esc(r.via.n)}”` : "parecido al perfil entero",
+      r.j.old ? "publicado hace más de 3 meses: −0,03" : "",
+      remoteOnly(f) && !r.j.mod ? "no dice modalidad: el juez ve si es a distancia" : "",
+    ].filter(Boolean).join(" · ");
+    return `<li class="${r.j.z}"><span class="r">${i + 1}</span><span class="t"><i></i>${esc(r.j.t)}</span><span class="s num">${fmt(r.s)}</span><span class="bar"><b style="width:${w.toFixed(0)}%"></b></span><span class="via">${ZONES[r.j.z]} · ${via}</span></li>`;
+  }).join("");
+  const good = rank.top.filter((r) => p.want.includes(r.j.z)).length;
+  const total = rank.top.length;
+  const available = JOBS.filter((j) => p.want.includes(j.z) && !why(j, f)).length;
+  const firstGood = rank.top.findIndex((r) => p.want.includes(r.j.z)) + 1;
+  const v = $("verdict");
+  v.className = "verdict " + (good >= Math.min(available, total) && firstGood === 1 ? "good" : "bad");
+  v.textContent = !total
+    ? "Ningún aviso pasa los filtros."
+    : `${good} de ${total} candidatos son de lo que busca (${p.want.map((z) => ZONES[z].toLowerCase()).join(" o ")}), de ${available} que pasan los filtros.`
+      + (firstGood ? ` El primero de esos sale en el lugar ${firstGood}.` : "");
+}
+
+function renderControls() {
+  $("presets").innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}" aria-pressed="${state.preset === k}">${esc(p.label)}</button>`).join("");
+  $("presets").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    state.preset = b.dataset.preset; state.off.clear(); state.mod = null; state.exclude = true; render();
+  }));
+  for (const b of $("modes").querySelectorAll("button")) b.setAttribute("aria-pressed", String(state.mode === b.dataset.mode));
+  $("summary-wrap").hidden = state.mode !== "antes";
+  $("roles").innerHTML = PRESETS[state.preset].roles.map(([n]) => `<button type="button" class="chip" data-role="${esc(n)}" aria-pressed="${!state.off.has(n)}">${esc(n)}</button>`).join("");
+  $("roles").querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+    const n = c.dataset.role; state.off.has(n) ? state.off.delete(n) : state.off.add(n); render();
+  }));
+  $("legend").innerHTML = Object.entries(ZONES).map(([z, n]) => `<span class="${z}"><i></i>${esc(n)}</span>`).join("");
+}
+
+function renderRuns() {
+  // Total de aprobados por el juez en los 8 primeros de 8 perfiles (máximo 64), por corrida.
+  const RUNS = [
+    { n: "Un solo punto para el perfil", d: "como era antes", v: [12, 13, 12] },
+    { n: "Perfil y cargos, el mejor", d: "probado y descartado", v: [12] },
+    { n: "Un punto por cargo", d: "lo que se usa", v: [14, 16, 12], hi: true },
+    { n: "Por cargo + “junior”", d: "descartado: confunde back office con back-end", v: [16, 17] },
+  ];
+  const max = 24, min = 8, pos = (x) => ((x - min) / (max - min)) * 100;
+  $("runs").innerHTML = RUNS.map((r) => `<div class="run"><div class="n">${esc(r.n)}<small>${esc(r.d)}</small></div>
+    <div class="track" role="img" aria-label="${esc(r.n)}: ${r.v.join(", ")} de 64">${r.v.map((x) => `<span class="dot${r.hi ? " hi" : ""}" style="left:${pos(x).toFixed(1)}%">${x}</span>`).join("")}</div></div>`).join("")
+    + `<div class="run"><div></div><div class="axis"><span>${min}</span><span>aprobados de 64 posibles</span><span>${max}</span></div></div>`;
+}
+
+function render() {
+  renderControls(); renderRules(); renderTable();
+  const rank = ranking(); renderMap(rank); renderRanks(rank);
+}
+$("modes").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { state.mode = b.dataset.mode; render(); }));
+$("summary").addEventListener("change", (e) => { state.summary = e.target.checked; render(); });
+renderRuns();
+render();
+</script>
+</body>
+</html>
