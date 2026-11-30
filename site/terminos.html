@@ -67,7 +67,6 @@ mark {
   box-decoration-break: clone;
 }
 
-
 .top { display: flex; align-items: center; padding-block: 1.25rem; }
 .brand { font: 800 1.5rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; }
 .brand span { background: var(--marker); color: var(--marker-ink); padding: 0.1em 0.3em; border-radius: 3px; }
@@ -80,6 +79,24 @@ article ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
 article strong { color: var(--ink); font-weight: 600; }
 .updated { font-size: 0.875rem; }
 article a { text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+/* footer: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
+footer.site { border-top: 1px solid var(--line); padding-block: 2.5rem 2rem; color: var(--muted); font: 400 0.875rem/1.55 var(--body); }
+.site-in { max-width: 68rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2rem;
+  padding-left: max(var(--gutter, 20px), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter, 20px), env(safe-area-inset-right, 0px)); }
+footer.site p { margin: 0; max-width: 34ch; }
+footer.site .brand { font-size: 1.25rem; display: inline-block; margin-bottom: 0.75rem; }
+footer.site h2 { font: 600 0.75rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.9rem; }
+footer.site ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+footer.site a { color: var(--ink); text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+footer.site a:hover, footer.site a:focus-visible { text-decoration-color: var(--marker); }
+footer.site .brand:hover { text-decoration: none; }
+footer.site .legal { grid-column: 1 / -1; max-width: none; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
+@media (max-width: 720px) {
+  .site-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .site-in > :first-child { grid-column: 1 / -1; }
+}
+/* footer: fin */
 </style>
 </head>
 <body>
@@ -139,5 +156,28 @@ article a { text-decoration: underline; text-decoration-color: var(--marker); te
   <p><a href="/">Volver a Chambeando</a></p>
 </article>
 </main>
+
+<footer class="site">
+  <div class="site-in">
+    <div>
+      <a class="brand" href="/"><span>Chambeando</span></a>
+      <p>Un agente que busca chamba por ti en Chile, México, Perú y Colombia. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
+    </div>
+    <nav aria-label="Más de Chambeando">
+      <h2>Conoce más</h2>
+      <ul>
+        <li><a href="/como-funciona">Cómo elige tus avisos</a></li>
+        <li><a href="/analytics">Chambeando en cifras</a></li>
+        <li><a href="/terminos">Términos y privacidad</a></li>
+      </ul>
+    </nav>
+    <div>
+      <h2>Contacto</h2>
+      <p>¿Quieres un agente así para tu negocio? Escríbeme a <a href="mailto:ivan@urcalab.com" data-umami-event="email">ivan@urcalab.com</a></p>
+    </div>
+    <p class="legal">Chambeando es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>, hecho con <a href="https://vatio.ai/?utm_source=chambeando&amp;utm_medium=footer" target="_blank" rel="noopener" data-umami-event="vatio">Vatio</a>.</p>
+  </div>
+</footer>
+
 </body>
 </html>

@@ -76,3 +76,18 @@ test("las cifras de /analytics se piden al backend", async () => {
     globalThis.fetch = original;
   }
 });
+
+test("todas las páginas de site/ tienen el mismo footer, con sus mismos estilos", async () => {
+  const { readdirSync } = await import("node:fs");
+  const parts = (file) => {
+    const page = readFileSync(new URL(`../site/${file}`, import.meta.url), "utf8");
+    return [page.match(/<footer class="site">[\s\S]*?<\/footer>/)?.[0], page.match(/\/\* footer: el mismo[\s\S]*?\/\* footer: fin \*\//)?.[0]];
+  };
+  const [footer, css] = parts("index.html");
+  assert.ok(footer && css);
+  assert.match(footer, /href="\/como-funciona"/);
+  assert.match(footer, /href="\/analytics"/);
+  for (const file of readdirSync(new URL("../site/", import.meta.url)).filter((f) => f.endsWith(".html"))) {
+    assert.deepEqual(parts(file), [footer, css], `el footer de ${file} no es el de la portada`);
+  }
+});

@@ -203,9 +203,6 @@ section > h2 { font-size: clamp(1.75rem, 3.6vw, 2.75rem); font-weight: 700; max-
 
 .close { text-align: left; }
 .close h2 { font-size: clamp(2rem, 5vw, 3.5rem); font-weight: 800; max-width: 16ch; }
-.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem 2rem; }
-.foot p { margin: 0; }
-footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; color: var(--muted); font-size: 0.875rem; }
 
 @media (max-width: 52rem) {
   .hero { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; padding-block: 1rem 3rem; }
@@ -221,6 +218,24 @@ footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; color
   .top small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .cta, .pro-cta button { transition: none; } }
+/* footer: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
+footer.site { border-top: 1px solid var(--line); padding-block: 2.5rem 2rem; color: var(--muted); font: 400 0.875rem/1.55 var(--body); }
+.site-in { max-width: 68rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2rem;
+  padding-left: max(var(--gutter, 20px), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter, 20px), env(safe-area-inset-right, 0px)); }
+footer.site p { margin: 0; max-width: 34ch; }
+footer.site .brand { font-size: 1.25rem; display: inline-block; margin-bottom: 0.75rem; }
+footer.site h2 { font: 600 0.75rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.9rem; }
+footer.site ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+footer.site a { color: var(--ink); text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+footer.site a:hover, footer.site a:focus-visible { text-decoration-color: var(--marker); }
+footer.site .brand:hover { text-decoration: none; }
+footer.site .legal { grid-column: 1 / -1; max-width: none; border-top: 1px solid var(--line); padding-top: 1.25rem; }
+footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
+@media (max-width: 720px) {
+  .site-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .site-in > :first-child { grid-column: 1 / -1; }
+}
+/* footer: fin */
 </style>
 <!--artifact:head-end-->
 </head>
@@ -378,7 +393,6 @@ footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; color
     </div>
   </section>
 
-
   <section class="close">
     <div class="wrap">
       <h2>Háblale al agente y empieza a buscar trabajo <mark>gratis</mark>.</h2>
@@ -392,10 +406,25 @@ footer { border-top: 1px solid var(--line); padding-block: 1.75rem 2.5rem; color
   </section>
 </main>
 
-<footer>
-  <div class="wrap foot">
-    <p>Chambeando es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>, hecho con <a href="https://vatio.ai/?utm_source=chambeando&amp;utm_medium=footer" target="_blank" rel="noopener" data-umami-event="vatio">Vatio</a>. <a href="/como-funciona">Cómo elige tus avisos</a> · <a href="/analytics">En cifras</a> · <a href="/terminos">Términos y privacidad</a>.</p>
-    <p>¿Quieres un agente así para tu negocio? Escríbeme a <a href="mailto:ivan@urcalab.com" data-umami-event="email">ivan@urcalab.com</a></p>
+<footer class="site">
+  <div class="site-in">
+    <div>
+      <a class="brand" href="/"><span>Chambeando</span></a>
+      <p>Un agente que busca chamba por ti en Chile, México, Perú y Colombia. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
+    </div>
+    <nav aria-label="Más de Chambeando">
+      <h2>Conoce más</h2>
+      <ul>
+        <li><a href="/como-funciona">Cómo elige tus avisos</a></li>
+        <li><a href="/analytics">Chambeando en cifras</a></li>
+        <li><a href="/terminos">Términos y privacidad</a></li>
+      </ul>
+    </nav>
+    <div>
+      <h2>Contacto</h2>
+      <p>¿Quieres un agente así para tu negocio? Escríbeme a <a href="mailto:ivan@urcalab.com" data-umami-event="email">ivan@urcalab.com</a></p>
+    </div>
+    <p class="legal">Chambeando es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>, hecho con <a href="https://vatio.ai/?utm_source=chambeando&amp;utm_medium=footer" target="_blank" rel="noopener" data-umami-event="vatio">Vatio</a>.</p>
   </div>
 </footer>
 
