@@ -32,8 +32,10 @@ export const config = {
   computrabajoSites: env.COMPUTRABAJO_SITES?.split(",").map((s) => s.trim()).filter(Boolean) ?? null,
   /** Páginas de 20 avisos por región en cada corrida. */
   computrabajoMaxPages: int(env.COMPUTRABAJO_MAX_PAGES, 1),
-  /** Proxy HTTP(S) de salida exclusivo para Computrabajo. Vacío: conexión directa. */
+  /** Proxy HTTP(S) de salida para Computrabajo. Vacío: conexión directa. */
   computrabajoProxyUrl: env.COMPUTRABAJO_PROXY_URL || undefined,
+  /** Proxy de salida para Empleos Públicos, que le responde 403 al servidor de producción. Sin definir, el de Computrabajo. */
+  empleospublicosProxyUrl: env.EMPLEOSPUBLICOS_PROXY_URL || env.COMPUTRABAJO_PROXY_URL || undefined,
   trabajandoMaxPages: int(env.TRABAJANDO_MAX_PAGES, 20),
   /** Páginas de 120 avisos por país en Get on Board; el listado entero de un país cabe en menos. */
   getonboardMaxPages: int(env.GETONBOARD_MAX_PAGES, 10),

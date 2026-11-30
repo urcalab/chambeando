@@ -179,7 +179,9 @@ otros sitios. Su robots.txt solo permite `/pub/`, donde están las fichas, y `/d
 fuera, y sus condiciones de uso piden autorización escrita de la DNSC para usar sus contenidos: se incluye igual, por
 decisión del proyecto, porque son convocatorias públicas del Estado. El índice de Trabaja en el Estado
 (`elastic.serviciocivil.cl`), que también es de la DNSC, no sirve en su lugar: dejó de recibir estas convocatorias en
-junio de 2026.
+junio de 2026. Al servidor de producción el portal le responde 403, así que sus pedidos salen por el proxy de
+Computrabajo (o por `EMPLEOSPUBLICOS_PROXY_URL`, si se define), con los mismos reintentos por otra IP. Cada ficha pesa
+entre 80 y 200 KB: la primera corrida pide unas 150, y después, las nuevas de cada hora.
 
 Magneto (`src/sources/magneto.ts`, Colombia) es el portal de empleo de Comfama. No tiene API: su buscador es una
 página de Next.js que trae 20 avisos completos por página, del más nuevo al más viejo, dentro del payload de React

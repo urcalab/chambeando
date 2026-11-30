@@ -46,7 +46,7 @@ export function sources(db: DatabaseSync): Record<string, { source: Source; maxP
   if (isEnabled("CL")) all.trabajando = { source: trabajando, maxPages: config.trabajandoMaxPages };
   if (isEnabled("CL")) all.bne = { source: bne(), maxPages: config.bneMaxPages };
   if (isEnabled("CL")) all.chiletrabajos = { source: chiletrabajos(), maxPages: config.chiletrabajosMaxPages };
-  if (isEnabled("CL")) all.empleospublicos = { source: empleospublicos(), maxPages: config.empleospublicosMaxPages };
+  if (isEnabled("CL")) all.empleospublicos = { source: empleospublicos({ proxyUrl: config.empleospublicosProxyUrl }), maxPages: config.empleospublicosMaxPages };
   if (isEnabled("CO")) all.magneto = { source: magneto(), maxPages: config.magnetoMaxPages };
   // Get on Board: avisos de tecnología, en todos los países abiertos.
   for (const country of ENABLED_COUNTRIES) {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchJson, fetchText, sleep } from "./http.ts";
+import { fetchText, sleep } from "./http.ts";
 import { decodeEntities, localNow, modalityOf, normalize, regionKey, stripHtml } from "../text.ts";
 import type { NewJob, Source } from "./types.ts";
 
@@ -11,6 +11,7 @@ import type { NewJob, Source } from "./types.ts";
  * `/documentos/`, así que ese JSON queda fuera: se lee igual, por decisión del proyecto, con uno o dos pedidos por corrida.
  * Las fichas de cada convocatoria, que es lo que se pide aparte y lo que se le manda a la persona, están en `/pub/`.
  * Las convocatorias abiertas son unas 300 y caben enteras en una página, así que lo que deja de aparecer se cerró.
+ * Al servidor de producción el portal le responde 403: los pedidos salen por un proxy, que cambia de IP si una falla.
  * Solo las convocatorias con ficha en el portal: las de "difusión", JUNJI, el SII o la CMF llevan a otros sitios.
  */
 const BASE = "https://www.empleospublicos.cl";
@@ -174,13 +175,25 @@ export function toJob(listed: Listed, fichaHtml: string): NewJob {
  * Recorre el listado de convocatorias abiertas y trae la ficha de las que no conocemos, hasta `maxDetails` por corrida.
  * Con el listado entero, `listed` dice cuáles siguen abiertas: las demás se cerraron y no se ofrecen más.
  */
+/** El listado viene como JSON; una página de error o de bloqueo, no. */
+function parseJson(url: string, body: string): unknown {
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new Error(`${url} no devolvió JSON (¿bloqueo del portal?): ${body.slice(0, 120)}`);
+  }
+}
+
 export function empleospublicos({
-  getJson = (url: string) => fetchJson(url),
-  getHtml = (url: string) => fetchText(url),
+  proxyUrl,
+  getJson = async (url: string) => parseJson(url, await fetchText(url, proxyUrl)),
+  getHtml = (url: string) => fetchText(url, proxyUrl),
   now = () => new Date(),
   pause = sleep,
   maxDetails = MAX_DETAILS,
 }: {
+  /** Proxy HTTP(S) de salida. Sin él, conexión directa. */
+  proxyUrl?: string;
   getJson?: (url: string) => Promise<unknown>;
   getHtml?: (url: string) => Promise<string>;
   now?: () => Date;
