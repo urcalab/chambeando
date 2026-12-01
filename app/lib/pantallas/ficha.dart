@@ -229,56 +229,55 @@ class _NotificacionesState extends State<_Notificaciones> with WidgetsBindingObs
   }
 }
 
-/// El banner de la ficha: Chamba en grande sobre el amarillo de la marca, y la invitación a compartirla.
+/// El encabezado de la ficha: Chamba sobre el fondo de siempre, y la invitación a compartirla destacada en el amarillo
+/// de la marca.
 class _Banner extends StatelessWidget {
   const _Banner({required this.onCompartir});
   final VoidCallback onCompartir;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-      decoration: BoxDecoration(color: Marca.destacado, borderRadius: BorderRadius.circular(28)),
-      child: Column(
-        children: [
-          CircleAvatar(
-            radius: 42,
-            backgroundColor: Marca.tinta,
-            child: Text('C', style: titular(44, weight: FontWeight.w800, color: Marca.destacado)),
+    return Column(
+      children: [
+        const SizedBox(height: 4),
+        CircleAvatar(
+          radius: 42,
+          backgroundColor: Marca.destacado,
+          child: Text('C', style: titular(44, weight: FontWeight.w800)),
+        ),
+        const SizedBox(height: 14),
+        Text('Chamba', style: titular(32, weight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(
+          'Un agente de IA que busca trabajo por ti',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Marca.apagado, fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 22),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          decoration: BoxDecoration(color: Marca.destacado, borderRadius: BorderRadius.circular(22)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('¿Conoces a alguien que busca trabajo?', style: titular(20)),
+              const SizedBox(height: 6),
+              const Text(
+                'Compártele Chamba: es gratis y le avisa apenas aparece un aviso que le sirve.',
+                style: TextStyle(color: Marca.tinta, height: 1.4),
+              ),
+              const SizedBox(height: 14),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 20)),
+                onPressed: onCompartir,
+                icon: const Icon(Icons.ios_share, size: 20),
+                label: const Text('Compartir'),
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
-          Text('Chamba', style: titular(34, weight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text(
-            'Un agente de IA que busca trabajo por ti',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Marca.tinta, fontWeight: FontWeight.w500),
-          ),
-          const SizedBox(height: 22),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: Marca.superficie, borderRadius: BorderRadius.circular(20)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('¿Conoces a alguien que busca trabajo?', style: titular(19)),
-                const SizedBox(height: 6),
-                const Text(
-                  'Compártele Chamba: es gratis y le avisa apenas aparece un aviso que le sirve.',
-                  style: TextStyle(color: Marca.apagado, height: 1.4),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: onCompartir,
-                  icon: const Icon(Icons.ios_share, size: 20),
-                  label: const Text('Compartir Chamba'),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
