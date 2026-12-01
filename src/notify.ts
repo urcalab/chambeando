@@ -3,7 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import { getUser, now, pauseUser, resumeUser, rowToUser, type Job, type User } from "./db.ts";
 import { passesFilters } from "./match.ts";
-import { localNow, publishedAgo } from "./text.ts";
+import { localNow, normalizePhone, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
 import { defaultPush, devicesOf, forgetDevice, type Device, type PushMessage, type PushSender } from "./push.ts";
 
@@ -172,7 +172,8 @@ export async function notifyAll(
       }
       continue;
     }
-    if (!whatsapp) {
+    // Sin la app, por WhatsApp; nunca a la cuenta de revisión de las tiendas, que no es un número de verdad.
+    if (!whatsapp || phone === normalizePhone(config.app.demoPhone)) {
       out.held++;
       continue;
     }
