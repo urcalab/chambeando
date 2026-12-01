@@ -1,26 +1,26 @@
 <!doctype html>
 <!--
   Fuente de brand/app-icon.png, el ícono de la app de iOS y Android (1024x1024, sin transparencia: Apple no la acepta).
-  Es el logo, HolaChamba.com, en tres líneas para que quepa en un cuadrado: el .com más liviano, como en la página.
+  Es la C de Chamba, la misma del avatar del chat: amarilla, con la C de Bricolage Grotesque al centro, chica para
+  que no la corte la máscara redonda de Android.
   Para regenerarlo, con Chrome instalado:
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
       --user-data-dir="$(mktemp -d)" --window-size=1024,1024 --virtual-time-budget=8000 \
       --screenshot=brand/app-icon.png brand/app-icon.html
-  y después, para copiarlo a cada tamaño de la app: app/tool/iconos.sh
+  y después, para copiarlo a cada tamaño de la app: sh app/tool/iconos.sh
 -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&display=swap">
 <style>
 * { margin: 0; box-sizing: border-box; }
 html, body { width: 1024px; height: 1024px; overflow: hidden; }
 body { background: #ffd94a; color: #12241f; display: grid; place-items: center; }
-p { display: grid; justify-items: center; font: 800 184px/0.9 "Bricolage Grotesque", sans-serif; letter-spacing: -0.03em; padding-bottom: 16px; }
-.tld { font-weight: 500; }
+p { font: 800 700px/1 "Bricolage Grotesque", sans-serif; letter-spacing: -0.03em; padding-bottom: 48px; }
 </style>
 </head>
 <body>
-<p><span>Hola</span><span>Chamba</span><span class="tld">.com</span></p>
+<p>C</p>
 </body>
 </html>
