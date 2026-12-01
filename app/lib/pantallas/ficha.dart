@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -6,7 +10,6 @@ import '../estado.dart';
 import '../push.dart';
 import '../tema.dart';
 import 'avisos.dart';
-import 'chat.dart';
 import 'perfil.dart';
 import 'texto.dart';
 
@@ -18,11 +21,36 @@ void abrirHistorial(NavigatorState navegador) =>
 void abrirFicha(NavigatorState navegador) =>
     navegador.push(MaterialPageRoute<void>(builder: (_) => const FichaPagina()));
 
-/// Lo que se manda al compartir Chamba. Por ahora la landing; cuando la app esté en las tiendas, la landing lleva a
-/// bajarla.
-const _invitacion =
-    'Te recomiendo Chamba, un agente de IA que busca trabajo por ti: le cuentas qué buscas y te avisa cuando aparece '
-    'algo. Es gratis. https://holachamba.com';
+/// Comparte Chamba. El link es la landing con el ref de la persona (`holachamba.com/i/<ref>`, que la landing lleva a la
+/// portada con UTM): así Umami cuenta las visitas que trae cada una. Cuando la app esté en las tiendas, la landing lleva
+/// a bajarla. Cada vez queda anotado en el backend si la mandó y por qué app.
+Future<void> compartirChamba(Estado estado) async {
+  final ref = estado.yo?['ref'] as String?;
+  final link = ref == null ? 'https://holachamba.com' : 'https://holachamba.com/i/$ref';
+  final texto =
+      'Te recomiendo Chamba, un agente de IA que busca trabajo por ti: le cuentas qué buscas y te avisa cuando aparece '
+      'algo. Es gratis. $link';
+  // La tarjeta de Chamba (brand/compartir.html) va con el texto: el teléfono la muestra al compartir, y a quien la
+  // recibe le llega como imagen con el texto y el link.
+  final archivos = <XFile>[];
+  try {
+    final bytes = await rootBundle.load('assets/compartir.png');
+    final archivo = File('${(await getTemporaryDirectory()).path}/Chamba.png');
+    await archivo.writeAsBytes(bytes.buffer.asUint8List());
+    archivos.add(XFile(archivo.path, mimeType: 'image/png'));
+  } catch (_) {}
+  final r = await SharePlus.instance.share(
+    ShareParams(text: texto, subject: 'Chamba busca trabajo por ti', files: archivos.isEmpty ? null : archivos),
+  );
+  final resultado = switch (r.status) {
+    ShareResultStatus.success => 'enviada',
+    ShareResultStatus.dismissed => 'cancelada',
+    ShareResultStatus.unavailable => 'no_disponible',
+  };
+  try {
+    await estado.api.post('/app/compartir', {'resultado': resultado, if (r.raw.isNotEmpty) 'app': r.raw});
+  } catch (_) {}
+}
 
 /// La ficha de Chamba: compartirla, la búsqueda guardada, las notificaciones, pausar la búsqueda, cómo funciona y la
 /// cuenta (salir y borrar los datos). El historial de avisos está en el maletín del chat.
@@ -40,23 +68,8 @@ class FichaPagina extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
-          const Center(child: AvatarChamba(radio: 44)),
-          const SizedBox(height: 12),
-          Center(child: Text('Chamba', style: titular(28))),
-          const SizedBox(height: 4),
-          const Center(
-            child: Text('Un agente de IA que busca trabajo por ti', style: TextStyle(color: Marca.apagado)),
-          ),
-          const SizedBox(height: 16),
-          Center(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44), padding: const EdgeInsets.symmetric(horizontal: 18)),
-              onPressed: () => SharePlus.instance.share(ShareParams(text: _invitacion, subject: 'Chamba busca trabajo por ti')),
-              icon: const Icon(Icons.ios_share, size: 20),
-              label: const Text('Compartir Chamba'),
-            ),
-          ),
-          const SizedBox(height: 24),
+          _Banner(onCompartir: () => compartirChamba(estado)),
+          const SizedBox(height: 20),
           _Grupo([
             ListTile(
               leading: const Icon(Icons.manage_search),
@@ -212,6 +225,60 @@ class _NotificacionesState extends State<_Notificaciones> with WidgetsBindingObs
               onPressed: _activar,
               child: const Text('Activar'),
             ),
+    );
+  }
+}
+
+/// El banner de la ficha: Chamba en grande sobre el amarillo de la marca, y la invitación a compartirla.
+class _Banner extends StatelessWidget {
+  const _Banner({required this.onCompartir});
+  final VoidCallback onCompartir;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+      decoration: BoxDecoration(color: Marca.destacado, borderRadius: BorderRadius.circular(28)),
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 42,
+            backgroundColor: Marca.tinta,
+            child: Text('C', style: titular(44, weight: FontWeight.w800, color: Marca.destacado)),
+          ),
+          const SizedBox(height: 14),
+          Text('Chamba', style: titular(34, weight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(
+            'Un agente de IA que busca trabajo por ti',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(color: Marca.tinta, fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 22),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: Marca.superficie, borderRadius: BorderRadius.circular(20)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('¿Conoces a alguien que busca trabajo?', style: titular(19)),
+                const SizedBox(height: 6),
+                const Text(
+                  'Compártele Chamba: es gratis y le avisa apenas aparece un aviso que le sirve.',
+                  style: TextStyle(color: Marca.apagado, height: 1.4),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: onCompartir,
+                  icon: const Icon(Icons.ios_share, size: 20),
+                  label: const Text('Compartir Chamba'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

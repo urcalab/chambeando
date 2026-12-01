@@ -1844,6 +1844,16 @@ test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cie
     assert.deepEqual(await (await call("/app/pausa", { pausar: true }, session)).json(), { activo: false });
     assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_activos, false);
 
+    // Compartir Chamba: el link lleva su ref (no su número), y cada vez queda anotada para la consola.
+    const ref = (await (await call("/app/yo", undefined, session)).json()).ref;
+    assert.match(ref, /^[0-9a-f]{8}$/);
+    assert.equal((await call("/app/compartir", { resultado: "enviada", app: "net.whatsapp.WhatsApp.ShareExtension" }, session)).status, 200);
+    assert.equal((await call("/app/compartir", { resultado: "cancelada" }, session)).status, 200);
+    assert.equal((await call("/app/compartir", { resultado: "otra" }, session)).status, 422);
+    const shares = createAdmin(db).shares(7);
+    assert.deepEqual({ taps: shares.taps, sent: shares.sent, people: shares.people }, { taps: 2, sent: 1, people: 1 });
+    assert.deepEqual(shares.by_app.map((r) => ({ ...r })), [{ app: "net.whatsapp.WhatsApp.ShareExtension", sent: 1 }]);
+
     // El token de push queda en la sesión; si otra sesión entra en el mismo equipo, pasa a esa.
     assert.equal((await call("/app/push", { token: "token-del-equipo-1", plataforma: "ios" }, session)).status, 200);
     assert.equal((db.prepare("SELECT push_token FROM app_sessions").get() as { push_token: string }).push_token, "token-del-equipo-1");

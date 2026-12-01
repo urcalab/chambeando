@@ -61,6 +61,7 @@ export function createAdmin(db: DatabaseSync) {
         ),
         daily: { deliveries: daily, new_users: newUsers, new_jobs: newJobs },
         engagement: this.engagement(days),
+        shares: this.shares(days),
         last_run: this.runs(1)[0] ?? null,
       };
     },
@@ -98,6 +99,25 @@ export function createAdmin(db: DatabaseSync) {
         },
         daily: all(
           `SELECT substr(at, 1, 10) AS day, kind, reason, COUNT(*) AS n FROM user_events WHERE at >= ? GROUP BY 1, 2, 3 ORDER BY 1`,
+          from,
+        ),
+      };
+    },
+
+    /**
+     * Compartir Chamba desde la app en los últimos `days` días: cuántas veces lo tocaron, cuántas la mandaron, cuántas
+     * personas y por qué app. Las visitas que trae cada link (utm_source=app, utm_content=su ref) están en Umami.
+     */
+    shares(days: number) {
+      const from = since(days);
+      const count = (sql: string) => Number(one(sql, from).n ?? 0);
+      return {
+        taps: count("SELECT COUNT(*) AS n FROM user_events WHERE kind = 'comparte' AND at >= ?"),
+        sent: count("SELECT COUNT(*) AS n FROM user_events WHERE kind = 'comparte' AND reason LIKE 'enviada%' AND at >= ?"),
+        people: count("SELECT COUNT(DISTINCT phone) AS n FROM user_events WHERE kind = 'comparte' AND reason LIKE 'enviada%' AND at >= ?"),
+        by_app: all(
+          `SELECT COALESCE(NULLIF(substr(reason, 9), ''), 'desconocida') AS app, COUNT(*) AS sent FROM user_events
+           WHERE kind = 'comparte' AND reason LIKE 'enviada%' AND at >= ? GROUP BY 1 ORDER BY 2 DESC`,
           from,
         ),
       };

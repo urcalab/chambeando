@@ -155,6 +155,8 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       avisos_activos: user ? user.active : null,
       // Los que esperan en el historial sin que los haya visto: los marca el ícono del menú de la app.
       avisos_nuevos: (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n,
+      // Va en el link que comparte (utm_content), para saber cuántas visitas trae cada uno. No revela su número.
+      ref: phoneId(phone).slice(0, 8),
       chat: identityKey ? chatToken(phone, user?.name ?? null, identityKey) : null,
     };
   }
@@ -225,6 +227,15 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       db.prepare("UPDATE app_sessions SET push_token = NULL, platform = NULL WHERE push_token = ? AND token_hash != ?").run(p.token, s.hash);
       db.prepare("UPDATE app_sessions SET push_token = ?, platform = ? WHERE token_hash = ?").run(p.token, p.plataforma, s.hash);
       return ok({ guardado: true });
+    }
+    // Tocó Compartir Chamba: si la mandó y por dónde (la app que eligió, cuando el teléfono lo dice).
+    if (method === "POST" && path === "/app/compartir") {
+      const p = z
+        .object({ resultado: z.enum(["enviada", "cancelada", "no_disponible"]), app: z.string().trim().max(120).optional() })
+        .parse(await readBody());
+      const motivo = p.resultado === "enviada" && p.app ? `enviada ${p.app}` : p.resultado;
+      db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'comparte', ?)").run(s.phone, now(), motivo);
+      return ok({ anotada: true });
     }
     if (method === "POST" && path === "/app/salir") {
       db.prepare("DELETE FROM app_sessions WHERE token_hash = ?").run(s.hash);

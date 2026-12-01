@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import worker, { personalize } from "./src/index.js";
+import worker, { invitation, personalize } from "./src/index.js";
 
 const html = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const order = (h) => [...h.matchAll(/<tr data-country="(\w+)">/g)].map((m) => m[1]);
@@ -167,4 +167,16 @@ test("los links a WhatsApp de site/ van al número de la portada, con su primer 
     assert.ok(links.length > 0, `${file} no tiene link a WhatsApp`);
     for (const link of links) assert.equal(link, expected, file);
   }
+});
+
+test("las invitaciones de la app llevan a la portada con UTM y el ref de quien comparte", async () => {
+  const target = "https://holachamba.com/?utm_source=app&utm_medium=compartir&utm_campaign=chamba&utm_content=ab12cd34";
+  assert.equal(invitation("/i/ab12cd34"), target);
+  assert.equal(invitation("/i/ab12cd34/"), target);
+  assert.equal(invitation("/i/"), null);
+  assert.equal(invitation("/i/<script>"), null);
+  assert.equal(invitation("/como-funciona"), null);
+  const res = await worker.fetch(new Request("https://holachamba.com/i/ab12cd34"), { ASSETS: { fetch: () => assert.fail("no va a los archivos") } });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get("location"), target);
 });

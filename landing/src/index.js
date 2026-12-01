@@ -57,11 +57,25 @@ export function toBackend(request) {
   return new Request(BACKEND + url.pathname + url.search, { method: request.method, headers, redirect: "manual" });
 }
 
+/**
+ * Las invitaciones que se comparten desde la app (holachamba.com/i/<ref>): llevan a la portada con UTM, para que Umami
+ * cuente cuántas visitas trae compartir Chamba y quién las trajo (utm_content es el ref de esa persona, no su número).
+ * null si la ruta no es una invitación.
+ */
+export function invitation(pathname) {
+  const ref = pathname.match(/^\/i\/([0-9a-f]{4,16})\/?$/)?.[1];
+  if (!ref) return null;
+  const utm = new URLSearchParams({ utm_source: "app", utm_medium: "compartir", utm_campaign: "chamba", utm_content: ref });
+  return `${HOME}/?${utm}`;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
     if (pathname.startsWith("/r/") || pathname === "/analytics.json") return fetch(toBackend(request));
+    const invite = invitation(pathname);
+    if (invite) return Response.redirect(invite, 302);
     if (url.origin !== HOME) return Response.redirect(HOME + pathname + url.search, 301);
     const res = await env.ASSETS.fetch(request);
     const type = res.headers.get("content-type") ?? "";

@@ -1,0 +1,39 @@
+<!doctype html>
+<!--
+  Fuente de app/assets/compartir.png, la tarjeta que se manda al tocar "Compartir Chamba" en la app (1080x1080), junto
+  al texto con el link. Para regenerarla, con Chrome instalado:
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
+      --user-data-dir="$(mktemp -d)" --window-size=1080,1080 --virtual-time-budget=8000 \
+      --screenshot=app/assets/compartir.png brand/compartir.html
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Instrument+Sans:wght@500;600&display=swap">
+<style>
+* { margin: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1080px; overflow: hidden; }
+body { background: #ffd94a; color: #12241f; font-family: "Instrument Sans", sans-serif; padding: 96px; display: flex; flex-direction: column; }
+.c { width: 168px; height: 168px; border-radius: 50%; background: #12241f; color: #ffd94a; display: grid; place-items: center;
+     font: 800 116px/1 "Bricolage Grotesque", sans-serif; padding-bottom: 10px; }
+h1 { margin-top: 56px; font: 800 150px/0.95 "Bricolage Grotesque", sans-serif; letter-spacing: -0.035em; }
+p { margin-top: 28px; font: 600 54px/1.18 "Instrument Sans", sans-serif; max-width: 860px; }
+.chat { margin-top: auto; display: flex; flex-direction: column; gap: 18px; }
+.msg { align-self: flex-start; background: #fff; border-radius: 30px 30px 30px 8px; padding: 22px 30px; font: 500 36px/1.25 "Instrument Sans", sans-serif; }
+.msg.yo { align-self: flex-end; background: #d6f3c4; border-radius: 30px 30px 8px 30px; }
+.pie { margin-top: 40px; display: flex; justify-content: space-between; align-items: baseline; font: 600 34px/1 "Instrument Sans", sans-serif; }
+.pie b { font: 800 40px/1 "Bricolage Grotesque", sans-serif; }
+.pie b span { font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="c">C</div>
+<h1>Chamba</h1>
+<p>Un agente de IA que busca trabajo por ti. Gratis.</p>
+<div class="chat">
+  <div class="msg yo">Busco mi primer trabajo en diseño</div>
+  <div class="msg">Encontré un aviso nuevo para ti 🙌</div>
+</div>
+<div class="pie"><b>HolaChamba<span>.com</span></b><span>Chile · México · Perú · Colombia</span></div>
+</body>
+</html>
