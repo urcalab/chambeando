@@ -43,13 +43,14 @@ flowchart LR
    es su primer trabajo, si busca práctica, part-time o jornada completa, y dónde. Lo guarda llamando a una
    herramienta de este backend, que le devuelve los avisos que ya le sirven.
 2. **El backend trae avisos.** Cada hora pide los avisos nuevos a cada portal, los normaliza, descarta los
-   repetidos y calcula un embedding de cada uno. Un modelo lee una sola vez cada aviso nuevo y anota lo que dice:
-   años de experiencia, nivel, modalidad, comuna, sueldo y funciones como atención al público (`src/facts.ts`).
+   repetidos y calcula un embedding de cada uno. Un modelo lee una sola vez cada aviso abierto, primero los nuevos,
+   y anota lo que dice: años de experiencia, nivel, modalidad, comuna, sueldo y funciones como atención al público
+   (`src/facts.ts`).
 3. **El backend cruza avisos y personas.** Para cada persona: filtros duros, con los campos del portal y lo que
    anotó el modelo (a quien busca su primera chamba no le llegan avisos que piden más de un año de experiencia, y a
-   quien nombró comunas, no le llegan presenciales de otras); los 8 avisos más parecidos a alguno de sus cargos
-   (cada cargo tiene su propio embedding; sin cargos, se usa el del perfil entero; un aviso
-   publicado hace más de 3 meses pierde 0,03 frente a los recientes) y un modelo de lenguaje que decide cuáles
+   quien nombró comunas, no le llegan presenciales de otras; "Santiago" a secas cuenta como Santiago Centro), y nadie
+   recibe avisos publicados hace más de un mes; los 8 avisos más parecidos a alguno de sus cargos (cada cargo tiene
+   su propio embedding; sin cargos, se usa el del perfil entero) y un modelo de lenguaje que decide cuáles
    valen un mensaje. Al modelo solo llegan los que están en el 30% más parecido de los últimos candidatos de esa
    persona (`judgeCutoff`): rechazaba casi todos los demás, y así se hacen un 70% menos de llamadas. El juez y la
    lectura de avisos usan Gemma 4 de Google (`google/gemma-4-26b-a4b-it`); cada aviso guarda qué modelo lo juzgó

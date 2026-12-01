@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import type { Job } from "./db.ts";
 import type { Complete } from "./llm.ts";
-import { normalize, type Modality } from "./text.ts";
+import { MAX_AGE_DAYS, normalize, type Modality } from "./text.ts";
 
 /**
  * Lo que dice un aviso, sacado una sola vez por un modelo cuando llega: con esto los filtros descartan sin modelo lo
@@ -107,30 +107,35 @@ export function parseFacts(text: string, count: number): Array<JobFacts | null> 
   return out;
 }
 
-/** Avisos por llamada al modelo, llamadas en paralelo, y cuánto hacia atrás se miran los avisos sin datos. */
+/** Avisos por llamada al modelo, llamadas en paralelo, y cuántos avisos se leen como mucho en una corrida. */
 export const FACTS_BATCH = 10;
-const FACTS_PARALLEL = 4;
-const FACTS_WINDOW_HOURS = 2;
+const FACTS_PARALLEL = 6;
+export const FACTS_PER_RUN = 500;
 
 /**
- * Saca los datos de los avisos que llegaron en las últimas horas y todavía no los tienen: solo los nuevos (los que
- * ya estaban se quedan sin datos hasta que vencen), los que no son repetidos y los de países con alguien activo.
- * Un lote que falla se reintenta una vez; si vuelve a fallar, la próxima corrida lo intenta de nuevo.
+ * Saca los datos de los avisos abiertos que todavía no los tienen, los más nuevos primero: en una corrida normal son
+ * los que acaban de llegar, y con lo que sobra se leen los que llegaron antes de que existiera la lectura. Al
+ * principio solo se leían los nuevos, y a quien buscaba su primera chamba le llegaban avisos de unos días antes que
+ * pedían dos años de experiencia: sin datos, el filtro no los veía (2026-12-01). Solo los que no son repetidos, de
+ * países con alguien activo y que no tienen más de `MAX_AGE_DAYS` (los demás ya no se mandan). Un lote que falla se
+ * reintenta una vez; si vuelve a fallar, la próxima corrida lo intenta de nuevo.
  */
 export async function extractFacts(
   db: DatabaseSync,
   complete: Complete,
-  opts: { model?: string; windowHours?: number; maxJobs?: number } = {},
+  opts: { model?: string; maxJobs?: number } = {},
 ): Promise<{ jobs: number; extracted: number; errors: number }> {
-  const since = new Date(Date.now() - (opts.windowHours ?? FACTS_WINDOW_HOURS) * 3_600_000).toISOString();
+  // Un día de holgura: la fecha se compara como texto, sin la zona horaria del país.
+  const publishedSince = new Date(Date.now() - (MAX_AGE_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
   const jobs = db
     .prepare(
       `SELECT id, title, company, location, description FROM jobs
-       WHERE facts IS NULL AND duplicate_of IS NULL AND first_seen_at > ?
+       WHERE facts IS NULL AND duplicate_of IS NULL AND embedding IS NOT NULL
+         AND (published_at IS NULL OR substr(published_at, 1, 10) >= ?)
          AND country IN (SELECT DISTINCT country FROM users WHERE active = 1)
        ORDER BY first_seen_at DESC LIMIT ?`,
     )
-    .all(since, opts.maxJobs ?? 1000) as Array<Pick<Job, "id" | "title" | "company" | "location" | "description">>;
+    .all(publishedSince, opts.maxJobs ?? FACTS_PER_RUN) as Array<Pick<Job, "id" | "title" | "company" | "location" | "description">>;
   const batches: Array<typeof jobs> = [];
   for (let i = 0; i < jobs.length; i += FACTS_BATCH) batches.push(jobs.slice(i, i + FACTS_BATCH));
   const save = db.prepare("UPDATE jobs SET facts = ? WHERE id = ?");

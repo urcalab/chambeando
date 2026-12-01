@@ -4,7 +4,7 @@ import { fromBlob, fromBlobs, now, rowToUser, toBlobs, type Job, type User } fro
 import { dot, type Embedder } from "./embed.ts";
 import { excludedTags, factsOf } from "./facts.ts";
 import type { Judge, PastFeedback } from "./llm.ts";
-import { acceptedModalities, daysSincePublished, jobKind, modalityRegionOk, normalize, regionMatches } from "./text.ts";
+import { acceptedModalities, daysSincePublished, jobKind, MAX_AGE_DAYS, modalityRegionOk, normalize, regionMatches } from "./text.ts";
 
 const KIND_WORDS = { practica: "práctica profesional", part_time: "part-time, medio tiempo", full_time: "tiempo completo" };
 
@@ -20,7 +20,7 @@ export function userText(u: Pick<User, "roles" | "summary" | "studies" | "first_
     .join(". ");
 }
 
-/** Palabras de lugar que no dicen la comuna: "Santiago" a secas suele ser toda la ciudad. */
+/** Palabras de lugar que no dicen la comuna: "Lima" o "Ciudad de México" a secas pueden ser cualquier distrito. */
 const BROAD_PLACES = new Set(["santiago", "gran", "chile", "rm", "metropolitana", "lima", "peru", "bogota", "colombia", "mexico", "ciudad", "cdmx"]);
 const PLACE_FILLER = new Set(["de", "del", "la", "las", "los", "el", "y"]);
 const placeWords = (s: string) => normalize(s).split(" ").filter((w) => w && !PLACE_FILLER.has(w));
@@ -28,13 +28,21 @@ const placeWords = (s: string) => normalize(s).split(" ").filter((w) => w && !PL
 /**
  * Si el aviso es en una comuna que la persona no nombró. El lugar sale de lo que dice el portal (`jobs.locality`, las
  * palabras del lugar sin la región) y de la comuna que sacó la extracción; una comuna de la persona calza si todas sus
- * palabras están ahí ("Viña del Mar" en "Viña del Mar, Valparaíso"). Sin comuna en el aviso, o solo "Santiago", no se
- * sabe: no descarta. Las comunas vecinas que le sirven las guarda el agente en la misma lista.
+ * palabras están ahí ("Viña del Mar" en "Viña del Mar, Valparaíso"). Sin comuna en el aviso no se sabe: no descarta.
+ * Las comunas vecinas que le sirven las guarda el agente en la misma lista.
+ *
+ * "Santiago" a secas cuenta como la comuna de Santiago (Santiago Centro). Antes no descartaba, porque a veces es toda
+ * la ciudad, y a quien pidió comunas de la zona sur o de Quinta Normal le llegaban avisos que resultaban lejos
+ * ("la comuna, muy lejos", 2026-12-01). Quien nombró comunas pidió no ir lejos: un aviso que no dice dónde dentro de
+ * la ciudad le llega solo si tiene Santiago o Santiago Centro.
  */
 export function elsewhere(localities: string[], job: Pick<Job, "locality" | "facts">): boolean {
   if (!localities.length) return false;
   const places = new Set([...placeWords(job.locality ?? ""), ...placeWords(factsOf(job)?.locality ?? "")]);
-  if (![...places].some((w) => !BROAD_PLACES.has(w))) return false;
+  if (![...places].some((w) => !BROAD_PLACES.has(w))) {
+    if (!places.has("santiago")) return false;
+    places.add("centro");
+  }
   return !localities.some((l) => {
     const words = placeWords(l);
     return words.length > 0 && words.every((w) => places.has(w));
@@ -82,14 +90,6 @@ export function passesFilters(
 export type Scored = { job: Job; score: number };
 
 /**
- * Un aviso publicado hace más de 3 meses que sigue abierto casi siempre es una búsqueda permanente (consultoras que
- * dejan el mismo aviso todo el año). No se descarta, porque la fecha la informa cada portal a su manera, pero pierde
- * frente a los recientes: la diferencia de parecido entre los candidatos de una persona suele ser de centésimas.
- */
-export const STALE_DAYS = 90;
-export const STALE_PENALTY = 0.03;
-
-/**
  * Con qué se buscan avisos para una persona: un vector por cada uno de sus cargos, o el del perfil entero si no dijo
  * cargos. Con el del perfil, los cargos de quien busca varias cosas se promediaban, y el resumen (sueldo, lugar,
  * modalidad, que ya filtran los filtros duros) pesaba más que el trabajo: a una historiadora que buscaba archivo o
@@ -111,8 +111,8 @@ export async function fillRoleVectors(db: DatabaseSync, embed: Embedder): Promis
 }
 
 /**
- * Los avisos más parecidos a la persona que pasan los filtros y que todavía no recibió. Cada aviso vale lo que su
- * mejor parecido con `queries` (ver `queriesOf`), menos `STALE_PENALTY` si es viejo.
+ * Los avisos más parecidos a la persona que pasan los filtros, que no tienen más de `MAX_AGE_DAYS` y que todavía no
+ * recibió. Cada aviso vale lo que su mejor parecido con `queries` (ver `queriesOf`).
  */
 export function rank(
   db: DatabaseSync,
@@ -131,11 +131,11 @@ export function rank(
     .all(user.country, opts.since ?? "", user.phone, ...opts.skipStatuses) as Array<Job & { embedding: Uint8Array }>;
   const scored: Scored[] = [];
   for (const row of rows) {
+    if ((daysSincePublished(row.published_at, user.country) ?? 0) > MAX_AGE_DAYS) continue;
     if (!passesFilters(user, row)) continue;
     const { embedding, ...job } = row;
     const v = fromBlob(embedding);
-    const stale = (daysSincePublished(job.published_at, user.country) ?? 0) > STALE_DAYS;
-    scored.push({ job, score: Math.max(...queries.map((q) => dot(q, v))) - (stale ? STALE_PENALTY : 0) });
+    scored.push({ job, score: Math.max(...queries.map((q) => dot(q, v))) });
   }
   scored.sort((a, b) => b.score - a.score);
   // Los portales republican el mismo aviso con otro id: se deja solo el primero de cada uno.

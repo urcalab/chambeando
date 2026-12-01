@@ -160,7 +160,7 @@ export async function notifyAll(
     const unanswered = answered === true ? 0 : user.unanswered;
     if (answered === false && unanswered >= config.maxUnanswered) {
       try {
-        await sendPauseNotice(db, user, send);
+        await sendPauseNotice(db, user, send, opts.at);
       } catch (e) {
         out.errors.push((e as Error).message);
       }
@@ -265,7 +265,7 @@ async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender, a
   const first = await send({ to: user.phone, text, key });
   if (first.status === 200 || first.status === 202) {
     markSent(db, user.phone, jobs.map((j) => j.id));
-    db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(now(), first.id ?? null, user.phone);
+    db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(at.toISOString(), first.id ?? null, user.phone);
     return "sent";
   }
   if (first.code === "opted_out") {
@@ -287,7 +287,7 @@ async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender, a
   if (second.status !== 200 && second.status !== 202) {
     throw new Error(`Vatio ${second.status} ${second.code ?? ""}: ${second.message ?? ""}`);
   }
-  db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(now(), second.id ?? null, user.phone);
+  db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(at.toISOString(), second.id ?? null, user.phone);
   return "template";
 }
 
@@ -295,7 +295,7 @@ async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender, a
  * Le avisa a la persona que su búsqueda quedó en pausa: como texto si la ventana de 24 h está abierta, o con la
  * plantilla `pauseTemplate`. Su id queda como el del último mensaje, para saber cuándo responde.
  */
-async function sendPauseNotice(db: DatabaseSync, user: User, send: Sender): Promise<void> {
+async function sendPauseNotice(db: DatabaseSync, user: User, send: Sender, at = new Date()): Promise<void> {
   const key = createHash("sha256").update(`${user.phone}|pausa|${user.last_message_id ?? ""}`).digest("hex").slice(0, 32);
   let res = await send({ to: user.phone, text: PAUSE_TEXT, key });
   if (res.code === "outside_window") {
@@ -305,5 +305,5 @@ async function sendPauseNotice(db: DatabaseSync, user: User, send: Sender): Prom
     if (res.code === "opted_out") return pauseUser(db, user.phone, "baja");
     throw new Error(`Vatio ${res.status} ${res.code ?? ""} al avisar la pausa: ${res.message ?? ""}`);
   }
-  db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(now(), res.id ?? null, user.phone);
+  db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(at.toISOString(), res.id ?? null, user.phone);
 }

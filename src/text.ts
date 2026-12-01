@@ -164,6 +164,13 @@ export function localNow(country: Country, at = new Date()): { date: string; hou
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 
+/**
+ * Un aviso publicado hace más de un mes no se manda. Antes uno de más de 3 meses solo perdía 0,03 de parecido, y
+ * seguían llegando avisos de Get on Board de hace uno, dos y hasta nueve meses (conversaciones del 2026-11-30): casi
+ * siempre son búsquedas permanentes o que ya se llenaron. Sin fecha (Computrabajo no la trae) no se descarta.
+ */
+export const MAX_AGE_DAYS = 30;
+
 /** Días entre la publicación del aviso y hoy, en la fecha del país. */
 export function daysSincePublished(publishedAt: string | null | undefined, country: Country, at = new Date()): number | null {
   const day = publishedAt?.match(/^\d{4}-\d{2}-\d{2}/);

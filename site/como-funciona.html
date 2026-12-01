@@ -231,7 +231,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
     <h2 id="h-embudo">El embudo</h2>
     <ol class="funnel">
       <li><a href="#paso-ingesta"><span class="step">Paso 1</span><h3>Ingesta</h3><span class="big">~2.000 al día</span><p>Cada hora, los avisos nuevos de los portales de empleo de cada país. El mismo aviso en dos portales cuenta una vez.</p></a></li>
-      <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Tipo de trabajo, experiencia, región y comuna, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
+      <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Antigüedad, tipo de trabajo, experiencia, región y comuna, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
       <li><a href="#paso-parecido"><span class="step">Paso 3</span><h3>Parecido</h3><span class="big">8 candidatos</span><p>De los que pasan, los 8 más parecidos a los cargos que buscas. Al juez llegan los que están entre tus más parecidos.</p></a></li>
       <li><a href="#paso-juez"><span class="step">Paso 4</span><h3>Juez</h3><span class="big">~2 de cada 100</span><p>Un modelo de lenguaje lee tu perfil y esos avisos completos, y aprueba solo los que de verdad te sirven.</p></a></li>
       <li><a href="#paso-envio"><span class="step">Paso 5</span><h3>Envío</h3><span class="big">≤ 3 por mensaje</span><p>Por WhatsApp, en horario hábil de tu país y sin llenarte el teléfono.</p></a></li>
@@ -249,7 +249,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section id="paso-filtros" aria-labelledby="h-filtros">
     <span class="eyebrow">Paso 2</span>
     <h2 id="h-filtros">Filtros: descartan solo lo que el aviso dice claramente</h2>
-    <p>Cada filtro mira un dato del aviso. Si el aviso no lo informa (muchos no dicen sueldo ni modalidad), pasa: es mejor que lo vea el juez a perderlo. Los avisos remotos se saltan el filtro de región (las comunas, más finas, las mira el juez), y lo que no quieres descarta los avisos que lo nombran en el cargo. También usan lo que el modelo anotó en el paso 1: si buscas tu primera chamba, no pasan los que piden más de un año de experiencia ni los de nivel semi senior o más; si no quieres atención al público, no pasan los que la piden aunque no lo digan en el cargo; y si nombraste comunas, no pasan los presenciales de otras comunas. Prueba con un perfil de ejemplo y cambia la modalidad a <strong>solo remoto</strong>: se caen los avisos presenciales e híbridos, y los que no dicen modalidad siguen al juez.</p>
+    <p>Cada filtro mira un dato del aviso. Si el aviso no lo informa (muchos no dicen sueldo ni modalidad), pasa: es mejor que lo vea el juez a perderlo. Los avisos remotos se saltan el filtro de región (las comunas, más finas, las mira el juez), y lo que no quieres descarta los avisos que lo nombran en el cargo. También usan lo que el modelo anotó en el paso 1: si buscas tu primera chamba, no pasan los que piden más de un año de experiencia ni los de nivel semi senior o más; si no quieres atención al público, no pasan los que la piden aunque no lo digan en el cargo; y si nombraste comunas, no pasan los presenciales de otras comunas (un aviso que solo dice “Santiago” cuenta como Santiago Centro). Tampoco pasan los publicados hace más de un mes: casi siempre son búsquedas permanentes, como las de consultoras que dejan el mismo aviso todo el año, o que ya se llenaron. Prueba con un perfil de ejemplo y cambia la modalidad a <strong>solo remoto</strong>: se caen los avisos presenciales e híbridos, y los que no dicen modalidad siguen al juez.</p>
     <div class="filters">
       <div class="panel">
         <div class="rules" id="rules"></div>
@@ -300,7 +300,6 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
         <ol class="ranks" id="ranks"></ol>
       </div>
     </div>
-    <p class="note">Un aviso publicado hace más de tres meses que sigue abierto casi siempre es una búsqueda permanente, como las de consultoras que dejan el mismo aviso todo el año. No se descarta, pero pierde 0,03 de parecido frente a los recientes: entre los candidatos de una persona la diferencia suele ser de centésimas.</p>
   </section>
 
   <section id="paso-juez" aria-labelledby="h-juez">
@@ -398,7 +397,7 @@ const ZONES = { archivo: "Archivo y cultura", admin: "Administración", ventas: 
 const ZONE_LABELS = [["archivo", 8, 9], ["admin", 8, 91], ["ventas", 70, 95], ["tech", 70, 9], ["hub", 34, 37], ["cond", 47, 67]];
 const R = { RM: "Santiago", VA: "Valparaíso", BI: "Biobío" };
 const MOD = { presencial: "presencial", hibrido: "híbrido", remoto: "remoto" };
-// Títulos de avisos reales; región, modalidad, sueldo y fecha, de ejemplo. `old`: publicado hace más de 3 meses.
+// Títulos de avisos reales; región, modalidad, sueldo y fecha, de ejemplo. `old`: publicado hace más de un mes.
 const JOBS = [
   { t: "Asistente de archivo y gestión documental", z: "archivo", x: 18, y: 23, region: "VA", mod: "presencial", kind: "full", sal: null },
   { t: "Documentalista", z: "archivo", x: 24, y: 27, region: "RM", mod: "hibrido", kind: "full", sal: 900000 },
@@ -452,7 +451,6 @@ const PRESETS = {
 };
 
 const state = { preset: "historia", mode: "ahora", summary: true, off: new Set(), mod: null, exclude: true };
-const STALE_PENALTY = 0.03;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ]+/g, " ").trim();
@@ -468,6 +466,7 @@ function filtersNow() {
 function accepted(mods) { return mods.includes("presencial") && !mods.includes("hibrido") ? [...mods, "hibrido"] : mods; }
 // La misma lógica que passesFilters en src/match.ts.
 function why(j, f) {
+  if (j.old) return "publicado hace más de un mes";
   if (f.kinds.length && j.kind && !f.kinds.includes(j.kind)) return "tipo de trabajo";
   if (f.regions.length && j.region && j.mod !== "remoto" && !f.regions.includes(j.region)) return "región";
   if (f.mod.length && j.mod && !accepted(f.mod).includes(j.mod)) return "modalidad";
@@ -494,7 +493,7 @@ function ranking() {
     if (why(j, f)) continue;
     let best = -1, via = null;
     for (const q of queries) { const s = sim(q, j); if (s > best) (best = s), (via = q); }
-    scored.push({ j, s: best - (j.old ? STALE_PENALTY : 0), via });
+    scored.push({ j, s: best, via });
   }
   scored.sort((a, b) => b.s - a.s);
   return { top: scored.slice(0, 8), prof, queries };
@@ -562,7 +561,6 @@ function renderRanks(rank) {
     const w = hi > lo ? ((r.s - lo) / (hi - lo)) * 100 : 100;
     const via = [
       r.via.n ? `parecido a “${esc(r.via.n)}”` : "parecido al perfil entero",
-      r.j.old ? "publicado hace más de 3 meses: −0,03" : "",
       remoteOnly(f) && !r.j.mod ? "no dice modalidad: el juez ve si es a distancia" : "",
     ].filter(Boolean).join(" · ");
     return `<li class="${r.j.z}"><span class="r">${i + 1}</span><span class="t"><i></i>${esc(r.j.t)}</span><span class="s num">${fmt(r.s)}</span><span class="bar"><b style="width:${w.toFixed(0)}%"></b></span><span class="via">${ZONES[r.j.z]} · ${via}</span></li>`;

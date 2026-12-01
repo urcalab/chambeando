@@ -15,7 +15,7 @@ import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WOR
 import { newRegions, sources } from "../src/cycle.ts";
 import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, parseVerdicts, type Judge } from "../src/llm.ts";
-import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank, STALE_PENALTY } from "../src/match.ts";
+import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
 import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
@@ -328,21 +328,23 @@ test("se busca con un vector por cargo, y con el del perfil entero solo si no di
   assert.equal(await fillRoleVectors(db, fakeEmbed), 0);
 });
 
-test("un aviso de hace más de 3 meses pierde frente a uno reciente igual de parecido", async () => {
+test("un aviso publicado hace más de un mes no se manda; uno sin fecha, sí", async () => {
   const db = openDb(":memory:");
   await addJob(db, { id: "viejo", title: "Contador general", company: "A" });
-  await addJob(db, { id: "nuevo", title: "Contador general", company: "B" });
+  await addJob(db, { id: "mes", title: "Contador general", company: "B" });
+  await addJob(db, { id: "nuevo", title: "Contador general", company: "C" });
+  await addJob(db, { id: "sin-fecha", title: "Contador general", company: "D" });
   const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
-  db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'viejo'").run(day(200));
+  db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'viejo'").run(day(40));
+  db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'mes'").run(day(29));
   db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'nuevo'").run(day(0));
   const tools = createTools(db, fakeEmbed, null);
   const phone = "+56911110012";
   await tools.guardar_preferencias({ phone, resumen: "contador", cargos: ["contador"] });
   const user = (await import("../src/db.ts")).getUser(db, phone)!;
   const queries = queriesOf(db.prepare("SELECT embedding, role_embeddings FROM users WHERE phone = ?").get(phone) as any);
-  const [first, second] = rank(db, user, queries, { limit: 2, skipStatuses: [] });
-  assert.equal(first!.job.id, "nuevo");
-  assert.ok(Math.abs(first!.score - second!.score - STALE_PENALTY) < 1e-6);
+  const ids = rank(db, user, queries, { limit: 10, skipStatuses: [] }).map((s) => s.job.id).sort();
+  assert.deepEqual(ids, ["mes", "nuevo", "sin-fecha"]);
 });
 
 test("el juez sabe cuándo solo le sirve remoto, y la plantilla corta el cargo donde termina una parte", () => {
@@ -577,25 +579,38 @@ test("filtros con los datos del aviso: experiencia, práctica, modalidad, sueldo
   // Lo que no quiere, en las funciones aunque no esté en el título.
   assert.ok(!passesFilters({ ...user, exclude: ["atención al público"] }, withFacts({ tags: ["atencion_publico"] })));
   assert.ok(passesFilters({ ...user, exclude: ["call center"] }, withFacts({ tags: ["atencion_publico"] })));
-  // Comuna: la del portal o la que se leyó en el aviso; "Santiago" a secas no dice la comuna; remoto, en cualquier parte.
+  // Comuna: la del portal o la que se leyó en el aviso; remoto, en cualquier parte.
   const maipu = { ...user, localities: ["Maipú", "Cerrillos", "Viña del Mar"] };
   assert.ok(!passesFilters(maipu, { ...job, locality: "quilicura" }));
   assert.ok(passesFilters(maipu, { ...job, locality: "maipu" }));
   assert.ok(passesFilters(maipu, { ...job, locality: "mar vina" }));
-  assert.ok(passesFilters(maipu, { ...job, locality: "santiago" }));
+  // "Santiago" a secas cuenta como Santiago Centro: a quien nombró comunas lejos del centro no le llega.
+  assert.ok(!passesFilters(maipu, { ...job, locality: "santiago" }));
+  assert.ok(!passesFilters(maipu, withFacts({ locality: "Gran Santiago" })));
+  assert.ok(passesFilters({ ...user, localities: ["Quinta Normal", "Santiago Centro"] }, { ...job, locality: "santiago" }));
+  assert.ok(passesFilters({ ...user, localities: ["Ñuñoa", "Santiago"] }, { ...job, locality: "santiago" }));
+  assert.ok(passesFilters(maipu, { ...job, locality: "santiago", modality: "remoto" }));
+  // Otra ciudad grande a secas no dice el distrito: no descarta.
+  assert.ok(passesFilters({ ...user, localities: ["Miraflores"] }, { ...job, locality: "lima" }));
   assert.ok(!passesFilters(maipu, withFacts({ locality: "Quilicura" })));
   assert.ok(passesFilters(maipu, { ...withFacts({ locality: "Quilicura", modality: "remoto" }) }));
   assert.ok(!elsewhere([], { locality: "quilicura", facts: null }));
 });
 
-test("la extracción lee solo los avisos nuevos, no repetidos, de países con alguien activo", async () => {
+test("la extracción lee los avisos abiertos sin datos, los nuevos primero, no repetidos, de países con alguien activo", async () => {
   const db = openDb(":memory:");
   await createTools(db, fakeEmbed, null).guardar_preferencias({ phone: "+56911110088", resumen: "contador", cargos: ["contador"] });
-  // Los avisos llegan después de guardar el perfil: la corrida solo mira los que llegaron desde entonces.
+  // Los avisos llegan después de guardar el perfil, para que el cruce del final los vea.
   await new Promise((r) => setTimeout(r, 5));
-  const old = new Date(Date.now() - 3 * 3_600_000).toISOString();
+  // Los que llegaron antes de que existiera la lectura también se leen, después de los nuevos; los cerrados (sin
+  // embedding) y los publicados hace más de un mes, no.
+  const old = new Date(Date.now() - 3 * 86_400_000).toISOString();
   await addJob(db, { id: "nuevo", title: "Contador junior" });
   await addJob(db, { id: "viejo", title: "Contador senior" }, old);
+  await addJob(db, { id: "cerrado", title: "Contador auditor" }, old);
+  db.prepare("UPDATE jobs SET embedding = NULL WHERE id = 'cerrado'").run();
+  await addJob(db, { id: "antiguo", title: "Contador de costos" }, old);
+  db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'antiguo'").run(new Date(Date.now() - 40 * 86_400_000).toISOString());
   await addJob(db, { id: "repetido", title: "Contador junior" });
   db.prepare("UPDATE jobs SET duplicate_of = 'nuevo' WHERE id = 'repetido'").run();
   await addJob(db, { id: "peru", title: "Contador", country: "PE", region: "lima" });
@@ -606,11 +621,13 @@ test("la extracción lee solo los avisos nuevos, no repetidos, de países con al
     return JSON.stringify({ avisos: Array.from({ length: n }, (_, i) => ({ n: i + 1, experiencia: 0, nivel: "junior", funciones: [] })) });
   };
   const report = await extractFacts(db, async (p) => reply(p), { model: "x/modelo" });
-  assert.deepEqual(report, { jobs: 1, extracted: 1, errors: 0 });
-  assert.match(prompts[0]!, /Contador junior/);
+  assert.deepEqual(report, { jobs: 2, extracted: 2, errors: 0 });
+  assert.ok(prompts[0]!.indexOf("Contador junior") < prompts[0]!.indexOf("Contador senior"));
   const facts = (id: string) => (db.prepare("SELECT facts FROM jobs WHERE id = ?").get(id) as { facts: string | null }).facts;
   assert.equal(JSON.parse(facts("nuevo")!).level, "junior");
-  assert.equal(facts("viejo"), null);
+  assert.equal(JSON.parse(facts("viejo")!).level, "junior");
+  assert.equal(facts("cerrado"), null);
+  assert.equal(facts("antiguo"), null);
   assert.equal(facts("repetido"), null);
   assert.equal(facts("peru"), null);
   // Lo ya leído no se vuelve a leer; un lote que falla dos veces queda para la próxima corrida.
