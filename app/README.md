@@ -8,8 +8,9 @@ La app es el chat con Chamba, con el [SDK de Flutter de Vatio](https://vatio.ai/
 (`/app/yo`) lleva el número de la persona en `phone_number`, así que las herramientas del agente
 (`guardar_preferencias`, `buscar_avisos`…) funcionan igual que en WhatsApp. Como en WhatsApp:
 
-- **Tocar el encabezado** abre la ficha de Chamba (`lib/pantallas/ficha.dart`): historial de avisos, tu búsqueda,
-  pausar los avisos, cómo funciona, términos, cerrar sesión y borrar los datos.
+- **Tocar el encabezado** abre la ficha de Chamba (`lib/pantallas/ficha.dart`): compartir Chamba (la landing), tu búsqueda,
+  el estado de las notificaciones con un botón para activarlas, pausar la búsqueda, cómo funciona, términos, cerrar
+  sesión y borrar los datos.
 - **El maletín** de arriba a la derecha abre el historial de avisos, con el número de avisos nuevos. Tocar la
   notificación de avisos nuevos también lo abre. El historial lee `GET /app/avisos` y deja marcar "me sirve" / "no me
   sirve" (con el motivo) y "ya postulé".
