@@ -40,6 +40,10 @@ env:
     - VATIO_SERVER_KEY
     - ADMIN_API_KEY
     - COMPUTRABAJO_PROXY_URL
+    - VATIO_IDENTITY_PRIVATE_KEY
+    - FCM_SERVICE_ACCOUNT
+    - APP_DEMO_PHONE
+    - APP_DEMO_CODE
   clear:
     PORT: "8787"
     DB_PATH: /app/data/chambeando.db

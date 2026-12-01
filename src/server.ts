@@ -9,6 +9,7 @@ import { openDb } from "./db.ts";
 import { llmJudge, type Judge } from "./llm.ts";
 import { localEmbedder, type Embedder } from "./embed.ts";
 import { createAdmin, logCall } from "./admin.ts";
+import { createAppApi, type AppDeps } from "./app.ts";
 import { publicStats } from "./analytics.ts";
 import { recordClick, stats } from "./feedback.ts";
 import { normalizePhone } from "./text.ts";
@@ -65,8 +66,10 @@ export function createApp(
   judge: Judge | null = null,
   adminKey = config.adminApiKey,
   hooks: ToolHooks = {},
+  appDeps: AppDeps = {},
 ) {
   const tools = createTools(db, embed, judge, hooks);
+  const appApi = createAppApi(db, tools, appDeps);
   const saveProfile = createProfileSaver(db, embed, hooks);
   const admin = createAdmin(db);
   // Las cifras públicas se calculan a lo más cada 30 segundos, por mucho que se pidan.
@@ -149,6 +152,13 @@ export function createApp(
           }));
         }
         return send(res, 404, { error: "No existe" });
+      }
+      // La app de iOS y Android: entra con un código por WhatsApp y después con su propia sesión (app.ts).
+      if (path.startsWith("/app/")) {
+        audit.caller = "app";
+        const out = await appApi(req.method ?? "GET", path, req.headers.authorization, () => readJson(req), clientIp(req) ?? "?");
+        if (out.phone) audit.phone = out.phone;
+        return send(res, out.status, out.body);
       }
       if (!authorized(req, apiKey)) return send(res, 401, { error: "No autorizado" });
       audit.caller = "backend"; // la clave que usa Vatio para las herramientas

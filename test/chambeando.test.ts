@@ -1763,3 +1763,175 @@ test("analytics: cifras públicas por país, por día de publicación, sin dupli
   }
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM api_log WHERE path LIKE '/analytics%'").get() as { n: number }).n, 0);
 });
+
+test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cierra la sesión", async () => {
+  const { generateKeyPairSync, verify } = await import("node:crypto");
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const db = openDb(":memory:");
+  const codes: Array<{ phone: string; code: string; key: string }> = [];
+  const sendCode = async (phone: string, code: string, key: string) => void codes.push({ phone, code, key });
+  const identityKey = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const server = createApp(db, fakeEmbed, "k", null, "", {}, { sendCode, identityKey, demo: { phone: "", code: "" } }).listen(0);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const call = (path: string, body?: unknown, session?: string) =>
+    fetch(base + path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { "content-type": "application/json", ...(session ? { authorization: `Bearer ${session}` } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  try {
+    const phone = "+56911223344";
+    // Un país donde no está, o un número sin código de país, no reciben código.
+    assert.equal((await call("/app/entrar", { telefono: "+1 415 555 0100" })).status, 422);
+    assert.equal((await call("/app/entrar", { telefono: "9 1122" })).status, 422);
+    assert.equal(codes.length, 0);
+
+    const res = await call("/app/entrar", { telefono: "+56 9 1122 3344" });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { enviado: true, minutos: 10 });
+    assert.equal(codes.length, 1);
+    assert.equal(codes[0]!.phone, phone);
+    assert.match(codes[0]!.code, /^\d{6}$/);
+    // Otro antes de un minuto, no; el código no queda guardado tal cual.
+    assert.equal((await call("/app/entrar", { telefono: phone })).status, 429);
+    assert.equal(db.prepare("SELECT 1 FROM login_codes WHERE code_hash = ?").get(codes[0]!.code), undefined);
+
+    // Sin sesión no se ve nada; un código equivocado suma un intento.
+    assert.equal((await call("/app/yo")).status, 401);
+    const wrong = codes[0]!.code === "000000" ? "111111" : "000000";
+    assert.equal((await call("/app/verificar", { telefono: phone, codigo: wrong })).status, 422);
+    const ok = await call("/app/verificar", { telefono: phone, codigo: ` ${codes[0]!.code.slice(0, 3)} ${codes[0]!.code.slice(3)} ` });
+    assert.equal(ok.status, 200);
+    const me = await ok.json();
+    assert.equal(me.telefono, phone);
+    assert.equal(me.pais, "Chile");
+    assert.equal(me.perfil, null); // todavía no le contó a Chamba qué busca
+    // El token del chat: firmado, para el workspace, con su número y sin el número a la vista en `sub`.
+    const [head, claims, sig] = me.chat.token.split(".");
+    assert.ok(verify("RSA-SHA256", Buffer.from(`${head}.${claims}`), publicKey, Buffer.from(sig, "base64url")));
+    const payload = JSON.parse(Buffer.from(claims, "base64url").toString());
+    assert.equal(payload.aud, config.vatio.workspace);
+    assert.equal(payload.phone_number, phone);
+    assert.equal(payload.sub, phoneId(phone));
+    assert.ok(payload.exp > Date.now() / 1000);
+    // El código sirve una vez.
+    assert.equal((await call("/app/verificar", { telefono: phone, codigo: codes[0]!.code })).status, 410);
+
+    const session = me.sesion as string;
+    assert.equal(db.prepare("SELECT 1 FROM app_sessions WHERE token_hash = ?").get(session), undefined);
+    // Pausar antes de tener perfil no tiene sentido.
+    assert.equal((await call("/app/pausa", { pausar: true }, session)).status, 409);
+
+    // Le cuenta a Chamba qué busca (por el chat, con su número del token) y le llegan avisos.
+    await addJob(db, { id: "a", title: "Contador general" });
+    await createTools(db, fakeEmbed, null).guardar_preferencias({ phone, resumen: "contador" });
+    await addJob(db, { id: "b", title: "Contador de costos" });
+    db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'b', 1, 'pending', ?) ON CONFLICT DO NOTHING").run(phone, now());
+    const list = await (await call("/app/avisos", undefined, session)).json();
+    assert.deepEqual(list.avisos.map((a: any) => a.id).sort(), ["a", "b"]);
+    assert.equal(list.avisos.find((a: any) => a.id === "b").nuevo, true);
+    assert.equal(list.avisos.find((a: any) => a.id === "a").nuevo, false);
+    // El pendiente ya cuenta como entregado: la próxima vez no es nuevo.
+    const again = await (await call("/app/avisos", undefined, session)).json();
+    assert.equal(again.avisos.every((a: any) => !a.nuevo), true);
+
+    // Opina con su sesión: el teléfono del cuerpo no cuenta.
+    assert.equal((await call("/app/opinion", { aviso_id: "a", util: true, phone: "+56900000000" }, session)).status, 200);
+    assert.equal((db.prepare("SELECT useful FROM deliveries WHERE phone = ? AND job_id = 'a'").get(phone) as { useful: number }).useful, 1);
+    assert.equal((await (await call("/app/avisos", undefined, session)).json()).avisos.find((a: any) => a.id === "a").util, true);
+    assert.deepEqual(await (await call("/app/pausa", { pausar: true }, session)).json(), { activo: false });
+    assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_activos, false);
+
+    // El token de push queda en la sesión; si otra sesión entra en el mismo equipo, pasa a esa.
+    assert.equal((await call("/app/push", { token: "token-del-equipo-1", plataforma: "ios" }, session)).status, 200);
+    assert.equal((db.prepare("SELECT push_token FROM app_sessions").get() as { push_token: string }).push_token, "token-del-equipo-1");
+
+    // Borrar sus datos borra también la sesión.
+    assert.deepEqual(await (await call("/app/borrar", {}, session)).json(), { borrado: true });
+    assert.equal(getUser(db, phone), null);
+    assert.equal((await call("/app/yo", undefined, session)).status, 401);
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM app_sessions").get() as { n: number }).n, 0);
+  } finally {
+    server.close();
+  }
+});
+
+test("app: cinco intentos por código, y la cuenta de revisión entra sin WhatsApp", async () => {
+  const db = openDb(":memory:");
+  const codes: string[] = [];
+  const server = createApp(db, fakeEmbed, "k", null, "", {}, {
+    sendCode: async (_p, code) => void codes.push(code), identityKey: "", demo: { phone: "+56900000001", code: "424242" },
+  }).listen(0);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (path: string, body: unknown) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  try {
+    const phone = "+56955556666";
+    await post("/app/entrar", { telefono: phone });
+    const wrong = codes[0] === "000000" ? "111111" : "000000";
+    for (let i = 0; i < 5; i++) assert.equal((await post("/app/verificar", { telefono: phone, codigo: wrong })).status, 422);
+    // Ni el correcto sirve después de cinco errores.
+    assert.equal((await post("/app/verificar", { telefono: phone, codigo: codes[0] })).status, 410);
+
+    // La cuenta de revisión: no se manda nada, y entra con su código fijo. Sin llave, la app no abre el chat.
+    assert.equal((await post("/app/entrar", { telefono: "+56900000001" })).status, 200);
+    assert.equal(codes.length, 1);
+    assert.equal((await post("/app/verificar", { telefono: "+56900000001", codigo: "000000" })).status, 422);
+    const me = await (await post("/app/verificar", { telefono: "+56900000001", codigo: "424242" })).json();
+    assert.equal(typeof me.sesion, "string");
+    assert.equal(me.chat, null);
+  } finally {
+    server.close();
+  }
+});
+
+test("avisos por push a quien tiene la app; sin la app, WhatsApp, o nada si WhatsApp está apagado", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const withApp = "+56911110000";
+  const without = "+56922220000";
+  for (const phone of [withApp, without]) await tools.guardar_preferencias({ phone, resumen: "contador" });
+  for (const id of ["a", "b", "c", "d"]) {
+    await addJob(db, { id, title: `Contador ${id}` });
+    for (const phone of [withApp, without]) {
+      db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, ?, 1, 'pending', ?) ON CONFLICT DO NOTHING").run(phone, id, now());
+    }
+  }
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at, push_token, platform) VALUES ('h1', ?, ?, ?, 'tok-ok', 'android')").run(withApp, now(), now());
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at, push_token, platform) VALUES ('h2', ?, ?, ?, 'tok-viejo', 'ios')").run(withApp, now(), now());
+  const pushed: Array<{ token: string; titulo: string; texto: string }> = [];
+  const push = async (d: { token: string }, m: { titulo: string; texto: string }) =>
+    d.token === "tok-viejo" ? ("invalid" as const) : (pushed.push({ token: d.token, ...m }), "ok" as const);
+  const texts: string[] = [];
+  const send: Sender = async (m) => (texts.push(m.to), { status: 202, mode: "text", id: 1 });
+  const at = new Date("2026-11-23T15:00:00Z"); // 12:00 en Santiago
+
+  const r = await notifyAll(db, send, { at, push, whatsapp: true, replied: async () => false });
+  assert.equal(r.push, 1);
+  assert.equal(r.sent, 1);
+  // A quien tiene la app, una notificación con todos sus avisos, y ninguno por WhatsApp.
+  assert.deepEqual(pushed.map((p) => p.token), ["tok-ok"]);
+  assert.equal(pushed[0]!.titulo, "Encontré 4 avisos nuevos para ti");
+  assert.match(pushed[0]!.texto, /^Contador [a-d] y 3 más$/);
+  assert.deepEqual(texts, [without]);
+  const sent = (phone: string) => (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'sent'").get(phone) as { n: number }).n;
+  assert.equal(sent(withApp), 4);
+  assert.equal(sent(without), 3); // por WhatsApp, tres por mensaje
+  // El token que ya no sirve se olvida.
+  assert.equal(db.prepare("SELECT 1 FROM app_sessions WHERE push_token = 'tok-viejo'").get(), undefined);
+  // Por push no se cuentan mensajes sin respuesta.
+  assert.equal(getUser(db, withApp)!.unanswered, 0);
+
+  // Con WhatsApp apagado, el que no tiene la app espera; el de la app, uno al día.
+  await addJob(db, { id: "e", title: "Contador e" });
+  for (const phone of [withApp, without]) {
+    db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'e', 1, 'pending', ?)").run(phone, now());
+  }
+  const later = await notifyAll(db, send, { at: new Date("2026-11-23T16:00:00Z"), push, whatsapp: false, replied: async () => false });
+  assert.equal(later.held, 1);
+  assert.equal(later.waiting, 1);
+  assert.equal(later.push + later.sent + later.template, 0);
+  const tomorrow = await notifyAll(db, send, { at: new Date("2026-11-24T15:00:00Z"), push, whatsapp: false, replied: async () => false });
+  assert.equal(tomorrow.push, 1);
+  assert.equal(pushed.at(-1)!.titulo, "Encontré un aviso nuevo para ti");
+  assert.equal(pushed.at(-1)!.texto, "Contador e");
+});

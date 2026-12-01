@@ -5,6 +5,7 @@ import { getUser, now, pauseUser, resumeUser, rowToUser, type Job, type User } f
 import { passesFilters } from "./match.ts";
 import { localNow, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
+import { defaultPush, devicesOf, forgetDevice, type Device, type PushMessage, type PushSender } from "./push.ts";
 
 const money = (n: number) => `$${n.toLocaleString("es-419")}`;
 
@@ -118,10 +119,17 @@ export const vatioReplied: Replied = async (id) => {
 export const PAUSE_TEXT =
   "Como no he sabido de ti en los últimos días, dejé en pausa tu búsqueda para no llenarte de mensajes. Cuando quieras que siga buscando, respóndeme y la retomo.";
 
-export type NotifyResult = Record<SendResult | "waiting" | "paused" | "resumed", number> & { errors: string[] };
+/**
+ * - `push`: le llegó una notificación a la app.
+ * - `held`: no tiene la app y los avisos por WhatsApp están apagados; los suyos esperan a que escriba o la baje.
+ */
+export type NotifyResult = Record<SendResult | "push" | "held" | "waiting" | "paused" | "resumed", number> & { errors: string[] };
 
 /**
  * Manda a cada persona sus avisos pendientes.
+ * - Con la app y las notificaciones activadas: una notificación push, y los avisos quedan `sent` en la app. Es
+ *   gratis, así que no cuenta mensajes sin respuesta ni pausa a nadie; el horario y uno al día valen igual.
+ * - Sin la app, por WhatsApp, mientras `whatsappAlerts` esté encendido:
  * - Ventana abierta: van como texto y quedan `sent`.
  * - Ventana cerrada: va la plantilla; los avisos siguen `pending` hasta que la persona responde y el agente los
  *   entrega con `avisos_pendientes`.
@@ -132,10 +140,12 @@ export type NotifyResult = Record<SendResult | "waiting" | "paused" | "resumed",
 export async function notifyAll(
   db: DatabaseSync,
   send: Sender,
-  opts: { at?: Date; ignoreSchedule?: boolean; replied?: Replied } = {},
+  opts: { at?: Date; ignoreSchedule?: boolean; replied?: Replied; push?: PushSender | null; whatsapp?: boolean } = {},
 ): Promise<NotifyResult> {
-  const out: NotifyResult = { sent: 0, template: 0, failed: 0, waiting: 0, paused: 0, resumed: 0, errors: [] };
+  const out: NotifyResult = { sent: 0, template: 0, push: 0, held: 0, failed: 0, waiting: 0, paused: 0, resumed: 0, errors: [] };
   const replied = opts.replied ?? vatioReplied;
+  const push = opts.push === undefined ? defaultPush : opts.push;
+  const whatsapp = opts.whatsapp ?? config.whatsappAlerts;
   out.resumed = await resumeReplied(db, replied, out.errors, opts.at);
   const phones = db
     .prepare(
@@ -145,6 +155,27 @@ export async function notifyAll(
     .all() as Array<{ phone: string }>;
   for (const { phone } of phones) {
     const user = rowToUser(db.prepare("SELECT * FROM users WHERE phone = ?").get(phone) as any);
+    const devices = push ? devicesOf(db, phone) : [];
+    if (push && devices.length) {
+      // Por push no se sabe si "respondió": otro el mismo día, no.
+      if (!opts.ignoreSchedule && canMessageNow(user, opts.at) !== true) {
+        out.waiting++;
+        continue;
+      }
+      const jobs = freshPending(db, user, 100);
+      if (!jobs.length) continue;
+      try {
+        out[(await pushTo(db, user, jobs, devices, push, opts.at)) ? "push" : "failed"]++;
+      } catch (e) {
+        out.failed++;
+        out.errors.push((e as Error).message);
+      }
+      continue;
+    }
+    if (!whatsapp) {
+      out.held++;
+      continue;
+    }
     const can = opts.ignoreSchedule || canMessageNow(user, opts.at);
     if (can === false) {
       out.waiting++;
@@ -172,11 +203,7 @@ export async function notifyAll(
       }
       continue;
     }
-    // Un aviso aprobado con un perfil anterior puede ya no calzar: se revisa contra el perfil de hoy.
-    const stale = db.prepare("UPDATE deliveries SET status = 'rejected', reason = 'ya no calza con el perfil' WHERE phone = ? AND job_id = ?");
-    const jobs = pendingJobs(db, phone, config.maxJobsPerMessage * 3)
-      .filter((j) => passesFilters(user, j) || (stale.run(phone, j.id), false))
-      .slice(0, config.maxJobsPerMessage);
+    const jobs = freshPending(db, user, config.maxJobsPerMessage * 3).slice(0, config.maxJobsPerMessage);
     if (!jobs.length) continue;
     try {
       const result = await sendTo(db, user, jobs, send, opts.at);
@@ -230,6 +257,47 @@ async function repliedTo(id: number, replied: Replied, errors: string[]): Promis
     errors.push((e as Error).message);
     return null;
   }
+}
+
+/** Los pendientes que todavía calzan: uno aprobado con un perfil anterior se revisa contra el de hoy y se descarta. */
+function freshPending(db: DatabaseSync, user: User, limit: number): Job[] {
+  const stale = db.prepare("UPDATE deliveries SET status = 'rejected', reason = 'ya no calza con el perfil' WHERE phone = ? AND job_id = ?");
+  return pendingJobs(db, user.phone, limit).filter((j) => passesFilters(user, j) || (stale.run(user.phone, j.id), false));
+}
+
+/** La notificación de avisos nuevos: cuántos y el cargo del primero. Al tocarla, la app abre los avisos. */
+export function pushMessage(jobs: Job[]): PushMessage {
+  const first = templateTitle(jobs[0]!.title, 70);
+  return {
+    titulo: jobs.length === 1 ? "Encontré un aviso nuevo para ti" : `Encontré ${jobs.length} avisos nuevos para ti`,
+    texto: jobs.length === 1 ? first : `${first} y ${jobs.length - 1} más`,
+    datos: { pantalla: "avisos" },
+  };
+}
+
+/**
+ * Le manda la notificación a cada dispositivo de la persona y deja los avisos como entregados en la app. Un token que
+ * ya no sirve se olvida. false si no llegó a ninguno: sus avisos siguen pendientes.
+ */
+async function pushTo(db: DatabaseSync, user: User, jobs: Job[], devices: Device[], push: PushSender, at = new Date()): Promise<boolean> {
+  const msg = pushMessage(jobs);
+  let delivered = 0;
+  let error: Error | null = null;
+  for (const d of devices) {
+    try {
+      if ((await push(d, msg)) === "ok") delivered++;
+      else forgetDevice(db, d.token);
+    } catch (e) {
+      error = e as Error;
+    }
+  }
+  if (!delivered) {
+    if (error) throw error;
+    return false;
+  }
+  markSent(db, user.phone, jobs.map((j) => j.id));
+  db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);
+  return true;
 }
 
 export function pendingJobs(db: DatabaseSync, phone: string, limit: number): Job[] {

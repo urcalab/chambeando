@@ -41,7 +41,8 @@ const Preferences = z.object({
   excluir: z.array(z.string().trim().min(1)).max(20).optional(),
 });
 
-function present(j: Job, phone: string) {
+/** Un aviso como lo ven el agente y la app. */
+export function present(j: Job, phone: string) {
   return {
     id: j.id,
     cargo: j.title,
@@ -328,6 +329,9 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       const p = z.object({ phone: Phone }).parse(input);
       db.prepare("DELETE FROM deliveries WHERE phone = ?").run(p.phone);
       db.prepare("DELETE FROM user_events WHERE phone = ?").run(p.phone);
+      // Las sesiones de la app y su código: borrar los datos también la cierra en todos sus dispositivos.
+      db.prepare("DELETE FROM app_sessions WHERE phone = ?").run(p.phone);
+      db.prepare("DELETE FROM login_codes WHERE phone = ?").run(p.phone);
       const res = db.prepare("DELETE FROM users WHERE phone = ?").run(p.phone);
       return { borrado: res.changes > 0 };
     },

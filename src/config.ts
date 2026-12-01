@@ -1,5 +1,7 @@
 const env = process.env;
 const int = (v: string | undefined, d: number) => (v ? Number.parseInt(v, 10) : d);
+/** Una llave PEM que viene tal cual, con "\n" escritos, o en base64 (un secreto de una sola línea). */
+const pem = (v: string) => (!v || v.includes("BEGIN") ? v.replace(/\\n/g, "\n") : Buffer.from(v, "base64").toString("utf8"));
 
 export const config = {
   port: int(env.PORT, 8787),
@@ -27,6 +29,26 @@ export const config = {
     /** El que saca los datos de cada aviso nuevo (facts.ts). */
     factsModel: env.FACTS_MODEL ?? "google/gemma-4-26b-a4b-it",
   },
+  /** La app de iOS y Android (app.ts). */
+  app: {
+    /**
+     * La llave privada RSA (PEM, o el PEM en base64) que firma quién es cada persona para el chat de Chamba dentro de
+     * la app. Vatio tiene la pública (set_auth). Vacía: la app no puede abrir el chat.
+     */
+    identityKey: pem(env.VATIO_IDENTITY_PRIVATE_KEY ?? ""),
+    /** La plantilla de autenticación de WhatsApp que lleva el código para entrar. */
+    codeTemplate: env.VATIO_CODE_TEMPLATE ?? "codigo_ingreso",
+    /** La cuenta de servicio de Firebase, en JSON, para las notificaciones push. Vacía: sin push. */
+    fcmServiceAccount: env.FCM_SERVICE_ACCOUNT ?? "",
+    /** Un número y un código fijos, sin WhatsApp, para que Apple y Google revisen la app. Vacíos: no hay. */
+    demoPhone: env.APP_DEMO_PHONE ?? "",
+    demoCode: env.APP_DEMO_CODE ?? "",
+  },
+  /**
+   * Si los avisos le llegan por WhatsApp a quien no tiene la app. Cuando la app esté en las tiendas se apaga
+   * (WHATSAPP_ALERTS=false): WhatsApp queda como puerta de entrada y los avisos van por push.
+   */
+  whatsappAlerts: env.WHATSAPP_ALERTS !== "false",
   /** Intervalo de ingesta y recomendaciones automáticas. */
   ingestEveryMinutes: int(env.INGEST_EVERY_MINUTES, 60),
   /** Sitios Jobint a recorrer (claves de JOBINT_SITES). */
