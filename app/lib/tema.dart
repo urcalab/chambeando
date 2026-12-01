@@ -15,8 +15,16 @@ class Marca {
 }
 
 /// Bricolage Grotesque para títulos e Instrument Sans para el texto, como en la página.
-TextStyle titular(double size, {FontWeight weight = FontWeight.w700, Color color = Marca.tinta}) =>
-    GoogleFonts.bricolageGrotesque(fontSize: size, fontWeight: weight, color: color, height: 1.1);
+TextStyle titular(
+  double size, {
+  FontWeight weight = FontWeight.w700,
+  Color color = Marca.tinta,
+}) => GoogleFonts.bricolageGrotesque(
+  fontSize: size,
+  fontWeight: weight,
+  color: color,
+  height: 1.1,
+);
 
 ThemeData tema() {
   final base = ThemeData(
@@ -33,7 +41,11 @@ ThemeData tema() {
     ),
     scaffoldBackgroundColor: Marca.papel,
   );
-  final texto = base.textTheme.apply(fontFamily: GoogleFonts.instrumentSans().fontFamily, bodyColor: Marca.tinta, displayColor: Marca.tinta);
+  final texto = base.textTheme.apply(
+    fontFamily: GoogleFonts.instrumentSans().fontFamily,
+    bodyColor: Marca.tinta,
+    displayColor: Marca.tinta,
+  );
   return base.copyWith(
     textTheme: texto,
     appBarTheme: AppBarTheme(
@@ -47,7 +59,9 @@ ThemeData tema() {
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Marca.superficie,
       indicatorColor: Marca.destacado,
-      labelTextStyle: WidgetStatePropertyAll(texto.labelMedium?.copyWith(fontWeight: FontWeight.w600)),
+      labelTextStyle: WidgetStatePropertyAll(
+        texto.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+      ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -68,16 +82,28 @@ ThemeData tema() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Marca.superficie,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Marca.linea)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Marca.linea)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Marca.tinta, width: 1.5)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Marca.linea),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Marca.linea),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Marca.tinta, width: 1.5),
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     ),
     cardTheme: CardThemeData(
       color: Marca.superficie,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Marca.linea)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Marca.linea),
+      ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: Marca.superficie,
@@ -89,23 +115,40 @@ ThemeData tema() {
   );
 }
 
-/// "Hola Chamba" con el destacado amarillo, como el logo de la página.
+/// El logo de la página: HolaChamba.com en el destacado amarillo, con el .com más liviano (site/index.html, .brand).
 class Logo extends StatelessWidget {
-  const Logo({super.key, this.size = 34});
+  const Logo({super.key, this.size = 30});
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('Hola ', style: titular(size, weight: FontWeight.w800)),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: size * 0.18),
-          decoration: BoxDecoration(color: Marca.destacado, borderRadius: BorderRadius.circular(size * 0.18)),
-          child: Text('Chamba', style: titular(size, weight: FontWeight.w800)),
+    final estilo = titular(
+      size,
+      weight: FontWeight.w800,
+    ).copyWith(letterSpacing: -0.02 * size, height: 1);
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        size * 0.4,
+        size * 0.28,
+        size * 0.4,
+        size * 0.31,
+      ),
+      decoration: BoxDecoration(
+        color: Marca.destacado,
+        borderRadius: BorderRadius.circular(size * 0.19),
+      ),
+      child: Text.rich(
+        TextSpan(
+          style: estilo,
+          children: [
+            const TextSpan(text: 'HolaChamba'),
+            TextSpan(
+              text: '.com',
+              style: estilo.copyWith(fontWeight: FontWeight.w500),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

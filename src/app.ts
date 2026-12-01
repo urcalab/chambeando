@@ -7,7 +7,7 @@ import { getUser, now } from "./db.ts";
 import { signJwt } from "./jwt.ts";
 import { passesFilters } from "./match.ts";
 import { markSent, pendingJobs } from "./notify.ts";
-import { COUNTRIES, ENABLED_COUNTRIES, countryOfPhone, normalizePhone } from "./text.ts";
+import { COUNTRIES, ENABLED_COUNTRIES, countryOfPhone, normalizePhone, regionLabel } from "./text.ts";
 import { ToolError, preferencesOf, present, type Tools } from "./tools.ts";
 
 /**
@@ -150,7 +150,8 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     return {
       telefono: phone,
       pais: COUNTRIES[user?.country ?? countryOfPhone(phone)!],
-      perfil: user ? preferencesOf(user) : null,
+      // Las regiones con su nombre, no la clave con que se guardan.
+      perfil: user ? { ...preferencesOf(user), regiones: user.regions.map((r) => regionLabel(user.country, r)) } : null,
       avisos_activos: user ? user.active : null,
       chat: identityKey ? chatToken(phone, user?.name ?? null, identityKey) : null,
     };

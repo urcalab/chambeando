@@ -55,8 +55,12 @@ class _ChatState extends State<Chat> {
 
   /// Cuando Chamba responde, el perfil o los avisos pueden haber cambiado: se vuelven a leer.
   void _cambio() {
-    final respuestas = _chat!.messages.where((m) => !m.isFromVisitor && !m.isPending).length;
-    if (respuestas > _vistos && _vistos > 0) EstadoScope.of(context).refrescar();
+    final respuestas = _chat!.messages
+        .where((m) => !m.isFromVisitor && !m.isPending)
+        .length;
+    if (respuestas > _vistos && _vistos > 0) {
+      EstadoScope.of(context).refrescar();
+    }
     _vistos = respuestas;
   }
 
@@ -70,9 +74,15 @@ class _ChatState extends State<Chat> {
     } on VatioException catch (e) {
       if (texto == null) _texto.text = t;
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(e.code == 'network_error' ? 'No pudimos mandar tu mensaje. Revisa tu internet.' : 'No pudimos mandar tu mensaje. Inténtalo de nuevo.'),
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e.code == 'network_error'
+                  ? 'No pudimos mandar tu mensaje. Revisa tu internet.'
+                  : 'No pudimos mandar tu mensaje. Inténtalo de nuevo.',
+            ),
+          ),
+        );
       }
     }
   }
@@ -86,7 +96,17 @@ class _ChatState extends State<Chat> {
         backgroundColor: Marca.papel,
         title: Row(
           children: [
-            const CircleAvatar(radius: 17, backgroundColor: Marca.destacado, child: Text('C', style: TextStyle(fontWeight: FontWeight.w800, color: Marca.tinta))),
+            const CircleAvatar(
+              radius: 17,
+              backgroundColor: Marca.destacado,
+              child: Text(
+                'C',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Marca.tinta,
+                ),
+              ),
+            ),
             const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,8 +115,11 @@ class _ChatState extends State<Chat> {
                 if (chat != null)
                   ListenableBuilder(
                     listenable: chat,
-                    builder: (_, _) => Text(chat.isTyping ? 'escribiendo…' : 'busca chamba por ti',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Marca.apagado)),
+                    builder: (_, _) => Text(
+                      chat.isTyping ? 'escribiendo…' : 'busca chamba por ti',
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: Marca.apagado),
+                    ),
                   ),
               ],
             ),
@@ -104,7 +127,9 @@ class _ChatState extends State<Chat> {
         ),
       ),
       body: chat == null
-          ? const Center(child: Text('El chat no está disponible en este momento.'))
+          ? const Center(
+              child: Text('El chat no está disponible en este momento.'),
+            )
           : ListenableBuilder(
               listenable: chat,
               builder: (context, _) {
@@ -117,10 +142,17 @@ class _ChatState extends State<Chat> {
                           : ListView.builder(
                               reverse: true,
                               padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                              itemCount: mensajes.length + (chat.isTyping ? 1 : 0),
+                              itemCount:
+                                  mensajes.length + (chat.isTyping ? 1 : 0),
                               itemBuilder: (_, i) {
-                                if (chat.isTyping && i == 0) return const _Escribiendo();
-                                return _Burbuja(mensajes[mensajes.length - 1 - (i - (chat.isTyping ? 1 : 0))]);
+                                if (chat.isTyping && i == 0) {
+                                  return const _Escribiendo();
+                                }
+                                return _Burbuja(
+                                  mensajes[mensajes.length -
+                                      1 -
+                                      (i - (chat.isTyping ? 1 : 0))],
+                                );
                               },
                             ),
                     ),
@@ -145,7 +177,10 @@ class _ChatState extends State<Chat> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [for (final s in _sugerencias) ActionChip(label: Text(s), onPressed: () => _enviar(s))],
+          children: [
+            for (final s in _sugerencias)
+              ActionChip(label: Text(s), onPressed: () => _enviar(s)),
+          ],
         ),
       ],
     );
@@ -167,15 +202,28 @@ class _ChatState extends State<Chat> {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   hintText: 'Escríbele a Chamba',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(24),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
               ),
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              style: IconButton.styleFrom(backgroundColor: Marca.tinta, foregroundColor: Colors.white, minimumSize: const Size(48, 48)),
+              style: IconButton.styleFrom(
+                backgroundColor: Marca.tinta,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(48, 48),
+              ),
               tooltip: 'Enviar',
               onPressed: () => _enviar(),
               icon: const Icon(Icons.send_rounded),
@@ -188,12 +236,8 @@ class _ChatState extends State<Chat> {
 }
 
 class _Burbuja extends StatelessWidget {
-  const _Burbuja(VatioMessage m)
-      : _texto = null,
-        mensaje = m;
-  const _Burbuja.texto(String texto)
-      : _texto = texto,
-        mensaje = null;
+  const _Burbuja(VatioMessage m) : _texto = null, mensaje = m;
+  const _Burbuja.texto(String texto) : _texto = texto, mensaje = null;
 
   final VatioMessage? mensaje;
   final String? _texto;
@@ -207,7 +251,9 @@ class _Burbuja extends StatelessWidget {
       alignment: mio ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 3),
-        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.82),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.82,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: mio ? Marca.burbujaYo : Marca.superficie,
@@ -220,7 +266,12 @@ class _Burbuja extends StatelessWidget {
         ),
         child: Opacity(
           opacity: m?.isPending == true ? 0.6 : 1,
-          child: SelectableText.rich(textoChamba(texto, Theme.of(context).textTheme.bodyLarge!.copyWith(height: 1.38))),
+          child: SelectableText.rich(
+            textoChamba(
+              texto,
+              Theme.of(context).textTheme.bodyLarge!.copyWith(height: 1.38),
+            ),
+          ),
         ),
       ),
     );
@@ -232,12 +283,22 @@ class _Escribiendo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Align(
-        alignment: Alignment.centerLeft,
-        child: Container(
-          margin: const EdgeInsets.symmetric(vertical: 3),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(color: Marca.superficie, borderRadius: BorderRadius.circular(16)),
-          child: const Text('· · ·', style: TextStyle(fontWeight: FontWeight.w800, color: Marca.apagado, letterSpacing: 2)),
+    alignment: Alignment.centerLeft,
+    child: Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Marca.superficie,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Text(
+        '· · ·',
+        style: TextStyle(
+          fontWeight: FontWeight.w800,
+          color: Marca.apagado,
+          letterSpacing: 2,
         ),
-      );
+      ),
+    ),
+  );
 }

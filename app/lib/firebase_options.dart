@@ -3,6 +3,7 @@
 import 'package:firebase_core/firebase_core.dart';
 
 class DefaultFirebaseOptions {
-  static FirebaseOptions get currentPlatform =>
-      throw UnsupportedError('Firebase todavía no está configurado: corre flutterfire configure.');
+  static FirebaseOptions get currentPlatform => throw UnsupportedError(
+    'Firebase todavía no está configurado: corre flutterfire configure.',
+  );
 }

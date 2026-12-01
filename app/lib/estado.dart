@@ -3,8 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
 
-/// Las pestañas de la app.
-enum Pestana { avisos, chamba, perfil }
+/// Las pestañas de la app: el chat con Chamba y Mi perfil (la búsqueda, el historial de avisos y la cuenta).
+enum Pestana { chamba, perfil }
 
 /// La sesión y lo que la app sabe de la persona (GET /app/yo): su perfil y el token del chat de Chamba.
 class Estado extends ChangeNotifier {
@@ -13,21 +13,21 @@ class Estado extends ChangeNotifier {
 
   bool cargando = true;
   Map<String, dynamic>? yo;
-  Pestana pestana = Pestana.avisos;
+  Pestana pestana = Pestana.chamba;
 
-  /// Sube cada vez que hay que volver a leer los avisos (al entrar a la pestaña o al tocar una notificación).
+  /// Sube cada vez que hay que volver a leer los avisos (al entrar a Mi perfil o al tocar una notificación).
   int avisosVersion = 0;
 
   bool get conSesion => api.sesion != null && yo != null;
   Map<String, dynamic>? get perfil => yo?['perfil'] as Map<String, dynamic>?;
-  String? get tokenChat => (yo?['chat'] as Map<String, dynamic>?)?['token'] as String?;
+  String? get tokenChat =>
+      (yo?['chat'] as Map<String, dynamic>?)?['token'] as String?;
 
   Future<void> iniciar() async {
     try {
       api.sesion = await _guardado.read(key: 'sesion');
     } catch (_) {}
     if (api.sesion != null) await refrescar();
-    if (yo != null && perfil == null) pestana = Pestana.chamba;
     cargando = false;
     notifyListeners();
   }
@@ -43,22 +43,25 @@ class Estado extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> pedirCodigo(String telefono) => api.post('/app/entrar', {'telefono': telefono});
+  Future<void> pedirCodigo(String telefono) =>
+      api.post('/app/entrar', {'telefono': telefono});
 
   Future<void> verificar(String telefono, String codigo) async {
-    final r = await api.post('/app/verificar', {'telefono': telefono, 'codigo': codigo});
+    final r = await api.post('/app/verificar', {
+      'telefono': telefono,
+      'codigo': codigo,
+    });
     api.sesion = r['sesion'] as String;
     try {
       await _guardado.write(key: 'sesion', value: api.sesion);
     } catch (_) {}
     yo = r;
-    // Quien todavía no le contó a Chamba qué busca parte por el chat.
-    pestana = perfil == null ? Pestana.chamba : Pestana.avisos;
+    pestana = Pestana.chamba;
     notifyListeners();
   }
 
   void ir(Pestana p) {
-    if (p == Pestana.avisos) avisosVersion++;
+    if (p == Pestana.perfil) avisosVersion++;
     pestana = p;
     notifyListeners();
   }
@@ -67,6 +70,12 @@ class Estado extends ChangeNotifier {
     final r = await api.post('/app/pausa', {'pausar': pausar});
     await refrescar();
     return r['activo'] as bool;
+  }
+
+  /// Vuelve a leer la persona y sus avisos (deslizar hacia abajo en Mi perfil).
+  Future<void> recargar() async {
+    avisosVersion++;
+    await refrescar();
   }
 
   Future<void> salir() async {
@@ -84,7 +93,7 @@ class Estado extends ChangeNotifier {
   Future<void> _olvidar() async {
     api.sesion = null;
     yo = null;
-    pestana = Pestana.avisos;
+    pestana = Pestana.chamba;
     try {
       await _guardado.delete(key: 'sesion');
     } catch (_) {}
@@ -94,7 +103,9 @@ class Estado extends ChangeNotifier {
 
 /// Deja el estado al alcance de cualquier pantalla: `EstadoScope.of(context)`.
 class EstadoScope extends InheritedNotifier<Estado> {
-  const EstadoScope({super.key, required Estado estado, required super.child}) : super(notifier: estado);
+  const EstadoScope({super.key, required Estado estado, required super.child})
+    : super(notifier: estado);
 
-  static Estado of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<EstadoScope>()!.notifier!;
+  static Estado of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<EstadoScope>()!.notifier!;
 }

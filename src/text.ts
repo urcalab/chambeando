@@ -57,6 +57,23 @@ const REGIONS: Array<{ key: string; roman: string; names: string[] }> = [
   { key: "magallanes", roman: "XII", names: ["magallanes", "punta arenas"] },
 ];
 
+/** Cómo se le muestra a la persona una región de Chile guardada por su clave. */
+const REGION_LABELS: Record<string, string> = {
+  arica: "Arica y Parinacota", tarapaca: "Tarapacá", antofagasta: "Antofagasta", atacama: "Atacama", coquimbo: "Coquimbo",
+  valparaiso: "Valparaíso", metropolitana: "Región Metropolitana", ohiggins: "O'Higgins", maule: "Maule", nuble: "Ñuble",
+  biobio: "Biobío", araucania: "La Araucanía", "los-rios": "Los Ríos", "los-lagos": "Los Lagos", aysen: "Aysén",
+  magallanes: "Magallanes",
+};
+
+/** El nombre de una región guardada ("metropolitana" → "Región Metropolitana"); fuera de Chile, con mayúsculas. */
+export function regionLabel(country: Country, key: string): string {
+  if (country === "CL" && REGION_LABELS[key]) return REGION_LABELS[key];
+  const small = new Set(["de", "del", "la", "las", "los", "el", "y"]);
+  return key
+    .split(/[-\s]+/)
+    .map((w, i) => (i > 0 && small.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
 
 /**
  * La región de un texto como "Providencia, Región Metropolitana", "Región VII",

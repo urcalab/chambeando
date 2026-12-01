@@ -7,7 +7,9 @@ import { localNow, normalizePhone, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
 import { defaultPush, devicesOf, forgetDevice, type Device, type PushMessage, type PushSender } from "./push.ts";
 
-const money = (n: number) => `$${n.toLocaleString("es-419")}`;
+/** Separador de miles de cada país: $650.000 en Chile y Colombia, $650,000 en México y Perú. */
+const LOCALE: Record<string, string> = { CL: "es-CL", CO: "es-CO", MX: "es-MX", PE: "es-PE" };
+const money = (n: number, country?: string) => `$${n.toLocaleString((country && LOCALE[country]) || "es-419")}`;
 
 const MODALITY_LABEL: Record<string, string | null> = { presencial: null, hibrido: "híbrido", remoto: "remoto" };
 
@@ -23,9 +25,9 @@ export const PORTALS: Record<string, string> = {
  * sola cifra en moneda local viene como primera línea de la descripción y manda: un rango (la BNE y Magneto, que dejan
  * el tope en `salary` para el filtro) o un sueldo en dólares (Get on Board).
  */
-export function salaryLine(j: Pick<Job, "salary" | "description">): string | null {
+export function salaryLine(j: Pick<Job, "salary" | "description"> & { country?: string }): string | null {
   const line = /^Sueldo(?: bruto)?: [^\n]+/.exec(j.description ?? "")?.[0];
-  return line ?? (j.salary ? `Sueldo: ${money(j.salary)}` : null);
+  return line ?? (j.salary ? `Sueldo: ${money(j.salary, j.country)}` : null);
 }
 
 export function formatJob(j: Job, link: string, n?: number, ago?: string | null): string {

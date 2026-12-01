@@ -16,7 +16,9 @@ class Push {
 
   static Future<void> iniciar() async {
     try {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
       _listo = true;
     } catch (_) {
       _listo = false;
@@ -32,7 +34,9 @@ class Push {
       final permiso = await mensajeria.requestPermission();
       if (permiso.authorizationStatus == AuthorizationStatus.denied) return;
       final plataforma = Platform.isIOS ? 'ios' : 'android';
-      Future<void> guardar(String token) => api.post('/app/push', {'token': token, 'plataforma': plataforma}).then((_) {}, onError: (_) {});
+      Future<void> guardar(String token) => api
+          .post('/app/push', {'token': token, 'plataforma': plataforma})
+          .then((_) {}, onError: (_) {});
       // El token llega por onRegistered, y de nuevo cada vez que Firebase lo cambia.
       _renovado = mensajeria.onRegistered.listen(guardar);
       await mensajeria.register();

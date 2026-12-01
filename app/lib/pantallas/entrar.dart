@@ -42,7 +42,8 @@ class _EntrarState extends State<Entrar> {
     super.dispose();
   }
 
-  String get _completo => '${_pais.codigo}${_numero.text.replaceAll(RegExp(r'\D'), '')}';
+  String get _completo =>
+      '${_pais.codigo}${_numero.text.replaceAll(RegExp(r'\D'), '')}';
 
   Future<void> _pedir() async {
     final telefono = _telefono ?? _completo;
@@ -60,7 +61,9 @@ class _EntrarState extends State<Entrar> {
 
   Future<void> _verificar() async {
     if (_codigo.text.replaceAll(RegExp(r'\D'), '').length < 6) return;
-    await _hacer(() => EstadoScope.of(context).verificar(_telefono!, _codigo.text));
+    await _hacer(
+      () => EstadoScope.of(context).verificar(_telefono!, _codigo.text),
+    );
   }
 
   Future<void> _hacer(Future<void> Function() accion) async {
@@ -100,13 +103,17 @@ class _EntrarState extends State<Entrar> {
           children: [
             const Align(alignment: Alignment.centerLeft, child: Logo()),
             const SizedBox(height: 28),
-            Text(conCodigo ? 'Revisa tu WhatsApp' : 'Chamba busca trabajo por ti', style: titular(30)),
+            Text(
+              conCodigo ? 'Revisa tu WhatsApp' : 'Chamba busca trabajo por ti',
+              style: titular(30),
+            ),
             const SizedBox(height: 10),
             Text(
               conCodigo
                   ? 'Te mandamos un código de 6 dígitos por WhatsApp al $_telefono.'
                   : 'Le cuentas qué buscas y te avisa cuando aparece un aviso que te sirve, de los portales de empleo más grandes de tu país. Es gratis.',
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Marca.apagado, height: 1.4),
+              style: Theme.of(context).textTheme.bodyLarge
+                  ?.copyWith(color: Marca.apagado, height: 1.4),
             ),
             const SizedBox(height: 28),
             if (!conCodigo) ..._numeroCampos() else ..._codigoCampos(),
@@ -123,78 +130,96 @@ class _EntrarState extends State<Entrar> {
   }
 
   List<Widget> _numeroCampos() => [
-        Text('Tu número de celular', style: Theme.of(context).textTheme.titleSmall),
-        const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DropdownMenu(
-              initialSelection: _pais,
-              width: 118,
-              dropdownMenuEntries: [
-                for (final p in paises) DropdownMenuEntry(value: p, label: '${p.bandera} ${p.codigo}', labelWidget: Text('${p.bandera} ${p.nombre} ${p.codigo}')),
-              ],
-              onSelected: (p) => setState(() => _pais = p ?? _pais),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: _numero,
-                keyboardType: TextInputType.phone,
-                autofillHints: const [AutofillHints.telephoneNumberNational],
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d ]'))],
-                decoration: InputDecoration(hintText: _pais.ejemplo),
-                onSubmitted: (_) => _pedir(),
+    Text('Tu número de celular', style: Theme.of(context).textTheme.titleSmall),
+    const SizedBox(height: 8),
+    Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownMenu(
+          initialSelection: _pais,
+          width: 132,
+          dropdownMenuEntries: [
+            for (final p in paises)
+              DropdownMenuEntry(
+                value: p,
+                label: '${p.bandera} ${p.codigo}',
+                labelWidget: Text('${p.bandera} ${p.nombre} ${p.codigo}'),
               ),
-            ),
           ],
+          onSelected: (p) => setState(() => _pais = p ?? _pais),
         ),
-        const SizedBox(height: 20),
-        FilledButton(
-          onPressed: _ocupado ? null : _pedir,
-          child: _ocupado ? const _Cargando() : const Text('Recibir código por WhatsApp'),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _numero,
+            keyboardType: TextInputType.phone,
+            autofillHints: const [AutofillHints.telephoneNumberNational],
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'[\d ]')),
+            ],
+            decoration: InputDecoration(hintText: _pais.ejemplo),
+            onSubmitted: (_) => _pedir(),
+          ),
         ),
-      ];
+      ],
+    ),
+    const SizedBox(height: 20),
+    FilledButton(
+      onPressed: _ocupado ? null : _pedir,
+      child: _ocupado
+          ? const _Cargando()
+          : const Text('Recibir código por WhatsApp'),
+    ),
+  ];
 
   List<Widget> _codigoCampos() => [
-        TextField(
-          controller: _codigo,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.oneTimeCode],
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-          textAlign: TextAlign.center,
-          style: titular(30, weight: FontWeight.w600).copyWith(letterSpacing: 10),
-          decoration: const InputDecoration(hintText: '······'),
-          onChanged: (v) {
-            if (v.length == 6) _verificar();
-          },
+    TextField(
+      controller: _codigo,
+      autofocus: true,
+      keyboardType: TextInputType.number,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(6),
+      ],
+      textAlign: TextAlign.center,
+      style: titular(30, weight: FontWeight.w600).copyWith(letterSpacing: 10),
+      decoration: const InputDecoration(hintText: '······'),
+      onChanged: (v) {
+        if (v.length == 6) _verificar();
+      },
+    ),
+    const SizedBox(height: 20),
+    FilledButton(
+      onPressed: _ocupado ? null : _verificar,
+      child: _ocupado ? const _Cargando() : const Text('Entrar'),
+    ),
+    const SizedBox(height: 8),
+    Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        TextButton(
+          onPressed: _ocupado
+              ? null
+              : () => setState(() {
+                  _telefono = null;
+                  _error = null;
+                }),
+          child: const Text('Cambiar número'),
         ),
-        const SizedBox(height: 20),
-        FilledButton(onPressed: _ocupado ? null : _verificar, child: _ocupado ? const _Cargando() : const Text('Entrar')),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton(
-              onPressed: _ocupado
-                  ? null
-                  : () => setState(() {
-                        _telefono = null;
-                        _error = null;
-                      }),
-              child: const Text('Cambiar número'),
-            ),
-            TextButton(
-              onPressed: _ocupado || _espera > 0 ? null : _pedir,
-              child: Text(_espera > 0 ? 'Reenviar en $_espera s' : 'Reenviar código'),
-            ),
-          ],
+        TextButton(
+          onPressed: _ocupado || _espera > 0 ? null : _pedir,
+          child: Text(
+            _espera > 0 ? 'Reenviar en $_espera s' : 'Reenviar código',
+          ),
         ),
-      ];
+      ],
+    ),
+  ];
 
   Widget _terminos(BuildContext context) {
-    final estilo = Theme.of(context).textTheme.bodySmall?.copyWith(color: Marca.apagado);
+    final estilo = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: Marca.apagado);
     return Text.rich(
       TextSpan(
         style: estilo,
@@ -203,9 +228,13 @@ class _EntrarState extends State<Entrar> {
           TextSpan(
             text: 'términos y la política de privacidad',
             style: const TextStyle(decoration: TextDecoration.underline),
-            recognizer: TapGestureRecognizer()..onTap = () => launchUrl(Uri.parse('https://holachamba.com/terminos')),
+            recognizer: TapGestureRecognizer()
+              ..onTap = () =>
+                  launchUrl(Uri.parse('https://holachamba.com/terminos')),
           ),
-          const TextSpan(text: '. Solo guardamos tu número y lo que le cuentas a Chamba sobre el trabajo que buscas.'),
+          const TextSpan(
+            text: '. Solo guardamos tu número y lo que le cuentas a Chamba sobre el trabajo que buscas.',
+          ),
         ],
       ),
     );
@@ -216,6 +245,9 @@ class _Cargando extends StatelessWidget {
   const _Cargando();
 
   @override
-  Widget build(BuildContext context) =>
-      const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white));
+  Widget build(BuildContext context) => const SizedBox(
+    width: 22,
+    height: 22,
+    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+  );
 }

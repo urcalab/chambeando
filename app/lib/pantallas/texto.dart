@@ -9,18 +9,32 @@ TextSpan textoChamba(String texto, TextStyle base, {Color? colorLink}) {
   final hijos = <InlineSpan>[];
   var desde = 0;
   for (final m in _partes.allMatches(texto)) {
-    if (m.start > desde) hijos.add(TextSpan(text: texto.substring(desde, m.start)));
+    if (m.start > desde) {
+      hijos.add(TextSpan(text: texto.substring(desde, m.start)));
+    }
     final link = m.group(1);
     if (link != null) {
       final limpio = link.replaceFirst(RegExp(r'[.,;:]+$'), '');
-      hijos.add(TextSpan(
-        text: limpio,
-        style: TextStyle(color: colorLink ?? const Color(0xFF1B5E9E), decoration: TextDecoration.underline),
-        recognizer: TapGestureRecognizer()..onTap = () => abrir(limpio),
-      ));
-      if (limpio.length < link.length) hijos.add(TextSpan(text: link.substring(limpio.length)));
+      hijos.add(
+        TextSpan(
+          text: limpio,
+          style: TextStyle(
+            color: colorLink ?? const Color(0xFF1B5E9E),
+            decoration: TextDecoration.underline,
+          ),
+          recognizer: TapGestureRecognizer()..onTap = () => abrir(limpio),
+        ),
+      );
+      if (limpio.length < link.length) {
+        hijos.add(TextSpan(text: link.substring(limpio.length)));
+      }
     } else {
-      hijos.add(TextSpan(text: m.group(2), style: const TextStyle(fontWeight: FontWeight.w700)));
+      hijos.add(
+        TextSpan(
+          text: m.group(2),
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      );
     }
     desde = m.end;
   }
@@ -29,4 +43,5 @@ TextSpan textoChamba(String texto, TextStyle base, {Color? colorLink}) {
 }
 
 /// Abre un link en el navegador: los avisos se postulan en el portal.
-Future<void> abrir(String url) => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+Future<void> abrir(String url) =>
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

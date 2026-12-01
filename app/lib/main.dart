@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'estado.dart';
-import 'pantallas/avisos.dart';
 import 'pantallas/chat.dart';
 import 'pantallas/entrar.dart';
 import 'pantallas/perfil.dart';
@@ -35,7 +34,9 @@ class HolaChamba extends StatelessWidget {
         home: ListenableBuilder(
           listenable: estado,
           builder: (_, _) {
-            if (estado.cargando) return const Scaffold(body: Center(child: Logo()));
+            if (estado.cargando) {
+              return const Scaffold(body: Center(child: Logo()));
+            }
             return estado.conSesion ? const Inicio() : const Entrar();
           },
         ),
@@ -44,7 +45,7 @@ class HolaChamba extends StatelessWidget {
   }
 }
 
-/// Las tres pestañas: los avisos, el chat con Chamba y la búsqueda guardada.
+/// Las dos pestañas: el chat con Chamba y Mi perfil, con la búsqueda, el historial de avisos y la cuenta.
 class Inicio extends StatefulWidget {
   const Inicio({super.key});
 
@@ -71,26 +72,36 @@ class _InicioState extends State<Inicio> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     final estado = EstadoScope.of(context);
     estado.refrescar();
-    if (estado.pestana == Pestana.avisos) estado.ir(Pestana.avisos);
+    if (estado.pestana == Pestana.perfil) estado.ir(Pestana.perfil);
   }
 
   @override
   Widget build(BuildContext context) {
     final estado = EstadoScope.of(context);
     // Las notificaciones se piden cuando ya hay una búsqueda: antes no hay nada que avisar.
-    if (estado.perfil != null) Push.registrar(estado.api, () => estado.ir(Pestana.avisos));
+    // Al tocar la notificación de avisos nuevos se abre Mi perfil, donde está el historial.
+    if (estado.perfil != null) {
+      Push.registrar(estado.api, () => estado.ir(Pestana.perfil));
+    }
     return Scaffold(
       body: IndexedStack(
         index: estado.pestana.index,
-        children: const [Avisos(), Chat(), Perfil()],
+        children: const [Chat(), Perfil()],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: estado.pestana.index,
         onDestinationSelected: (i) => estado.ir(Pestana.values[i]),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.work_outline), selectedIcon: Icon(Icons.work), label: 'Avisos'),
-          NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Chamba'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Tu búsqueda'),
+          NavigationDestination(
+            icon: Icon(Icons.chat_bubble_outline),
+            selectedIcon: Icon(Icons.chat_bubble),
+            label: 'Chamba',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Mi perfil',
+          ),
         ],
       ),
     );
