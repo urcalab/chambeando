@@ -15,7 +15,8 @@ val firma = Properties().apply {
 
 android {
     namespace = "com.holachamba.app"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler pide compilar contra Android 37 o más.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
