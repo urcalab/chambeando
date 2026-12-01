@@ -43,4 +43,6 @@ Ids: `com.holachamba.app` en las dos plataformas.
 4. **Ícono y fichas de las tiendas**: el ícono, capturas, descripción y la política de privacidad
    (holachamba.com/terminos).
 5. **Al publicar**: apagar los avisos por WhatsApp (`WHATSAPP_ALERTS=false` en `config/deploy.yml`), que Chamba invite a
-   bajar la app a quien escribe por WhatsApp, y poner los links de las tiendas en la landing.
+   bajar la app a quien escribe por WhatsApp, y poner los links de las tiendas en la landing. Chamba no sabe por qué
+   canal habla (en la app dice "por WhatsApp"): `ver_perfil` y `guardar_preferencias` tienen que decirle por dónde le
+   llegan los avisos a esa persona (la app si tiene una sesión con push, WhatsApp si no), y las instrucciones usarlo.
