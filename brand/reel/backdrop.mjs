@@ -1,0 +1,13 @@
+import { chromium } from 'playwright-core';
+import { pathToFileURL } from 'node:url';
+import os from 'node:os';
+const [html, out] = process.argv.slice(2);
+const exe = `${os.homedir()}/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`;
+const b = await chromium.launch({ executablePath: exe });
+const p = await b.newPage({ viewport: { width: 1080, height: 1964 } });
+await p.goto(pathToFileURL(html).href);
+await p.evaluate(() => window.ready);
+await p.evaluate(() => { document.getElementById('pp').click(); document.getElementById('scrub').value = 0; document.getElementById('scrub').dispatchEvent(new Event('input')); });
+await p.waitForTimeout(300);
+await p.locator('#stage').screenshot({ path: out });
+await b.close();
