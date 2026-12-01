@@ -2,9 +2,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-final _partes = RegExp(r'(https?://[^\s)]+)|\*([^*\n]+)\*');
+final _partes = RegExp(r'(https?://[^\s)]+)|(\*\*?)([^*\n]+)\2');
 
-/// Texto como lo escribe Chamba: *negrita* al estilo WhatsApp y links que se abren al tocarlos.
+/// Texto como lo escribe Chamba: *negrita* al estilo WhatsApp (o **negrita** de Markdown, que a veces usa) y links que se
+/// abren al tocarlos.
 TextSpan textoChamba(String texto, TextStyle base, {Color? colorLink}) {
   final hijos = <InlineSpan>[];
   var desde = 0;
@@ -31,7 +32,7 @@ TextSpan textoChamba(String texto, TextStyle base, {Color? colorLink}) {
     } else {
       hijos.add(
         TextSpan(
-          text: m.group(2),
+          text: m.group(3),
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       );
