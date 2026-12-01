@@ -4,7 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'estado.dart';
 import 'pantallas/chat.dart';
 import 'pantallas/entrar.dart';
-import 'pantallas/menu.dart';
+import 'pantallas/ficha.dart';
 import 'push.dart';
 import 'tema.dart';
 

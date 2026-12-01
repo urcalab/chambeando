@@ -57,6 +57,12 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Para mandarle notas de voz a Chamba.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Para mandarle fotos a Chamba, como tu CV.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Para sacarle una foto a tu CV y mandársela a Chamba.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UISupportedInterfaceOrientations~ipad</key>

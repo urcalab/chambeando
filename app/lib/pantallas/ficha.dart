@@ -4,49 +4,61 @@ import '../estado.dart';
 import '../push.dart';
 import '../tema.dart';
 import 'avisos.dart';
+import 'chat.dart';
 import 'perfil.dart';
 import 'texto.dart';
 
-/// Abre el historial de avisos encima del chat (desde el menú o al tocar una notificación).
+/// Abre el historial de avisos encima del chat: desde el maletín, la ficha o al tocar una notificación.
 void abrirHistorial(NavigatorState navegador) =>
     navegador.push(MaterialPageRoute<void>(builder: (_) => const HistorialPagina()));
 
-/// El menú lateral, que se abre desde la derecha con el ícono de arriba del chat: el historial de avisos, la búsqueda
-/// guardada, pausar los avisos, cómo funciona, y la cuenta (salir y borrar los datos).
-class MenuLateral extends StatelessWidget {
-  const MenuLateral({super.key});
+/// Abre la ficha de Chamba, como la info de un contacto en WhatsApp: se toca el encabezado del chat.
+void abrirFicha(NavigatorState navegador) =>
+    navegador.push(MaterialPageRoute<void>(builder: (_) => const FichaPagina()));
+
+/// La ficha de Chamba: el historial de avisos, la búsqueda guardada, pausar los avisos, cómo funciona y la cuenta
+/// (salir y borrar los datos).
+class FichaPagina extends StatelessWidget {
+  const FichaPagina({super.key});
 
   @override
   Widget build(BuildContext context) {
     final estado = EstadoScope.of(context);
     final activos = estado.yo?['avisos_activos'] as bool?;
     final nuevos = estado.avisosNuevos;
-    void ir(Widget pagina) {
-      final navegador = Navigator.of(context);
-      navegador.pop(); // cierra el menú
-      navegador.push(MaterialPageRoute<void>(builder: (_) => pagina));
-    }
+    void ir(Widget pagina) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => pagina));
 
-    return Drawer(
-      backgroundColor: Marca.papel,
-      child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Align(alignment: Alignment.centerLeft, child: Logo(size: 22)),
-            ),
+    return Scaffold(
+      appBar: AppBar(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        children: [
+          const Center(child: AvatarChamba(radio: 44)),
+          const SizedBox(height: 12),
+          Center(child: Text('Chamba', style: titular(28))),
+          const SizedBox(height: 4),
+          const Center(child: Text('Busca trabajo por ti', style: TextStyle(color: Marca.apagado))),
+          const SizedBox(height: 6),
+          const Center(child: Logo(size: 14)),
+          const SizedBox(height: 24),
+          _Grupo([
             ListTile(
-              leading: const Icon(Icons.history),
+              leading: const Icon(Icons.work_outline),
               title: const Text('Historial de avisos'),
-              trailing: nuevos > 0 ? _Insignia(nuevos == 1 ? '1 nuevo' : '$nuevos nuevos') : null,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (nuevos > 0) _Insignia(nuevos == 1 ? '1 nuevo' : '$nuevos nuevos'),
+                  const Icon(Icons.chevron_right, color: Marca.apagado),
+                ],
+              ),
               onTap: () => ir(const HistorialPagina()),
             ),
             ListTile(
               leading: const Icon(Icons.manage_search),
               title: const Text('Tu búsqueda'),
               subtitle: estado.perfil == null ? const Text('Cuéntale a Chamba qué buscas') : null,
+              trailing: const Icon(Icons.chevron_right, color: Marca.apagado),
               onTap: () => ir(const BusquedaPagina()),
             ),
             if (activos != null)
@@ -58,7 +70,9 @@ class MenuLateral extends StatelessWidget {
                 activeTrackColor: Marca.tinta,
                 onChanged: (v) => _pausar(context, estado, !v),
               ),
-            const Divider(indent: 20, endIndent: 20),
+          ]),
+          const SizedBox(height: 16),
+          _Grupo([
             ListTile(
               leading: const Icon(Icons.help_outline),
               title: const Text('Cómo funciona'),
@@ -69,13 +83,15 @@ class MenuLateral extends StatelessWidget {
               title: const Text('Términos y privacidad'),
               onTap: () => abrir('https://holachamba.com/terminos'),
             ),
-            const Divider(indent: 20, endIndent: 20),
+          ]),
+          const SizedBox(height: 16),
+          _Grupo([
             ListTile(
               leading: const Icon(Icons.logout),
               title: const Text('Cerrar sesión'),
               subtitle: Text('${estado.yo?['telefono'] ?? ''}'),
               onTap: () async {
-                Navigator.of(context).pop();
+                Navigator.of(context).popUntil((r) => r.isFirst);
                 await Push.olvidar();
                 await estado.salir();
               },
@@ -85,8 +101,8 @@ class MenuLateral extends StatelessWidget {
               title: const Text('Borrar mis datos', style: TextStyle(color: Marca.peligro)),
               onTap: () => _borrar(context, estado),
             ),
-          ],
-        ),
+          ]),
+        ],
       ),
     );
   }
@@ -114,8 +130,9 @@ class MenuLateral extends StatelessWidget {
         ],
       ),
     );
-    if (ok != true) return;
+    if (ok != true || !context.mounted) return;
     try {
+      Navigator.of(context).popUntil((r) => r.isFirst);
       await Push.olvidar();
       await estado.borrar();
     } catch (e) {
@@ -124,12 +141,22 @@ class MenuLateral extends StatelessWidget {
   }
 }
 
+/// Un grupo de opciones en una tarjeta, como en los ajustes de WhatsApp.
+class _Grupo extends StatelessWidget {
+  const _Grupo(this.hijos);
+  final List<Widget> hijos;
+
+  @override
+  Widget build(BuildContext context) => Card(clipBehavior: Clip.antiAlias, child: Column(children: hijos));
+}
+
 class _Insignia extends StatelessWidget {
   const _Insignia(this.texto);
   final String texto;
 
   @override
   Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(right: 4),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(color: Marca.destacado, borderRadius: BorderRadius.circular(10)),
         child: Text(texto, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),

@@ -61,7 +61,7 @@ class BusquedaPagina extends StatelessWidget {
                       ],
                     // Se cambia hablando con Chamba: vuelve al chat.
                     OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).pop(),
+                      onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
                       icon: const Icon(Icons.chat_bubble_outline, size: 18),
                       label: Text(p == null ? 'Hablar con Chamba' : 'Cambiarla con Chamba'),
                     ),

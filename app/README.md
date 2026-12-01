@@ -6,13 +6,16 @@ gratis. WhatsApp queda como puerta de entrada.
 
 La app es el chat con Chamba, con el [SDK de Flutter de Vatio](https://vatio.ai/docs/sdk/flutter). El token del chat
 (`/app/yo`) lleva el número de la persona en `phone_number`, así que las herramientas del agente
-(`guardar_preferencias`, `buscar_avisos`…) funcionan igual que en WhatsApp. Arriba a la derecha, un ícono abre el menú
-lateral (`lib/pantallas/menu.dart`), con un punto amarillo si hay avisos nuevos:
+(`guardar_preferencias`, `buscar_avisos`…) funcionan igual que en WhatsApp. Como en WhatsApp:
 
-- **Historial de avisos**: lo que Chamba encontró, con el link al portal, "me sirve" / "no me sirve" (con el motivo) y
-  "ya postulé". Lee `GET /app/avisos`. Tocar la notificación de avisos nuevos abre esta página.
-- **Tu búsqueda**: el perfil en palabras simples; se cambia hablando con Chamba.
-- **Avisos nuevos** (pausar), **Cómo funciona**, **Términos y privacidad**, **Cerrar sesión** y **Borrar mis datos**.
+- **Tocar el encabezado** abre la ficha de Chamba (`lib/pantallas/ficha.dart`): historial de avisos, tu búsqueda,
+  pausar los avisos, cómo funciona, términos, cerrar sesión y borrar los datos.
+- **El maletín** de arriba a la derecha abre el historial de avisos, con el número de avisos nuevos. Tocar la
+  notificación de avisos nuevos también lo abre. El historial lee `GET /app/avisos` y deja marcar "me sirve" / "no me
+  sirve" (con el motivo) y "ya postulé".
+- **El composer** (`lib/pantallas/redactor.dart`): el + manda fotos, una foto con la cámara o un documento (el CV en
+  PDF); el micrófono se mantiene presionado para grabar una nota de voz y se desliza a la izquierda para cancelar.
+  Vatio le pasa al agente las fotos y los PDF, y la nota de voz transcrita.
 
 En el teléfono se llama **Chamba**; el logo dentro de la app es HolaChamba.com (`brand/app-icon.html` para el ícono).
 
