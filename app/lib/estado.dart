@@ -3,9 +3,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api.dart';
 
-/// Las pestañas de la app: el chat con Chamba y Mi perfil (la búsqueda, el historial de avisos y la cuenta).
-enum Pestana { chamba, perfil }
-
 /// La sesión y lo que la app sabe de la persona (GET /app/yo): su perfil y el token del chat de Chamba.
 class Estado extends ChangeNotifier {
   final api = Api();
@@ -13,13 +10,15 @@ class Estado extends ChangeNotifier {
 
   bool cargando = true;
   Map<String, dynamic>? yo;
-  Pestana pestana = Pestana.chamba;
 
-  /// Sube cada vez que hay que volver a leer los avisos (al entrar a Mi perfil o al tocar una notificación).
+  /// Sube cada vez que hay que volver a leer los avisos (al deslizar hacia abajo en el historial).
   int avisosVersion = 0;
 
   bool get conSesion => api.sesion != null && yo != null;
   Map<String, dynamic>? get perfil => yo?['perfil'] as Map<String, dynamic>?;
+
+  /// Los avisos que Chamba encontró y la persona todavía no ve en el historial: los marca el ícono del menú.
+  int get avisosNuevos => (yo?['avisos_nuevos'] as int?) ?? 0;
   String? get tokenChat =>
       (yo?['chat'] as Map<String, dynamic>?)?['token'] as String?;
 
@@ -56,13 +55,6 @@ class Estado extends ChangeNotifier {
       await _guardado.write(key: 'sesion', value: api.sesion);
     } catch (_) {}
     yo = r;
-    pestana = Pestana.chamba;
-    notifyListeners();
-  }
-
-  void ir(Pestana p) {
-    if (p == Pestana.perfil) avisosVersion++;
-    pestana = p;
     notifyListeners();
   }
 
@@ -72,7 +64,7 @@ class Estado extends ChangeNotifier {
     return r['activo'] as bool;
   }
 
-  /// Vuelve a leer la persona y sus avisos (deslizar hacia abajo en Mi perfil).
+  /// Vuelve a leer la persona y sus avisos (deslizar hacia abajo en el historial).
   Future<void> recargar() async {
     avisosVersion++;
     await refrescar();
@@ -93,7 +85,6 @@ class Estado extends ChangeNotifier {
   Future<void> _olvidar() async {
     api.sesion = null;
     yo = null;
-    pestana = Pestana.chamba;
     try {
       await _guardado.delete(key: 'sesion');
     } catch (_) {}

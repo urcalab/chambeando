@@ -4,14 +4,17 @@ La app de Hola Chamba, en Flutter: una sola base de código para iOS y Android. 
 WhatsApp: desde el 1 de octubre de 2026 cobra cada respuesta del agente, y en la app los avisos llegan por push, que es
 gratis. WhatsApp queda como puerta de entrada.
 
-Tiene tres pestañas:
+La app es el chat con Chamba, con el [SDK de Flutter de Vatio](https://vatio.ai/docs/sdk/flutter). El token del chat
+(`/app/yo`) lleva el número de la persona en `phone_number`, así que las herramientas del agente
+(`guardar_preferencias`, `buscar_avisos`…) funcionan igual que en WhatsApp. Arriba a la derecha, un ícono abre el menú
+lateral (`lib/pantallas/menu.dart`), con un punto amarillo si hay avisos nuevos:
 
-- **Avisos**: lo que Chamba encontró para la persona, con el link al portal y "me sirve" / "no me sirve" (con el
-  motivo). Lee `GET /app/avisos`.
-- **Chamba**: el chat con el agente, con el [SDK de Flutter de Vatio](https://vatio.ai/docs/sdk/flutter). El token del
-  chat (`/app/yo`) lleva el número de la persona en `phone_number`, así que las herramientas del agente
-  (`guardar_preferencias`, `buscar_avisos`…) funcionan igual que en WhatsApp.
-- **Tu búsqueda**: el perfil en palabras simples, pausar los avisos, cerrar sesión y borrar los datos.
+- **Historial de avisos**: lo que Chamba encontró, con el link al portal, "me sirve" / "no me sirve" (con el motivo) y
+  "ya postulé". Lee `GET /app/avisos`. Tocar la notificación de avisos nuevos abre esta página.
+- **Tu búsqueda**: el perfil en palabras simples; se cambia hablando con Chamba.
+- **Avisos nuevos** (pausar), **Cómo funciona**, **Términos y privacidad**, **Cerrar sesión** y **Borrar mis datos**.
+
+En el teléfono se llama **Chamba**; el logo dentro de la app es HolaChamba.com (`brand/app-icon.html` para el ícono).
 
 Para entrar, la persona escribe su número y recibe un código de 6 dígitos por WhatsApp (plantilla de autenticación
 `codigo_ingreso`). La API está en `src/app.ts` del backend.
@@ -27,13 +30,15 @@ flutter run --dart-define=API_URL=http://localhost:8787   # contra un backend lo
   No hace falta CocoaPods: los plugins entran por Swift Package Manager (`pubspec.yaml`).
 - En el emulador de Android, `localhost` del Mac es `10.0.2.2`.
 
-Ids: `com.holachamba.app` en las dos plataformas.
+Ids: `com.holachamba.app` en las dos plataformas, firmada con las cuentas de Urcalab: en Apple, el equipo Wolf
+Technology Spa (`37AKWW8NZ2`); en Google Play, la llave de subida que comparten las apps de Urcalab
+(`sh app/tool/firma-android.sh` la trae de 1Password antes de `flutter build appbundle`).
 
 ## Lo que falta para publicarla
 
-1. **Cuentas de las tiendas**: Apple Developer (US$99 al año) y Google Play Console (US$25 una vez). Mejor como
-   organización (Urcalab, con número D-U-N-S): una cuenta personal nueva de Google Play tiene que pasar 14 días de
-   prueba cerrada con 12 personas antes de publicar.
+1. **Las fichas en las tiendas**, en las cuentas de Urcalab: la API de Apple no crea apps, así que la de App Store
+   Connect se crea a mano (Apps → + Nueva app, iOS, bundle id `com.holachamba.app`, que ya está registrado con push).
+   La de Google Play también (Crear app), y la primera versión se sube a mano en Pruebas internas.
 2. **Firebase, para las notificaciones**: crear el proyecto, correr `flutterfire configure` en `app/` (reemplaza
    `lib/firebase_options.dart` y agrega los archivos de cada plataforma), subir la llave de APNs de Apple a Firebase y
    activar Push Notifications y Background Modes → Remote notifications en Xcode. La cuenta de servicio de Firebase

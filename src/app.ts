@@ -153,6 +153,8 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       // Las regiones con su nombre, no la clave con que se guardan.
       perfil: user ? { ...preferencesOf(user), regiones: user.regions.map((r) => regionLabel(user.country, r)) } : null,
       avisos_activos: user ? user.active : null,
+      // Los que esperan en el historial sin que los haya visto: los marca el ícono del menú de la app.
+      avisos_nuevos: (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n,
       chat: identityKey ? chatToken(phone, user?.name ?? null, identityKey) : null,
     };
   }

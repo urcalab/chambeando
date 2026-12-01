@@ -3,6 +3,7 @@ import 'package:vatio/vatio.dart';
 
 import '../estado.dart';
 import '../tema.dart';
+import 'menu.dart';
 import 'texto.dart';
 
 /// La clave pública del workspace de Chamba en Vatio. Va dentro de la app (vatio.ai/docs/sdk/flutter).
@@ -25,7 +26,7 @@ class _ChatState extends State<Chat> {
   int _vistos = 0;
 
   static const _sugerencias = [
-    'Busco mi primera chamba',
+    'Busco mi primer trabajo',
     'Busco una práctica',
     'Busco algo part-time mientras estudio',
     '¿Cómo funciona?',
@@ -125,7 +126,24 @@ class _ChatState extends State<Chat> {
             ),
           ],
         ),
+        // El menú se abre desde la derecha. El punto amarillo marca avisos nuevos en el historial.
+        actions: [
+          Builder(
+            builder: (context) => IconButton(
+              tooltip: 'Menú',
+              onPressed: () => Scaffold.of(context).openEndDrawer(),
+              icon: Badge(
+                isLabelVisible: EstadoScope.of(context).avisosNuevos > 0,
+                backgroundColor: Marca.destacado,
+                smallSize: 10,
+                child: const Icon(Icons.menu),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
+      endDrawer: const MenuLateral(),
       body: chat == null
           ? const Center(
               child: Text('El chat no está disponible en este momento.'),
@@ -170,7 +188,7 @@ class _ChatState extends State<Chat> {
       children: [
         const SizedBox(height: 12),
         _Burbuja.texto(
-          '¡Hola! Soy Chamba y busco trabajo por ti. Cuéntame qué estudias o qué te gustaría hacer, si es tu primera chamba, '
+          '¡Hola! Soy Chamba y busco trabajo por ti. Cuéntame qué estudias o qué te gustaría hacer, si es tu primer trabajo, '
           'qué tipo de trabajo buscas y dónde, y te aviso cuando aparezca algo que te sirva.',
         ),
         const SizedBox(height: 16),

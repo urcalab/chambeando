@@ -1827,6 +1827,7 @@ test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cie
     await createTools(db, fakeEmbed, null).guardar_preferencias({ phone, resumen: "contador" });
     await addJob(db, { id: "b", title: "Contador de costos" });
     db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'b', 1, 'pending', ?) ON CONFLICT DO NOTHING").run(phone, now());
+    assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_nuevos, 1);
     const list = await (await call("/app/avisos", undefined, session)).json();
     assert.deepEqual(list.avisos.map((a: any) => a.id).sort(), ["a", "b"]);
     assert.equal(list.avisos.find((a: any) => a.id === "b").nuevo, true);
@@ -1834,6 +1835,7 @@ test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cie
     // El pendiente ya cuenta como entregado: la próxima vez no es nuevo.
     const again = await (await call("/app/avisos", undefined, session)).json();
     assert.equal(again.avisos.every((a: any) => !a.nuevo), true);
+    assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_nuevos, 0);
 
     // Opina con su sesión: el teléfono del cuerpo no cuenta.
     assert.equal((await call("/app/opinion", { aviso_id: "a", util: true, phone: "+56900000000" }, session)).status, 200);

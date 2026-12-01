@@ -5,8 +5,29 @@ import '../estado.dart';
 import '../tema.dart';
 import 'texto.dart';
 
-/// El historial de avisos de Mi perfil: lo que Chamba encontró para la persona, los más nuevos primero. Desde aquí los
-/// abre y dice si le sirven. Va dentro de la lista de Mi perfil, así que no se desplaza solo.
+/// La página del historial de avisos, que se abre desde el menú o al tocar la notificación de avisos nuevos.
+class HistorialPagina extends StatelessWidget {
+  const HistorialPagina({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final estado = EstadoScope.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Historial de avisos')),
+      body: RefreshIndicator(
+        color: Marca.tinta,
+        onRefresh: estado.recargar,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+          children: const [HistorialAvisos()],
+        ),
+      ),
+    );
+  }
+}
+
+/// El historial de avisos: lo que Chamba encontró para la persona, los más nuevos primero. Desde aquí los abre y dice
+/// si le sirven. Va dentro de una lista, así que no se desplaza solo.
 class HistorialAvisos extends StatefulWidget {
   const HistorialAvisos({super.key});
 
@@ -31,12 +52,15 @@ class _HistorialAvisosState extends State<HistorialAvisos> {
 
   Future<void> _cargar() async {
     try {
-      final r = await EstadoScope.of(context).api.get('/app/avisos');
+      final estado = EstadoScope.of(context);
+      final r = await estado.api.get('/app/avisos');
       if (!mounted) return;
       setState(() {
         _avisos = (r['avisos'] as List).cast<Map<String, dynamic>>();
         _error = null;
       });
+      // Los nuevos ya se vieron: el menú deja de marcarlos.
+      if (estado.avisosNuevos > 0) estado.refrescar();
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     }
@@ -102,34 +126,14 @@ class _HistorialAvisosState extends State<HistorialAvisos> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
-          child: Row(
-            children: [
-              Text('Historial de avisos', style: titular(20)),
-              if (nuevos > 0) ...[
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Marca.destacado,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    nuevos == 1 ? '1 nuevo' : '$nuevos nuevos',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-              ],
-            ],
+        if (nuevos > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+            child: Text(
+              nuevos == 1 ? 'Tienes 1 aviso nuevo.' : 'Tienes $nuevos avisos nuevos.',
+              style: const TextStyle(color: Marca.apagado),
+            ),
           ),
-        ),
         if (avisos == null && _error == null)
           const Padding(
             padding: EdgeInsets.all(24),
