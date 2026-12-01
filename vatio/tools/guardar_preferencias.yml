@@ -8,7 +8,7 @@ parameters:
     nombre: { type: string, description: "Su nombre, solo si lo dijo." }
     resumen: { type: string, description: "Qué busca y a qué se dedica, en una o dos frases con sus palabras. Obligatorio la primera vez." }
     estudios: { type: string, description: "Qué estudia o estudió y en qué va, como 'Diseño gráfico, tercer año'. Solo si lo dijo." }
-    primer_trabajo: { type: boolean, description: "true si busca su primera chamba; false si ya ha trabajado en lo suyo." }
+    primer_trabajo: { type: boolean, description: "true si busca su primer trabajo; false si ya ha trabajado en lo suyo." }
     tipos:
       type: array
       description: "Tipo de trabajo que busca. Vacío si le da lo mismo."
