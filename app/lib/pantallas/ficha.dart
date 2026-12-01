@@ -269,7 +269,6 @@ class _Banner extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 46), padding: const EdgeInsets.symmetric(horizontal: 20)),
                 onPressed: onCompartir,
                 icon: const Icon(Icons.ios_share, size: 20),
                 label: const Text('Compartir'),
