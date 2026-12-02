@@ -17,7 +17,7 @@ export const config = {
     baseUrl: env.VATIO_BASE_URL ?? "https://vatio.ai",
     workspace: env.VATIO_WORKSPACE ?? "chambeando",
     serverKey: env.VATIO_SERVER_KEY ?? "",
-    template: env.VATIO_TEMPLATE ?? "nuevos_avisos",
+    template: env.VATIO_TEMPLATE ?? "nuevos_avisos_v2",
     /** La plantilla que avisa que la búsqueda quedó en pausa porque no respondía. Sin parámetros. */
     pauseTemplate: env.VATIO_PAUSE_TEMPLATE ?? "busqueda_en_pausa",
   },

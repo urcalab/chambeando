@@ -1668,7 +1668,7 @@ test("tres mensajes automáticos sin respuesta: al cuarto día avisa la pausa, y
   // Al cuarto día, en vez de otro mensaje con avisos, el de la pausa, con su propia plantilla.
   const fourth = await day(4);
   assert.deepEqual([fourth.paused, fourth.template], [1, 0]);
-  assert.deepEqual(sent.map((m) => m.template), ["nuevos_avisos", "nuevos_avisos", "nuevos_avisos", "busqueda_en_pausa"]);
+  assert.deepEqual(sent.map((m) => m.template), ["nuevos_avisos_v2", "nuevos_avisos_v2", "nuevos_avisos_v2", "busqueda_en_pausa"]);
   assert.equal(sent.at(-1)!.text, PAUSE_TEXT);
   assert.deepEqual([user().active, user().paused_reason, user().last_message_id], [false, "sin_respuesta", 203]);
   // En pausa no se le escribe.

@@ -15,9 +15,9 @@ Vatio guarda el agente; estos archivos son la fuente para crearlo o recrearlo po
    - ejemplos: `3 avisos nuevos`, `Practicante de diseño gráfico y 2 más`
    - botones quick_reply: `Ver avisos`, `Pausar avisos`
 
-   El backend arma los parámetros según el nombre (`templateParams` en `src/notify.ts`) y usa la de
-   `VATIO_TEMPLATE`. La anterior, `nuevos_avisos` (`Encontré avisos de trabajo nuevos para ti: {{1}}. El más cercano a
-   lo que buscas: {{2}}. ¿Te los mando?`, con el total en `{{1}}`), es la de por defecto mientras Meta no apruebe la
-   nueva: el total suelto se leía como el número de un aviso.
+   El backend la usa por defecto (`VATIO_TEMPLATE` la cambia) y arma los parámetros según el nombre
+   (`templateParams` en `src/notify.ts`). Reemplazó a `nuevos_avisos` (`Encontré avisos de trabajo nuevos para ti:
+   {{1}}. El más cercano a lo que buscas: {{2}}. ¿Te los mando?`, con el total en `{{1}}`), porque el total suelto se
+   leía como el número de un aviso; esa sigue aprobada y el backend todavía sabe llenarla.
 7. Conectar el número de WhatsApp y crear la clave secreta `vsk_live_…` en la bandeja (el MCP no la crea);
    va en `VATIO_SERVER_KEY` del backend.
