@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let pantalla = response.notification.request.content.userInfo["pantalla"] as? String
-        if pantalla == "chat" { await estado.abrirChat() } else { await estado.abrirHistorial() }
+        if pantalla == "chat" { await estado.alChat() } else { await estado.abrirHistorial() }
     }
 
     // Con la app abierta también se muestra, y el maletín se pone al día. Lo que Chamba escribió no se avisa si la
@@ -81,7 +81,7 @@ extension Estado {
     }
 
     /// Vuelve al chat, cerrando lo que esté abierto encima.
-    func abrirChat() {
+    func alChat() {
         ruta = []
     }
 
