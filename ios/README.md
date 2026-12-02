@@ -16,6 +16,7 @@ sin Firebase: el token va a `POST /app/push` como `ios` (Release) o `ios-sandbox
 | `Api.swift` | El cliente del backend y lo que devuelve |
 | `Push.swift` | APNs: el permiso, el token y abrir el historial al tocar una notificación |
 | `Bienvenida.swift`, `Chat.swift`, `Redactor.swift` | Entrar, la conversación y el composer (fotos, cámara, documentos, notas de voz) |
+| `Ritmo.swift` | El ritmo de WhatsApp: Chamba lee antes de escribir y cada párrafo de una respuesta llega en su burbuja, de a una |
 | `Historial.swift`, `Ficha.swift`, `Busqueda.swift` | Los avisos, la ficha de Chamba y tu búsqueda |
 | `Marca.swift`, `Texto.swift` | Los colores de la marca y el texto de Chamba (negritas y links) |
 

@@ -157,7 +157,11 @@ fun Chat(estado: Estado, modifier: Modifier = Modifier) {
 @Composable
 private fun Conversacion(chat: VatioChat, estado: Estado, relleno: PaddingValues) {
     val mensajes by chat.messages.collectAsStateWithLifecycle()
-    val escribiendo by chat.isTyping.collectAsStateWithLifecycle()
+    val preparando by chat.isTyping.collectAsStateWithLifecycle()
+    // Las respuestas llegan de a una burbuja, y Chamba lee antes de escribir (Ritmo).
+    val ritmo = remember(chat) { Ritmo() }
+    LaunchedEffect(ritmo) { ritmo.seguir(chat.messages) }
+    val escribiendo = preparando && !ritmo.leyendo || ritmo.escribiendo
     // Cuando Chamba responde, el perfil o los avisos pueden haber cambiado: se vuelve a leer a la persona.
     LaunchedEffect(chat) {
         var vistas = -1
@@ -179,9 +183,10 @@ private fun Conversacion(chat: VatioChat, estado: Estado, relleno: PaddingValues
     val lista = rememberLazyListState()
     // Lo nuevo aparece abajo: se baja si estaba leyendo lo último o si lo mandó la persona.
     val ultimo = mensajes.last()
-    LaunchedEffect(ultimo.id, escribiendo) {
+    LaunchedEffect(ultimo.id, escribiendo, ritmo.aparecidas) {
         if (lista.firstVisibleItemIndex <= 1 || ultimo.isFromVisitor) lista.animateScrollToItem(0)
     }
+    val mostrados = mensajes.filter { ritmo.visibles(it) != 0 }
     LazyColumn(
         Modifier.fillMaxSize(),
         state = lista,
@@ -195,7 +200,7 @@ private fun Conversacion(chat: VatioChat, estado: Estado, relleno: PaddingValues
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (escribiendo) item(key = "escribiendo") { Escribiendo() }
-        items(mensajes.asReversed(), key = { it.id }) { Mensaje(it) }
+        items(mostrados.asReversed(), key = { it.id }) { Mensaje(it, ritmo.visibles(it)) }
     }
 }
 
@@ -278,21 +283,17 @@ private fun TextoBurbuja(texto: String) {
  * Una nota de voz pasa a tener su transcripción, que va debajo. Los links que Chamba manda como botones van al pie.
  *
  * Las respuestas de Chamba se ven como varias burbujas seguidas, una por párrafo, como cuando alguien escribe varios
- * mensajes en WhatsApp: en la app no cuesta, y por WhatsApp siguen saliendo como uno solo (lo que se paga es cada
- * mensaje que sale por WhatsApp). Los adjuntos van en la primera burbuja y los botones en la última.
+ * mensajes en WhatsApp, y van apareciendo de a una (Ritmo): en la app no cuesta, y por WhatsApp siguen saliendo como
+ * uno solo (lo que se paga es cada mensaje que sale por WhatsApp). Los adjuntos van en la primera burbuja y los botones
+ * en la última. [hasta]: las burbujas que ya llegaron; null, todas.
  */
 @Composable
-private fun Mensaje(m: VatioMessage) {
+private fun Mensaje(m: VatioMessage, hasta: Int?) {
     val abrir = LocalUriHandler.current
     val botones = if (m.isFromVisitor) emptyList() else m.buttons.filter { it.type == "url" }
-    val texto = when {
-        m.isMediaLabel -> ""
-        botones.isNotEmpty() -> m.textWithoutButtons
-        else -> m.content
-    }
-    val partes = remember(texto, m.isFromVisitor) { if (m.isFromVisitor) listOf(texto) else parrafos(texto) }
+    val partes = remember(m) { Ritmo.partes(m) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        partes.forEachIndexed { i, parte ->
+        partes.take(hasta ?: partes.size).forEachIndexed { i, parte ->
             val adjuntos = if (i == 0) m.attachments else emptyList()
             val ultima = i == partes.lastIndex
             Burbuja(m.isFromVisitor, m.isPending, adjuntos.any { it.kind == VatioAttachment.Kind.IMAGE }, punta = ultima) {
@@ -312,12 +313,6 @@ private fun Mensaje(m: VatioMessage) {
         }
     }
 }
-
-private val lineaEnBlanco = Regex("""\n\s*\n""")
-
-/** Los párrafos de un texto, separados por una línea en blanco. Sin ninguno, el texto tal cual. */
-private fun parrafos(texto: String): List<String> =
-    texto.split(lineaEnBlanco).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(texto) }
 
 /** Una foto, una nota de voz o un documento dentro de una burbuja. */
 @Composable

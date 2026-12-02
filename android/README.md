@@ -17,6 +17,8 @@ Material Symbols copiados como vectores en `res/drawable`.
 - `Chat.kt` y `Redactor.kt`: la conversación con Chamba (Vatio). El + manda fotos (selector de fotos de Android, sin
   permisos), una foto con la cámara o un documento; el micrófono se mantiene presionado para grabar una nota de voz
   (.m4a) y se desliza a la izquierda para cancelar.
+- `Ritmo.kt`: el ritmo de WhatsApp. Chamba lee antes de escribir y cada párrafo de una respuesta llega en su burbuja,
+  de a una, con "escribiendo…" entre ellas. Vatio entrega la respuesta entera; por WhatsApp sale como un solo mensaje.
 - `Historial.kt`: los avisos, con "Ver y postular", me sirve / no me sirve (con el motivo) y "Ya postulé".
 - `Ficha.kt`: compartir Chamba (hoja de compartir de Android, con la tarjeta), tu búsqueda, notificaciones, pausar la
   búsqueda, cómo funciona, términos, cerrar sesión y borrar los datos.

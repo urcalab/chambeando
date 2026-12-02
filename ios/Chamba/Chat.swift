@@ -110,6 +110,7 @@ private struct Maletin: View {
 private struct Conversacion: View {
     @ObservedObject var chat: VatioChat
     @EnvironmentObject private var estado: Estado
+    @StateObject private var ritmo = Ritmo()
     @State private var problema: String?
 
     private static let saludo = "¡Hola! Soy Chamba y busco trabajo por ti. Cuéntame qué estudias o qué te gustaría hacer, si es tu primer trabajo, qué tipo de trabajo buscas y dónde, y te aviso cuando aparezca algo que te sirva. Si tienes tu CV, mándamelo con el +."
@@ -126,8 +127,11 @@ private struct Conversacion: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     if chat.messages.isEmpty && estado.chatCargado { bienvenida }
-                    ForEach(chat.messages) { Mensaje(mensaje: $0) }
-                    if chat.isTyping { Escribiendo() }
+                    ForEach(chat.messages) { mensaje in
+                        let hasta = ritmo.visibles(mensaje)
+                        if hasta != 0 { Mensaje(mensaje: mensaje, hasta: hasta) }
+                    }
+                    if escribiendo { Escribiendo() }
                     Color.clear.frame(height: 1).id(Self.fondo)
                 }
                 .padding(.horizontal, 10)
@@ -139,10 +143,12 @@ private struct Conversacion: View {
                 // La conversación guardada aparece de una vez; lo nuevo baja con animación.
                 if ultimo == nil { lista.scrollTo(Self.fondo, anchor: .bottom) } else { bajar(lista) }
             }
-            .onChange(of: chat.isTyping) { _ in bajar(lista) }
+            .onChange(of: escribiendo) { _ in bajar(lista) }
+            .onChange(of: ritmo.visibles) { _ in bajar(lista) }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in bajar(lista) }
         }
         .safeAreaInset(edge: .bottom) { Redactor(chat: chat) }
+        .onReceive(chat.$messages) { ritmo.observar($0) }
         .onChange(of: respuestas) { [respuestas] nuevas in
             // Mientras carga la conversación guardada no son respuestas nuevas.
             guard estado.chatCargado, nuevas > respuestas else { return }
@@ -159,6 +165,10 @@ private struct Conversacion: View {
             Button("OK", role: .cancel) {}
         }
     }
+
+    /// "escribiendo…": mientras Vatio prepara la respuesta, una vez que Chamba leyó el mensaje, y entre una burbuja y la
+    /// siguiente.
+    private var escribiendo: Bool { chat.isTyping && !ritmo.leyendo || ritmo.escribiendo }
 
     private func bajar(_ lista: ScrollViewProxy) {
         withAnimation(.easeOut(duration: 0.2)) { lista.scrollTo(Self.fondo, anchor: .bottom) }
@@ -206,27 +216,21 @@ private extension View {
 }
 
 /// Un mensaje de la conversación. Las respuestas de Chamba se ven como varias burbujas seguidas, una por párrafo, como
-/// cuando alguien escribe varios mensajes en WhatsApp: en la app no cuesta, y por WhatsApp siguen saliendo como uno
-/// solo (lo que se paga es cada mensaje que sale por WhatsApp).
+/// cuando alguien escribe varios mensajes en WhatsApp, y van apareciendo de a una (Ritmo): en la app no cuesta, y por
+/// WhatsApp siguen saliendo como uno solo (lo que se paga es cada mensaje que sale por WhatsApp). Una nota de voz pasa a
+/// tener su transcripción, que se muestra debajo.
 private struct Mensaje: View {
     let mensaje: VatioMessage
+    /// Las burbujas que ya llegaron; nil, todas.
+    var hasta: Int?
 
     var body: some View {
-        let partes = Self.partes(mensaje)
+        let partes = Ritmo.partes(mensaje)
         VStack(spacing: 3) {
-            ForEach(partes.indices, id: \.self) { i in
+            ForEach(0..<min(hasta ?? partes.count, partes.count), id: \.self) { i in
                 Burbuja(mensaje: mensaje, texto: partes[i], primera: i == 0, ultima: i == partes.count - 1)
             }
         }
-    }
-
-    /// Con adjuntos, el contenido puede ser solo un rótulo ("Image", "Audio"): se dibuja el adjunto en su lugar. Una nota
-    /// de voz pasa a tener su transcripción, que se muestra debajo. Los links que vienen como botones van abajo.
-    static func partes(_ mensaje: VatioMessage) -> [String] {
-        let texto = mensaje.isMediaLabel ? "" : mensaje.buttons.isEmpty ? mensaje.content : mensaje.textWithoutButtons
-        if mensaje.isFromVisitor { return [texto] }
-        let partes = texto.split(separator: #/\n\s*\n/#).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        return partes.isEmpty ? [texto] : partes
     }
 }
 
