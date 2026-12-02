@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { now } from "./db.ts";
 import { PORTALS } from "./notify.ts";
+import { COUNTRIES as NAMES, ENABLED_COUNTRIES, enabledSql } from "./text.ts";
 
 /**
  * Las cifras públicas de chambeando.app/analytics (GET /analytics.json, sin clave): solo agregados. Las personas van
@@ -13,7 +14,8 @@ export const PORTAL_DAYS = 7;
 /** Con menos avisos que estos, una proporción de un portal sería ruido: va null. */
 export const PORTAL_MIN_SAMPLE = 20;
 const DAY = 86_400_000;
-const COUNTRIES: Record<string, string> = { CL: "Chile", MX: "México", PE: "Perú", CO: "Colombia" };
+/** Solo los países abiertos: los avisos que quedan de uno cerrado ya no se ofrecen. */
+const COUNTRIES = (): Record<string, string> => Object.fromEntries(ENABLED_COUNTRIES.map((c) => [c, NAMES[c]]));
 
 // El día de un aviso es el de su publicación en el portal. Sin fecha, o con una posterior a cuando Chambeando lo vio,
 // cuenta el día en que apareció. Así una fuente nueva no amontona en su primer día los avisos que ya estaban.
@@ -59,7 +61,7 @@ export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
   const today = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
   // Los últimos días completos: hoy todavía se está llenando.
   const days = Array.from({ length: ANALYTICS_DAYS }, (_, i) => new Date(today - (ANALYTICS_DAYS - i) * DAY).toISOString().slice(0, 10));
-  const people = (db.prepare("SELECT COUNT(*) AS n FROM users WHERE active = 1").get() as { n: number }).n;
+  const people = (db.prepare(`SELECT COUNT(*) AS n FROM users WHERE active = 1 AND country IN (${enabledSql()})`).get() as { n: number }).n;
   // Un aviso cerrado o duplicado no tiene embedding: no se ofrece a nadie.
   const open = new Map(
     (db.prepare("SELECT country, COUNT(*) AS n FROM jobs WHERE embedding IS NOT NULL GROUP BY 1").all() as Array<{ country: string; n: number }>)
@@ -78,7 +80,7 @@ export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
      WHERE j.day >= s.since AND j.day >= ? AND j.day <= ? GROUP BY 1, 2, 3`,
   ).all(days[0]!, days.at(-1)!) as Array<{ source: string; country: string; day: string; n: number }>;
   const index = new Map(days.map((d, i) => [d, i]));
-  const countries = Object.entries(COUNTRIES).map(([country, name]) => {
+  const countries = Object.entries(COUNTRIES()).map(([country, name]) => {
     const start = starts.get(country);
     return { country, name, open_jobs: open.get(country) ?? 0, new_jobs: days.map((d) => (start && d >= start ? 0 : null)) as Array<number | null> };
   });
@@ -127,7 +129,7 @@ function portalStats(
       .map((r) => [key(r), r]),
   );
   const recent = days.slice(-PORTAL_DAYS);
-  const order = Object.keys(COUNTRIES);
+  const order = Object.keys(COUNTRIES());
   return (db.prepare(since).all() as Array<{ source: string; country: string; since: string }>)
     .filter((p) => order.includes(p.country))
     .map((p) => {

@@ -55,7 +55,7 @@ env:
     PORT: "8787"
     DB_PATH: /app/data/chambeando.db
     PUBLIC_URL: https://holachamba.com
-    COUNTRIES: CL,MX,PE,CO
+    COUNTRIES: CL
     VATIO_WORKSPACE: chambeando
     LLM_MODEL: google/gemma-4-26b-a4b-it
     INGEST_EVERY_MINUTES: "60"

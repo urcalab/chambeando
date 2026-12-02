@@ -17,7 +17,7 @@ import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, modelJudge, parseVerdicts, type Judge } from "../src/llm.ts";
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
-import { canMessageNow, formatMessage, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
+import { canMessageNow, countryPauseText, formatMessage, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, computrabajoOpen, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries, type Probe, type ProbeOptions } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
@@ -52,10 +52,10 @@ test("regionKey reconoce los formatos de los dos portales", () => {
 test("país por código del número y región fuera de Chile", () => {
   assert.equal(countryOfPhone("+56911112222"), "CL");
   assert.equal(countryOfPhone("+51987654321"), "PE");
-  // Argentina tiene conector, pero el servicio todavía no está abierto ahí.
-  assert.equal(countryOfPhone("+5491122223333"), null);
+  // Un país de Latinoamérica sin abrir también se reconoce: quien escribe desde ahí queda en la lista de espera.
+  assert.equal(countryOfPhone("+5491122223333"), "AR");
   assert.equal(countryOfPhone("+5215512345678"), "MX");
-  assert.equal(countryOfPhone("+593991234567"), null);
+  assert.equal(countryOfPhone("+593991234567"), "EC");
   assert.equal(countryOfPhone("+5511912345678"), null);
   assert.equal(regionOf("PE", "Cercado De Lima, Lima"), "lima");
   assert.equal(regionOf("MX", "Churubusco, Distrito Federal"), "ciudad de mexico");
@@ -525,22 +525,116 @@ test("un aviso republicado con otro id se muestra una sola vez", async () => {
   assert.equal(saved.avisos.length, 2);
 });
 
-test("cada persona solo recibe avisos de su país", async () => {
+test("cada persona solo recibe avisos de su país; en uno cerrado queda en la lista de espera", async () => {
   const db = openDb(":memory:");
   await addJob(db, { id: "cl", title: "Vendedor Santiago" });
   await addJob(db, { id: "pe1", title: "Vendedor Miraflores", country: "PE", region: "lima" });
   await addJob(db, { id: "pe2", title: "Vendedor Trujillo", country: "PE", region: "la libertad" });
+  await addJob(db, { id: "ar", title: "Vendedor Palermo", country: "AR", region: null });
   const tools = createTools(db, fakeEmbed, null);
   const pe = await tools.guardar_preferencias({ phone: "+51987654321", resumen: "vendedor", regiones: ["Lima"] });
   assert.equal(pe.preferencias.pais, "Perú");
   assert.deepEqual(pe.avisos.map((a) => a.id), ["pe1"]);
-  // Un país con conector pero sin abrir: ni por número ni pidiéndolo.
-  await assert.rejects(tools.guardar_preferencias({ phone: "+5491122223333", resumen: "vendedor" }), /Países disponibles: Chile, México, Perú, Colombia/);
-  await assert.rejects(tools.guardar_preferencias({ phone: "+56911110000", resumen: "vendedor", pais: "Argentina" }), /Todavía no tenemos avisos/);
-  // Un número de un país que no atendemos necesita decir dónde busca.
-  await assert.rejects(tools.guardar_preferencias({ phone: "+5511912345678", resumen: "vendedor" }), /Países disponibles/);
+  // Un país de Latinoamérica sin abrir, por el número o pidiéndolo: el perfil se guarda en la lista de espera, sin buscar.
+  const arPhone = "+5491122223333";
+  const ar = await tools.guardar_preferencias({ phone: arPhone, resumen: "vendedor" });
+  assert.deepEqual([ar.avisos, ar.lista_de_espera, ar.pais, ar.paises_abiertos], [[], true, "Argentina", "Chile, México, Perú y Colombia"]);
+  assert.deepEqual([getUser(db, arPhone)!.active, getUser(db, arPhone)!.paused_reason], [false, "pais"]);
+  const moved = await tools.guardar_preferencias({ phone: "+56911110000", resumen: "vendedor", pais: "Argentina" });
+  assert.deepEqual([moved.lista_de_espera, moved.preferencias.pais], [true, "Argentina"]);
+  // Fuera de Latinoamérica, o un país que no es: tiene que decir dónde busca.
+  await assert.rejects(tools.guardar_preferencias({ phone: "+5511912345678", resumen: "vendedor" }), /no es de Latinoamérica/);
+  await assert.rejects(tools.guardar_preferencias({ phone: "+56911110001", resumen: "vendedor", pais: "Narnia" }), /no es un país de Latinoamérica/);
   const co = await tools.guardar_preferencias({ phone: "+5511912345678", resumen: "vendedor", pais: "Chile" });
   assert.deepEqual(co.avisos.map((a) => a.id), ["cl"]);
+  // Cambiar el perfil en espera lo deja en espera (y anotado una vez); cambiarse a un país abierto lo reanuda.
+  assert.equal((await tools.guardar_preferencias({ phone: arPhone, resumen: "vendedor de tienda" })).lista_de_espera, true);
+  const back = await tools.guardar_preferencias({ phone: arPhone, pais: "Chile" });
+  assert.deepEqual([back.lista_de_espera, back.avisos.map((a) => a.id)], [undefined, ["cl"]]);
+  const events = db.prepare("SELECT kind, reason FROM user_events WHERE phone = ? ORDER BY id").all(arPhone).map((e: any) => `${e.kind} ${e.reason}`);
+  assert.deepEqual(events, ["pausa pais", "reanuda pais"]);
+});
+
+test("en la lista de espera las herramientas no buscan y le dicen al agente por qué", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+5491133334444";
+  await tools.guardar_preferencias({ phone, resumen: "vendedor" });
+  const perfil = await tools.ver_perfil({ phone });
+  assert.deepEqual([perfil.avisos_automaticos, perfil.lista_de_espera, perfil.pais], ["lista de espera", true, "Argentina"]);
+  const waiting = { lista_de_espera: true, pais: "Argentina", paises_abiertos: "Chile, México, Perú y Colombia" };
+  assert.deepEqual(await tools.buscar_avisos({ phone }), { avisos: [], sin_novedades: false, ...waiting });
+  assert.deepEqual(await tools.avisos_pendientes({ phone }), { avisos: [], ...waiting });
+  // Pedir que siga buscando la deja en espera. Una pausa pedida se queda así: cuando el país abra, no se levanta sola.
+  assert.deepEqual(await tools.pausar_avisos({ phone }), { activo: false, ...waiting });
+  await tools.pausar_avisos({ phone, pausar: true });
+  assert.equal(getUser(db, phone)!.paused_reason, "pedido");
+  await tools.pausar_avisos({ phone });
+  assert.equal(getUser(db, phone)!.paused_reason, "pais");
+  // Quien seguía activo en un país que se cerró y escribe antes del aviso pasa a la lista de espera, y el agente lo sabe.
+  const pe = "+51911112222";
+  await tools.guardar_preferencias({ phone: pe, resumen: "vendedor" });
+  db.prepare("UPDATE users SET country = 'AR' WHERE phone = ?").run(pe);
+  assert.equal((await tools.ver_perfil({ phone: pe })).lista_de_espera, true);
+  assert.deepEqual([getUser(db, pe)!.active, getUser(db, pe)!.paused_reason], [false, "pais"]);
+});
+
+test("al cerrar un país, quien estaba activo ahí queda en la lista de espera con un aviso, y vuelve cuando abre", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const [wa, app, late, optout] = ["+51911110001", "+51911110002", "+51911110003", "+51911110004"];
+  await addJob(db, { id: "pe", title: "Vendedor Lima", country: "PE", region: "lima" });
+  for (const phone of [wa, app, late, optout]) {
+    await tools.guardar_preferencias({ phone, resumen: "vendedor" });
+    db.prepare("INSERT OR REPLACE INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'pe', 1, 'pending', ?)").run(phone, now());
+  }
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES ('h', ?, ?, ?)").run(app, now(), now());
+  // Las pruebas tienen abiertos Chile, México, Perú y Colombia: el país que se cierra es Argentina.
+  db.prepare("UPDATE users SET country = 'AR'").run();
+  const sent: Array<Parameters<Sender>[0]> = [];
+  const send: Sender = async (m) => {
+    sent.push(m);
+    if (m.to === optout) return { status: 403, code: "opted_out" };
+    if (m.channel === "app") return { status: 202, id: 1 };
+    if (!m.template) return { status: 409, code: "outside_window" };
+    // La plantilla de quien no alcanzó a recibirlo todavía no está aprobada.
+    return m.to === late ? { status: 400, code: "template_rejected", message: "pendiente" } : { status: 202, id: 300 };
+  };
+  // A las 3 de la mañana en Buenos Aires no se le escribe a nadie.
+  const night = await syncCountries(db, send, { at: new Date(Date.UTC(2026, 11, 3, 6)) });
+  assert.deepEqual([night.waiting, sent.length], [4, 0]);
+  // A las 10, sí: en la app por el chat, y por WhatsApp con la plantilla y el país.
+  const at = new Date(Date.UTC(2026, 11, 3, 13));
+  const run = await syncCountries(db, send, { at });
+  assert.deepEqual([run.paused, run.failed], [3, 1]);
+  assert.match(run.errors[0]!, /pais_en_pausa/);
+  const text = countryPauseText("Argentina");
+  assert.deepEqual(sent.filter((m) => m.to === app).map((m) => [m.channel, m.text]), [["app", text]]);
+  assert.deepEqual(sent.filter((m) => m.to === wa).at(-1)!.template, { name: "pais_en_pausa", language: "es", params: ["Argentina"] });
+  assert.equal(sent.filter((m) => m.to === wa).at(-1)!.text, text);
+  const state = (phone: string) => [getUser(db, phone)!.active, getUser(db, phone)!.paused_reason];
+  assert.deepEqual([wa, app, late, optout].map(state), [[false, "pais"], [false, "pais"], [true, null], [false, "baja"]]);
+  assert.equal(getUser(db, wa)!.last_message_id, 300);
+  const pending = (phone: string) => (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n;
+  assert.deepEqual([wa, late].map(pending), [0, 1]);
+  // Mientras el aviso no sale sigue activa, pero en un país cerrado no se cruza ni se le manda nada.
+  assert.equal((await matchAll(db, approveAll)).users, 0);
+  const before = sent.length;
+  await notifyAll(db, send, { at, replied: async () => false, push: null });
+  assert.equal(sent.length, before);
+  // Quien estaba en pausa por no responder y responde en un país cerrado pasa a la lista de espera, no vuelve.
+  const quiet = "+51911110005";
+  await tools.guardar_preferencias({ phone: quiet, resumen: "vendedor" });
+  db.prepare("UPDATE users SET country = 'AR', last_message_id = 77 WHERE phone = ?").run(quiet);
+  pauseUser(db, quiet, "sin_respuesta");
+  assert.equal((await notifyAll(db, send, { at, replied: async (id) => id === 77, push: null })).resumed, 0);
+  assert.deepEqual(state(quiet), [false, "pais"]);
+  // El país abre: vuelve quien esperaba, con los avisos de los últimos días; quien se dio de baja, no.
+  db.prepare("UPDATE users SET country = 'PE'").run();
+  const reopen = await syncCountries(db, send, { at });
+  assert.deepEqual([reopen.reopened, reopen.paused], [3, 0]);
+  assert.deepEqual([wa, app, quiet, optout].map(state), [[true, null], [true, null], [true, null], [false, "baja"]]);
+  assert.equal(getUser(db, wa)!.matched_until, new Date(at.getTime() - 3 * 86_400_000).toISOString());
 });
 
 test("con historia, al juez solo llegan los candidatos más parecidos de cada persona; los demás quedan sin revisar", async () => {

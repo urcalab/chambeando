@@ -58,12 +58,15 @@ export type User = {
   last_message_id: number | null;
   /** Mensajes automáticos seguidos a los que no respondió, contando el último. */
   unanswered: number;
-  /** Por qué no está activa: no respondía, lo pidió o se dio de baja en WhatsApp. null si está activa. */
+  /**
+   * Por qué no está activa: no respondía, lo pidió, se dio de baja en WhatsApp o su país está cerrado (la lista de
+   * espera, ver `syncCountries`). null si está activa.
+   */
   paused_reason: PauseReason | null;
   paused_at: string | null;
 };
 
-export type PauseReason = "sin_respuesta" | "pedido" | "baja";
+export type PauseReason = "sin_respuesta" | "pedido" | "baja" | "pais";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS jobs (

@@ -4,7 +4,7 @@ Chamba, un agente de WhatsApp que busca trabajo por ti. La persona le cuenta qu�
 cada hora los avisos nuevos de los portales de empleo de su país y le escribe cuando aparece uno que le sirve,
 con el link para postular. Pensado para quien busca su primer trabajo, una práctica o algo part-time.
 
-**https://holachamba.com** · Chile, México, Perú y Colombia · código abierto (MIT)
+**https://holachamba.com** · Chile (México, Perú y Colombia en pausa, con lista de espera) · código abierto (MIT)
 
 Antes se llamaba Chambeando: el repositorio, el workspace de Vatio y los nombres internos (`chambeando`) siguen así.
 
@@ -118,17 +118,28 @@ modelos, https://vatio.ai/llms.txt).
 
 ## Fuentes
 
-El servicio está abierto en **Chile, México, Perú y Colombia** (variable `COUNTRIES`):
+Desde el 2 de diciembre de 2026 el servicio está abierto solo en **Chile** (variable `COUNTRIES`, `CL` en
+`config/deploy.yml`), para concentrarse en un país. México, Perú y Colombia estuvieron abiertos hasta esa fecha, y sus
+conectores siguen en el código:
 
 | País | Portales |
 |---|---|
 | Chile | Computrabajo, Laborum, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Empleos Públicos, Get on Board |
-| México | Computrabajo, Bumeran, Get on Board |
-| Perú | Computrabajo, Bumeran, Get on Board |
-| Colombia | Computrabajo, Magneto, Get on Board |
+| México (en pausa) | Computrabajo, Bumeran, Get on Board |
+| Perú (en pausa) | Computrabajo, Bumeran, Get on Board |
+| Colombia (en pausa) | Computrabajo, Magneto, Get on Board |
 
-Los conectores ya cubren otros 13 países de Latinoamérica (Jobint en 7 y Computrabajo en 17); se abren
-agregando su código a `COUNTRIES`. Mientras no estén ahí, no se traen sus avisos ni se aceptan sus números.
+Los conectores cubren otros 13 países de Latinoamérica (Jobint en 7 y Computrabajo en 17); un país se abre agregando
+su código a `COUNTRIES`. De un país cerrado no se traen avisos, y quien escribe desde uno (o dice que busca ahí) queda
+en la **lista de espera**: su perfil se guarda como el de cualquiera, pero en pausa con `paused_reason = 'pais'`, y las
+herramientas le responden al agente `lista_de_espera` en vez de buscar. Al principio de cada corrida, `syncCountries`
+(`src/notify.ts`) pasa a la lista de espera a quien seguía activo en un país que se cerró, con un aviso único (en el
+chat de la app si la tiene, o por WhatsApp, como texto o con la plantilla `pais_en_pausa`, que lleva el país), y borra
+sus avisos pendientes. Si el aviso no sale, sigue activa y se reintenta en la corrida siguiente, sin recibir nada
+mientras tanto: el cruce, los envíos y las revisiones de vigencia solo miran los países abiertos. Cuando un país se
+abre, la misma corrida reanuda a los de su lista de espera con los avisos de los últimos tres días, y su primer
+mensaje de avisos es el "te escribo apenas volvamos a abrir" que se les prometió. Fuera de Latinoamérica no se
+acepta el número: la persona tiene que decir en qué país busca.
 
 Laborum, Bumeran, Multitrabajos y Konzerta son la misma plataforma (Jobint) con otra marca: un solo conector,
 `src/sources/jobint.ts`. Agregar un país de esa plataforma es una línea en `JOBINT_SITES`. El país de cada

@@ -4,13 +4,11 @@ import { ENTRAR_HTML } from "./entrar.js";
 // que Cloudflare resuelve por IP): el país primero en la tabla de fuentes, la ciudad del chat de ejemplo
 // y el precio de Chamba Pro. La URL es la misma para todos.
 
-// Precio de Chamba Pro: unos 5 USD llevados a un precio redondo en cada moneda
-// (tipo de cambio del 22-11-2026: CLP 1.014, MXN 19,1, PEN 3,44, COP 3.342 por dólar).
+// Precio de Chamba Pro: unos 5 USD llevados a un precio redondo (1.014 CLP por dólar el 22-11-2026). Desde el
+// 2-12-2026 el servicio está abierto solo en Chile; México ($99 MXN, Guadalajara), Perú (S/ 16.90, Lima) y Colombia
+// ($16.900 COP, Medellín) volverían aquí al abrir. Quien visita desde otro país ve la página tal cual, en dólares.
 export const GEO = {
   CL: { name: "Chile", city: "Santiago", place: "Providencia, Región Metropolitana", price: "$4.990" },
-  MX: { name: "México", city: "Guadalajara", place: "Guadalajara, Jalisco", price: "$99 MXN" },
-  PE: { name: "Perú", city: "Lima", place: "Miraflores, Lima", price: "S/ 16.90" },
-  CO: { name: "Colombia", city: "Medellín", place: "Medellín, Antioquia", price: "$16.900 COP" },
 };
 
 const setGeo = (html, key, value) =>

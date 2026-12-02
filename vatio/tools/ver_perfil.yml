@@ -1,5 +1,5 @@
 # ver_perfil
-description: Muestra lo que tenemos guardado de la persona (su perfil de búsqueda), si los avisos automáticos están activos y cuántos avisos le hemos mandado.
+description: Muestra lo que tenemos guardado de la persona (su perfil de búsqueda), si los avisos automáticos están activos, en pausa o en la lista de espera de su país, y cuántos avisos le hemos mandado.
 when_to_use: La persona pregunta qué tienes guardado de ella, cómo quedó su perfil o qué estás buscando por ella.
 parameters:
   type: object
@@ -16,4 +16,7 @@ respond:
     preferencias: "$.preferencias"
     avisos_automaticos: "$.avisos_automaticos"
     avisos_enviados: "$.avisos_enviados"
+    lista_de_espera: "$.lista_de_espera"
+    pais: "$.pais"
+    paises_abiertos: "$.paises_abiertos"
   message: Este es el perfil guardado.

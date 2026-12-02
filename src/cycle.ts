@@ -7,7 +7,7 @@ import { extractFacts } from "./facts.ts";
 import { checkLiveness } from "./liveness.ts";
 import { complete, llmJudge } from "./llm.ts";
 import { fillRoleVectors, matchAll } from "./match.ts";
-import { notifyAll, vatioSender } from "./notify.ts";
+import { notifyAll, syncCountries, vatioSender } from "./notify.ts";
 import { bne } from "./sources/bne.ts";
 import { chiletrabajos } from "./sources/chiletrabajos.ts";
 import { empleospublicos } from "./sources/empleospublicos.ts";
@@ -114,6 +114,10 @@ export async function runCycle(db: DatabaseSync, embed: Embedder) {
 async function cycle(db: DatabaseSync, embed: Embedder) {
   const run = db.prepare("INSERT INTO ingest_runs (started_at) VALUES (?)").run(now()).lastInsertRowid;
   try {
+    // Primero, quién queda en la lista de espera y quién vuelve: la ingesta lee las regiones de las personas activas.
+    const countries = config.vatio.serverKey
+      ? await syncCountries(db, vatioSender).catch((e: Error) => ({ error: e.message }))
+      : { skipped: "falta VATIO_SERVER_KEY" };
     const ingested = await ingest(db, embed, sources(db));
     // Los datos de cada aviso nuevo, antes de cruzar: los filtros los usan.
     // Si falla, se cruza igual: sin datos los filtros no descartan nada.
@@ -127,7 +131,7 @@ async function cycle(db: DatabaseSync, embed: Embedder) {
     const notified = config.vatio.serverKey
       ? await notifyAll(db, vatioSender)
       : { skipped: "falta VATIO_SERVER_KEY: los avisos quedan pendientes" };
-    const result = { ingested, facts, matched, checked, notified };
+    const result = { countries, ingested, facts, matched, checked, notified };
     db.prepare("UPDATE ingest_runs SET finished_at = ?, result = ? WHERE id = ?").run(now(), JSON.stringify(result), run);
     return result;
   } catch (e) {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hola Chamba en cifras</title>
-<meta name="description" content="Cuántas personas buscan trabajo con Hola Chamba, cuántos avisos nuevos aparecen cada día en los portales de Chile, México, Perú y Colombia y cómo son los de cada portal. Se actualiza solo.">
+<meta name="description" content="Cuántas personas buscan trabajo con Hola Chamba, cuántos avisos nuevos aparecen cada día en los portales de empleo de Chile y cómo son los de cada portal. Se actualiza solo.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://holachamba.com/analytics">
 <meta property="og:type" content="website">
@@ -12,7 +12,7 @@
 <meta property="og:locale" content="es_419">
 <meta property="og:url" content="https://holachamba.com/analytics">
 <meta property="og:title" content="Hola Chamba en cifras">
-<meta property="og:description" content="Personas buscando trabajo con Hola Chamba, avisos nuevos por día y las cifras de cada portal en Chile, México, Perú y Colombia.">
+<meta property="og:description" content="Personas buscando trabajo con Hola Chamba, avisos nuevos por día y las cifras de cada portal en Chile.">
 <meta property="og:image" content="https://holachamba.com/og.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -74,6 +74,8 @@ section { display: grid; gap: 16px; }
 
 /* Avisos nuevos por día: un gráfico por país, cada uno con su escala */
 .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Con un solo país abierto, su gráfico usa todo el ancho. */
+.grid:has(> :only-child) { grid-template-columns: 1fr; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 12px; display: grid; gap: 10px; min-width: 0; }
 .card header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .card dl { display: flex; gap: 16px; margin: 0; font-size: 0.875rem; color: var(--muted); }
@@ -184,7 +186,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section aria-label="Ahora">
     <div class="tiles">
       <div class="tile"><b id="people" class="num">—</b><span>personas buscando trabajo con Hola Chamba</span></div>
-      <div class="tile"><b id="open" class="num">—</b><span>avisos vigentes en los cuatro países</span></div>
+      <div class="tile"><b id="open" class="num">—</b><span>avisos vigentes en los portales que revisa</span></div>
     </div>
   </section>
 
@@ -212,7 +214,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
 
   <section>
     <h2>De dónde salen</h2>
-    <p class="muted">Son los avisos que Chamba lee cada hora en los portales que recorre (están en la <a href="/#fuentes">portada</a>), no el total del mercado laboral de cada país. Un aviso vigente es uno que el portal sigue mostrando. Las personas se cuentan en total, sin desglose por país, y no se publica nada de ninguna de ellas.</p>
+    <p class="muted">Son los avisos que Chamba lee cada hora en los portales que recorre (están en la <a href="/#fuentes">portada</a>), no el total del mercado laboral. Un aviso vigente es uno que el portal sigue mostrando. Las personas se cuentan en total, sin desglose por país, y no se publica nada de ninguna de ellas.</p>
     <p class="muted">Los datos están en <a href="/analytics.json">/analytics.json</a>, libres para usar.</p>
   </section>
 
@@ -230,7 +232,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <div class="site-in">
     <div>
       <a class="brand" href="/" aria-label="Hola Chamba, inicio"><span>HolaChamba<span class="tld">.com</span></span></a>
-      <p>Un agente que busca chamba por ti en Chile, México, Perú y Colombia. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
+      <p>Un agente que busca chamba por ti en Chile. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
     </div>
     <nav aria-label="Más de Hola Chamba">
       <h2>Conoce más</h2>

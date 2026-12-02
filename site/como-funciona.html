@@ -230,7 +230,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section aria-labelledby="h-embudo">
     <h2 id="h-embudo">El embudo</h2>
     <ol class="funnel">
-      <li><a href="#paso-ingesta"><span class="step">Paso 1</span><h3>Ingesta</h3><span class="big">~2.000 al día</span><p>Cada hora, los avisos nuevos de los portales de empleo de cada país. El mismo aviso en dos portales cuenta una vez.</p></a></li>
+      <li><a href="#paso-ingesta"><span class="step">Paso 1</span><h3>Ingesta</h3><span class="big">~2.000 al día</span><p>Cada hora, los avisos nuevos de los portales de empleo de Chile. El mismo aviso en dos portales cuenta una vez.</p></a></li>
       <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Antigüedad, tipo de trabajo, experiencia, región y comuna, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
       <li><a href="#paso-parecido"><span class="step">Paso 3</span><h3>Parecido</h3><span class="big">8 candidatos</span><p>De los que pasan, los 8 más parecidos a los cargos que buscas. Al juez llegan los que están entre tus más parecidos.</p></a></li>
       <li><a href="#paso-juez"><span class="step">Paso 4</span><h3>Juez</h3><span class="big">~2 de cada 100</span><p>Un modelo de lenguaje lee tu perfil y esos avisos completos, y aprueba solo los que de verdad te sirven.</p></a></li>
@@ -241,7 +241,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section id="paso-ingesta" aria-labelledby="h-ingesta">
     <span class="eyebrow">Paso 1</span>
     <h2 id="h-ingesta">La ingesta: los avisos nuevos de cada portal, cada hora</h2>
-    <p>Cada hora el backend le pide a cada portal sus avisos nuevos: en Chile, Computrabajo, Laborum, Trabajando, Chiletrabajos, la Bolsa Nacional de Empleo y Empleos Públicos; en México y Perú, Computrabajo y Bumeran; en Colombia, Computrabajo y Magneto; y en los cuatro, Get on Board para trabajos de tecnología. De cada aviso calcula un <em>embedding</em> (más abajo se explica) con su cargo, empresa, lugar y el comienzo de la descripción.</p>
+    <p>Cada hora el backend le pide a cada portal sus avisos nuevos: por ahora los de Chile: Computrabajo, Laborum, Trabajando, Chiletrabajos, la Bolsa Nacional de Empleo, Empleos Públicos y Get on Board para trabajos de tecnología. De cada aviso calcula un <em>embedding</em> (más abajo se explica) con su cargo, empresa, lugar y el comienzo de la descripción.</p>
     <p>Al llegar, un modelo de lenguaje (Gemma 4, de Google) lee una sola vez cada aviso nuevo y anota lo que dice: cuántos años de experiencia pide, si es práctica, junior, senior o jefatura, la modalidad, la comuna, el sueldo, y si hay que atender público, vender, hacer turnos de noche o salir a terreno. Se hace por aviso y no por persona, así que cuesta lo mismo con 10 personas que con 10.000. Con eso, los filtros del paso 2 descartan sin preguntarle a nadie.</p>
     <p>El mismo aviso suele estar en dos portales, o el mismo portal lo vuelve a publicar. Cuenta como uno si tiene el mismo cargo, empresa y región, y en el mismo lugar: así no te llega dos veces, pero sí la misma vacante en dos sucursales. Si un portal dice la empresa y otro la deja confidencial, se reconoce porque la descripción comparte la mayoría de sus palabras. Cuando un aviso se cierra en el portal se deja de ofrecer: los portales con pocos avisos se leen enteros cada hora, y en los grandes se le pregunta al portal por cada aviso, primero por los que están por mandarse. A los 45 días se borra.</p>
   </section>
@@ -363,7 +363,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <div class="site-in">
     <div>
       <a class="brand" href="/" aria-label="Hola Chamba, inicio"><span>HolaChamba<span class="tld">.com</span></span></a>
-      <p>Un agente que busca chamba por ti en Chile, México, Perú y Colombia. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
+      <p>Un agente que busca chamba por ti en Chile. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
     </div>
     <nav aria-label="Más de Hola Chamba">
       <h2>Conoce más</h2>

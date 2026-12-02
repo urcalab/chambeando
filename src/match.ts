@@ -4,7 +4,7 @@ import { fromBlob, fromBlobs, now, rowToUser, toBlobs, type Job, type User } fro
 import { dot, type Embedder } from "./embed.ts";
 import { excludedTags, factsOf } from "./facts.ts";
 import type { Judge, PastFeedback } from "./llm.ts";
-import { acceptedModalities, jobKind, localNow, MAX_AGE_DAYS, modalityRegionOk, normalize, regionMatches } from "./text.ts";
+import { acceptedModalities, enabledSql, jobKind, localNow, MAX_AGE_DAYS, modalityRegionOk, normalize, regionMatches } from "./text.ts";
 
 const KIND_WORDS = { practica: "práctica profesional", part_time: "part-time, medio tiempo", full_time: "tiempo completo" };
 
@@ -231,7 +231,8 @@ export async function matchAll(
   db: DatabaseSync,
   judge: Judge | null,
 ): Promise<{ users: number; pending: number; skipped: number; errors: string[] }> {
-  const users = (db.prepare("SELECT * FROM users WHERE active = 1 AND embedding IS NOT NULL").all() as any[]).map(
+  // Solo en los países abiertos: quien sigue activo en uno cerrado espera el aviso de `syncCountries`.
+  const users = (db.prepare(`SELECT * FROM users WHERE active = 1 AND embedding IS NOT NULL AND country IN (${enabledSql()})`).all() as any[]).map(
     (r) => ({ user: rowToUser(r), queries: queriesOf(r) }),
   );
   const record = db.prepare(

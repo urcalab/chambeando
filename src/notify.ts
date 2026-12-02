@@ -3,7 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import { getUser, now, pauseUser, resumeUser, rowToUser, type Job, type User } from "./db.ts";
 import { passesFilters } from "./match.ts";
-import { localNow, normalizePhone, publishedAgo } from "./text.ts";
+import { COUNTRIES, enabledSql, isEnabled, localNow, normalizePhone, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
 import { defaultPush, devicesOf, forgetDevice, type Device, type PushMessage, type PushSender } from "./push.ts";
 import { FEEDS } from "./sources/feed.ts";
@@ -143,6 +143,10 @@ export const vatioReplied: Replied = async (id) => {
 export const PAUSE_TEXT =
   "Como no he sabido de ti en los últimos días, dejé en pausa tu búsqueda para no llenarte de mensajes. Cuando quieras que siga buscando, respóndeme y la retomo.";
 
+/** El aviso a quien queda en la lista de espera porque su país se cerró; la plantilla `countryPauseTemplate` dice lo mismo. */
+export const countryPauseText = (country: string) =>
+  `Por ahora Hola Chamba no está buscando avisos en ${country}, así que dejé en pausa tu búsqueda. Tu perfil queda guardado y te escribo apenas volvamos a abrir allá.`;
+
 /**
  * - `app`: Chamba le escribió los avisos en el chat de la app (y le llegó una notificación, si las tiene activadas).
  * - `push`: todavía no tiene una conversación en la app; le llegó solo la notificación, que abre los avisos.
@@ -177,7 +181,7 @@ export async function notifyAll(
   const phones = db
     .prepare(
       `SELECT DISTINCT d.phone FROM deliveries d JOIN users u ON u.phone = d.phone
-       WHERE d.status = 'pending' AND u.active = 1`,
+       WHERE d.status = 'pending' AND u.active = 1 AND u.country IN (${enabledSql()})`,
     )
     .all() as Array<{ phone: string }>;
   for (const { phone } of phones) {
@@ -251,18 +255,90 @@ export async function notifyAll(
 
 /**
  * Reanuda a quien quedó en pausa por no responder y después escribió: Vatio marca la respuesta en el aviso de la pausa.
- * Solo por `resumeCheckDays` días; después la reanudan el agente o cualquier herramienta que use (ver `engaged`).
+ * Solo por `resumeCheckDays` días; después la reanudan el agente o cualquier herramienta que use (ver `engaged`). Si su
+ * país está cerrado, en vez de volver pasa a la lista de espera: respondió, así que le escribimos cuando abra.
  */
 export async function resumeReplied(db: DatabaseSync, replied: Replied, errors: string[], at = new Date()): Promise<number> {
   const since = new Date(at.getTime() - config.resumeCheckDays * 86_400_000).toISOString();
   const paused = db
-    .prepare("SELECT phone, last_message_id FROM users WHERE active = 0 AND paused_reason = 'sin_respuesta' AND paused_at >= ? AND last_message_id IS NOT NULL")
-    .all(since) as Array<{ phone: string; last_message_id: number }>;
+    .prepare("SELECT phone, country, last_message_id FROM users WHERE active = 0 AND paused_reason = 'sin_respuesta' AND paused_at >= ? AND last_message_id IS NOT NULL")
+    .all(since) as Array<{ phone: string; country: User["country"]; last_message_id: number }>;
   let resumed = 0;
   for (const u of paused) {
-    if ((await repliedTo(u.last_message_id, replied, errors)) && resumeUser(db, u.phone)) resumed++;
+    if (!(await repliedTo(u.last_message_id, replied, errors))) continue;
+    if (!isEnabled(u.country)) pauseUser(db, u.phone, "pais");
+    else if (resumeUser(db, u.phone)) resumed++;
   }
   return resumed;
+}
+
+export type CountrySync = { paused: number; reopened: number; waiting: number; failed: number; errors: string[] };
+
+/**
+ * Lleva a las personas al estado de su país (`COUNTRIES`):
+ * - Quien sigue activo en un país cerrado pasa a la lista de espera (pausa `pais`) con un aviso, en el horario de su
+ *   país: en el chat de la app si la tiene, o por WhatsApp, como texto o con la plantilla `countryPauseTemplate`. Sus
+ *   pendientes se borran. Si el aviso no sale (la plantilla todavía no está aprobada), sigue activo y se reintenta en
+ *   la próxima corrida; mientras tanto no recibe avisos, porque `matchAll` y `notifyAll` solo ven los países abiertos.
+ * - Quien está en la lista de espera de un país que abrió vuelve, con los avisos de los últimos días, como un perfil
+ *   nuevo: su primer mensaje de avisos es el "te escribo apenas volvamos a abrir" que le prometimos.
+ * Va al principio de la corrida: la ingesta de Computrabajo recorre las regiones de las personas activas.
+ */
+export async function syncCountries(
+  db: DatabaseSync,
+  send: Sender,
+  opts: { at?: Date; ignoreSchedule?: boolean } = {},
+): Promise<CountrySync> {
+  const at = opts.at ?? new Date();
+  const out: CountrySync = { paused: 0, reopened: 0, waiting: 0, failed: 0, errors: [] };
+  const back = new Date(at.getTime() - 3 * 86_400_000).toISOString();
+  const waiting = db
+    .prepare(`SELECT phone FROM users WHERE active = 0 AND paused_reason = 'pais' AND country IN (${enabledSql()})`)
+    .all() as Array<{ phone: string }>;
+  for (const { phone } of waiting) {
+    if (!resumeUser(db, phone, at.toISOString())) continue;
+    db.prepare("UPDATE users SET matched_until = ? WHERE phone = ?").run(back, phone);
+    out.reopened++;
+  }
+  const closing = (db.prepare(`SELECT * FROM users WHERE active = 1 AND country NOT IN (${enabledSql()})`).all() as any[]).map(rowToUser);
+  for (const user of closing) {
+    if (!opts.ignoreSchedule && canMessageNow({ country: user.country, last_notified_at: null }, at) !== true) {
+      out.waiting++;
+      continue;
+    }
+    try {
+      // La cuenta de revisión de las tiendas no es un número de verdad: queda en espera sin aviso.
+      const reached = user.phone === normalizePhone(config.app.demoPhone) || (await sendCountryNotice(db, user, send, at));
+      // Si resultó que se dio de baja, ya quedó en pausa por eso.
+      if (reached) pauseUser(db, user.phone, "pais", at.toISOString());
+      db.prepare("DELETE FROM deliveries WHERE phone = ? AND status = 'pending'").run(user.phone);
+      out.paused++;
+    } catch (e) {
+      out.failed++;
+      out.errors.push((e as Error).message);
+    }
+  }
+  return out;
+}
+
+/** El aviso de la lista de espera: en el chat de la app si tiene una conversación ahí, si no por WhatsApp. */
+async function sendCountryNotice(db: DatabaseSync, user: User, send: Sender, at: Date): Promise<boolean> {
+  const country = COUNTRIES[user.country];
+  const text = countryPauseText(country);
+  const key = createHash("sha256").update(`${user.phone}|pais|${user.country}|${localNow(user.country, at).date}`).digest("hex").slice(0, 32);
+  if (db.prepare("SELECT 1 FROM app_sessions WHERE phone = ? LIMIT 1").get(user.phone)) {
+    const res = await send({ to: user.phone, text, key: `${key}-app`, channel: "app" });
+    if (res.status === 200 || res.status === 202) {
+      db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);
+      return true;
+    }
+    if (res.code === "opted_out") {
+      pauseUser(db, user.phone, "baja");
+      return false;
+    }
+    if (res.code !== NO_APP_CHAT) throw new Error(`Vatio ${res.status} ${res.code ?? ""} al avisar la lista de espera: ${res.message ?? ""}`);
+  }
+  return sendNotice(db, user, send, { text, key, template: config.vatio.countryPauseTemplate, params: [country] }, at);
 }
 
 /**
@@ -442,19 +518,34 @@ async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender, a
   return "template";
 }
 
-/**
- * Le avisa a la persona que su búsqueda quedó en pausa: como texto si la ventana de 24 h está abierta, o con la
- * plantilla `pauseTemplate`. Su id queda como el del último mensaje, para saber cuándo responde.
- */
+/** Le avisa a la persona que su búsqueda quedó en pausa porque no respondía, con la plantilla `pauseTemplate`. */
 async function sendPauseNotice(db: DatabaseSync, user: User, send: Sender, at = new Date()): Promise<void> {
   const key = createHash("sha256").update(`${user.phone}|pausa|${user.last_message_id ?? ""}`).digest("hex").slice(0, 32);
-  let res = await send({ to: user.phone, text: PAUSE_TEXT, key });
+  await sendNotice(db, user, send, { text: PAUSE_TEXT, key, template: config.vatio.pauseTemplate, params: [] }, at);
+}
+
+/**
+ * Un aviso de una vez por WhatsApp: como texto si la ventana de 24 h está abierta, o con la plantilla aprobada con el
+ * mismo texto. Su id queda como el del último mensaje, para saber cuándo responde. false si se dio de baja: su búsqueda
+ * queda en pausa por eso.
+ */
+async function sendNotice(
+  db: DatabaseSync,
+  user: User,
+  send: Sender,
+  notice: { text: string; key: string; template: string; params: string[] },
+  at: Date,
+): Promise<boolean> {
+  let res = await send({ to: user.phone, text: notice.text, key: notice.key });
   if (res.code === "outside_window") {
-    res = await send({ to: user.phone, text: PAUSE_TEXT, key: `${key}-t`, template: { name: config.vatio.pauseTemplate, language: "es", params: [] } });
+    const template = { name: notice.template, language: "es", params: notice.params };
+    res = await send({ to: user.phone, text: notice.text, key: `${notice.key}-t`, template });
   }
   if (res.status !== 200 && res.status !== 202) {
-    if (res.code === "opted_out") return pauseUser(db, user.phone, "baja");
-    throw new Error(`Vatio ${res.status} ${res.code ?? ""} al avisar la pausa: ${res.message ?? ""}`);
+    if (res.code !== "opted_out") throw new Error(`Vatio ${res.status} ${res.code ?? ""} con la plantilla ${notice.template}: ${res.message ?? ""}`);
+    pauseUser(db, user.phone, "baja");
+    return false;
   }
   db.prepare("UPDATE users SET last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(at.toISOString(), res.id ?? null, user.phone);
+  return true;
 }

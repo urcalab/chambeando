@@ -14,6 +14,9 @@ request:
 respond:
   data:
     avisos: "$.avisos"
+    lista_de_espera: "$.lista_de_espera"
+    pais: "$.pais"
+    paises_abiertos: "$.paises_abiertos"
   message:
-    when_empty: No hay avisos pendientes para esta persona.
+    when_empty: "No hay avisos pendientes para esta persona. Si lista_de_espera es true, su país todavía no está abierto."
     default: "{{count}} avisos nuevos para mostrarle."

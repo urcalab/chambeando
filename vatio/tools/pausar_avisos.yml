@@ -17,4 +17,7 @@ request:
 respond:
   data:
     activo: "$.activo"
-  message: Listo. activo dice si los avisos automáticos quedaron encendidos.
+    lista_de_espera: "$.lista_de_espera"
+    pais: "$.pais"
+    paises_abiertos: "$.paises_abiertos"
+  message: "Listo. activo dice si los avisos automáticos quedaron encendidos. Si lista_de_espera es true, su país todavía no está abierto: quedó en la lista de espera."

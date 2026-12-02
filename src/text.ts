@@ -108,7 +108,9 @@ export type Country = keyof typeof COUNTRIES;
 
 /**
  * Países en que el servicio está abierto. Los conectores cubren más (todos los de COUNTRIES);
- * abrir otro es agregarlo a la variable COUNTRIES del entorno.
+ * abrir otro es agregarlo a la variable COUNTRIES del entorno. Desde el 2 de diciembre de 2026 solo Chile: quien busca
+ * en otro país de Latinoamérica queda en la lista de espera (`syncCountries`). Sin la variable, los cuatro de antes, que
+ * son los que usan las pruebas.
  */
 export const ENABLED_COUNTRIES: Country[] = (process.env.COUNTRIES ?? "CL,MX,PE,CO")
   .split(",")
@@ -116,6 +118,9 @@ export const ENABLED_COUNTRIES: Country[] = (process.env.COUNTRIES ?? "CL,MX,PE,
   .filter((c): c is Country => c in COUNTRIES);
 
 export const isEnabled = (country: Country) => ENABLED_COUNTRIES.includes(country);
+
+/** Los países abiertos como lista de SQL (`'CL','PE'`), para filtrar por `country`: son códigos validados contra COUNTRIES. */
+export const enabledSql = () => ENABLED_COUNTRIES.map((c) => `'${c}'`).join(",") || "NULL";
 
 // Los prefijos más largos primero, para que +593 no se lea como +59x de otro país.
 const PHONE_PREFIX: Array<[string, Country]> = [
@@ -125,20 +130,28 @@ const PHONE_PREFIX: Array<[string, Country]> = [
   ["+51", "PE"], ["+52", "MX"], ["+54", "AR"], ["+56", "CL"], ["+57", "CO"], ["+58", "VE"],
 ];
 
-/** El país de un número de WhatsApp por su código, o null si no atendemos ese país. */
+/**
+ * El país de un número de WhatsApp por su código, o null si no es de Latinoamérica. Puede ser un país cerrado: quien
+ * escribe desde uno queda en la lista de espera (ver `isEnabled`).
+ */
 export function countryOfPhone(phone: string): Country | null {
-  const country = PHONE_PREFIX.find(([prefix]) => phone.startsWith(prefix))?.[1];
-  return country && isEnabled(country) ? country : null;
+  return PHONE_PREFIX.find(([prefix]) => phone.startsWith(prefix))?.[1] ?? null;
 }
 
-/** Acepta el código ("MX") o el nombre ("México", "mexico") de un país abierto. */
+/** Acepta el código ("MX") o el nombre ("México", "mexico") de un país de Latinoamérica, abierto o no. */
 export function countryOf(text: string | null | undefined): Country | null {
   const t = normalize(text ?? "");
   if (!t) return null;
   for (const [code, name] of Object.entries(COUNTRIES)) {
-    if (t === code.toLowerCase() || t === normalize(name)) return isEnabled(code as Country) ? (code as Country) : null;
+    if (t === code.toLowerCase() || t === normalize(name)) return code as Country;
   }
   return null;
+}
+
+/** Los países abiertos por su nombre, para decirlos: "Chile", "Chile y Perú", "Chile, México y Perú". */
+export function openCountriesText(): string {
+  const names = ENABLED_COUNTRIES.map((c) => COUNTRIES[c]);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} y ${names.at(-1)}` : (names[0] ?? "");
 }
 
 /**

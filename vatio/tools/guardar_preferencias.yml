@@ -1,10 +1,10 @@
 # guardar_preferencias
-description: Guarda o actualiza el perfil de la persona (qué busca, estudios, si es su primer trabajo, tipo de trabajo, dónde) y devuelve los avisos que ya le sirven.
+description: Guarda o actualiza el perfil de la persona (qué busca, estudios, si es su primer trabajo, tipo de trabajo, dónde) y devuelve los avisos que ya le sirven. Si busca en un país de Latinoamérica donde todavía no buscamos, el perfil queda en la lista de espera (lista_de_espera) y no se busca.
 when_to_use: La persona cuenta por primera vez qué busca, o cambia o precisa algo de lo que busca. Manda solo los campos que cambiaron.
 parameters:
   type: object
   properties:
-    pais: { type: string, enum: [Chile, Colombia, México, Perú], description: "Solo si dice que busca en un país distinto al de su número." }
+    pais: { type: string, description: "Solo si dice que busca en un país distinto al de su número, como 'Chile' o 'Argentina'." }
     nombre: { type: string, description: "Su nombre, solo si lo dijo." }
     resumen: { type: string, description: "Qué busca y a qué se dedica, en una o dos frases con sus palabras. Obligatorio la primera vez." }
     estudios: { type: string, description: "Qué estudia o estudió y en qué va, como 'Diseño gráfico, tercer año'. Solo si lo dijo." }
@@ -61,6 +61,9 @@ respond:
     avisos: "$.avisos"
     preferencias: "$.preferencias"
     nuevo: "$.nuevo"
+    lista_de_espera: "$.lista_de_espera"
+    pais: "$.pais"
+    paises_abiertos: "$.paises_abiertos"
   message:
-    when_empty: Perfil guardado. Por ahora no hay avisos que le sirvan.
+    when_empty: "Perfil guardado. Por ahora no hay avisos que le sirvan. Si lista_de_espera es true, su país todavía no está abierto: quedó en la lista de espera y no se buscó."
     default: "Perfil guardado. Hay {{count}} avisos para mostrarle."

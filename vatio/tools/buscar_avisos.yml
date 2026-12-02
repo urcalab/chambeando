@@ -16,6 +16,9 @@ respond:
   data:
     avisos: "$.avisos"
     sin_novedades: "$.sin_novedades"
+    lista_de_espera: "$.lista_de_espera"
+    pais: "$.pais"
+    paises_abiertos: "$.paises_abiertos"
   message:
-    when_empty: "No hay avisos para mostrarle. Si sin_novedades es true, ya se buscó y desde entonces no han llegado avisos nuevos para su perfil."
+    when_empty: "No hay avisos para mostrarle. Si sin_novedades es true, ya se buscó y desde entonces no han llegado avisos nuevos para su perfil. Si lista_de_espera es true, su país todavía no está abierto y no se buscó."
     default: "{{count}} avisos para mostrarle."

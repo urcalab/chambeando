@@ -10,7 +10,7 @@ import { JOBINT_SITES, jobintOpen } from "./sources/jobint.ts";
 import { ISO_DATE } from "./match.ts";
 import { magnetoOpen } from "./sources/magneto.ts";
 import { trabajandoOpen } from "./sources/trabajando.ts";
-import { localNow, MAX_AGE_DAYS } from "./text.ts";
+import { enabledSql, localNow, MAX_AGE_DAYS } from "./text.ts";
 
 /**
  * Si un aviso sigue publicado. Get on Board y Empleos Públicos recorren su listado entero y cierran lo que deja de
@@ -87,7 +87,7 @@ export function dueJobs(db: DatabaseSync, keys: string[], limit: number, at = ne
   const sweep = db
     .prepare(
       `SELECT id, source_id, url FROM jobs
-       WHERE embedding IS NOT NULL AND COALESCE(checked_at, first_seen_at) < ? AND (${mine})
+       WHERE embedding IS NOT NULL AND COALESCE(checked_at, first_seen_at) < ? AND (${mine}) AND country IN (${enabledSql()})
          AND (published_at IS NULL OR published_at NOT GLOB '${ISO_DATE}' OR published_at >= ?)
        ORDER BY COALESCE(checked_at, first_seen_at) LIMIT ?`,
     )

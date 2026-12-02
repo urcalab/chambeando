@@ -6,24 +6,18 @@ import worker, { ANDROID_PACKAGE, IOS_APP_ID, invitation, personalize } from "./
 const html = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const order = (h) => [...h.matchAll(/<tr data-country="(\w+)">/g)].map((m) => m[1]);
 
-test("la portada pone primero el país del visitante y usa su ciudad", () => {
-  assert.deepEqual(order(html), ["CL", "MX", "PE", "CO"]);
-  const pe = personalize(html, "PE");
-  assert.deepEqual(order(pe), ["PE", "CL", "MX", "CO"]);
-  assert.match(pe, /<span data-geo="city">Lima<\/span>/);
-  assert.match(pe, /<span data-geo="place">Miraflores, Lima<\/span>/);
-  assert.match(pe, /<b data-geo="price">S\/ 16\.90<\/b>/);
-  assert.match(personalize(html, "CL"), /<b data-geo="price">\$4\.990<\/b>/);
+test("la portada muestra Chile, y en Chile el precio en pesos", () => {
+  assert.deepEqual(order(html), ["CL"]);
+  const cl = personalize(html, "CL");
+  assert.deepEqual(order(cl), ["CL"]);
+  assert.match(cl, /<span data-geo="city">Santiago<\/span>/);
+  assert.match(cl, /<span data-geo="place">Providencia, Región Metropolitana<\/span>/);
+  assert.match(cl, /<b data-geo="price">\$4\.990<\/b>/);
   assert.match(html, /<b data-geo="price">USD 5<\/b>/);
-  assert.match(personalize(html, "CO"), /<b data-geo="price">\$16\.900 COP<\/b>/);
-  assert.match(personalize(html, "MX"), /<b data-geo="price">\$99 MXN<\/b>/);
-  assert.equal(personalize(html, "CL").length > 0, true);
-  assert.deepEqual(order(personalize(html, "CO")), ["CO", "CL", "MX", "PE"]);
 });
 
 test("un país sin servicio recibe la página sin cambios", () => {
-  assert.equal(personalize(html, "AR"), html);
-  assert.equal(personalize(html, ""), html);
+  for (const country of ["MX", "PE", "CO", "AR", ""]) assert.equal(personalize(html, country), html);
 });
 
 test("los links de avisos en holachamba.com van al backend, sin seguir la redirección", async () => {

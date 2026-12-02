@@ -20,6 +20,8 @@ export const config = {
     template: env.VATIO_TEMPLATE ?? "nuevos_avisos_v2",
     /** La plantilla que avisa que la búsqueda quedó en pausa porque no respondía. Sin parámetros. */
     pauseTemplate: env.VATIO_PAUSE_TEMPLATE ?? "busqueda_en_pausa",
+    /** La que avisa que la búsqueda quedó en la lista de espera porque su país se cerró. Un parámetro: el país. */
+    countryPauseTemplate: env.VATIO_COUNTRY_PAUSE_TEMPLATE ?? "pais_en_pausa",
   },
   llm: {
     baseUrl: env.LLM_BASE_URL ?? "https://openrouter.ai/api/v1",

@@ -8,9 +8,18 @@ import { pastFeedback, queriesOf, rank, userText } from "./match.ts";
 import { jobLink } from "./feedback.ts";
 import { newAppLink } from "./links.ts";
 import { PORTALS, markSent, pendingJobs, salaryLine } from "./notify.ts";
-import { COUNTRIES, ENABLED_COUNTRIES, JOB_KINDS, publishedAgo, countryOf, countryOfPhone, normalize, normalizePhone, regionOf, type Country, type JobKind, type Modality, type ModalityRegions } from "./text.ts";
+import { COUNTRIES, JOB_KINDS, isEnabled, openCountriesText, publishedAgo, countryOf, countryOfPhone, normalize, normalizePhone, regionOf, type Country, type JobKind, type Modality, type ModalityRegions } from "./text.ts";
 
-const SUPPORTED = `Países disponibles: ${ENABLED_COUNTRIES.map((c) => COUNTRIES[c]).join(", ")}.`;
+const SUPPORTED = () =>
+  `Hola Chamba busca avisos en ${openCountriesText()}; en los demás países de Latinoamérica la persona queda en la lista de espera.`;
+
+/**
+ * Lo que el agente necesita para contarle a alguien de un país cerrado que quedó en la lista de espera: su país y
+ * dónde sí se busca. Nada si su país está abierto.
+ */
+export function waitlistOf(user: User): { lista_de_espera: true; pais: string; paises_abiertos: string } | Record<string, never> {
+  return isEnabled(user.country) ? {} : { lista_de_espera: true, pais: COUNTRIES[user.country], paises_abiertos: openCountriesText() };
+}
 
 export class ToolError extends Error {
   status: number;
@@ -125,11 +134,13 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
   return async function saveProfile(input: unknown): Promise<{ user: User; queries: Float32Array[]; isNew: boolean }> {
     const p = Preferences.parse(input);
     const old = getUser(db, p.phone);
-    // El país sale del código del número; `pais` lo cambia si la persona busca en otro.
+    // El país sale del código del número; `pais` lo cambia si la persona busca en otro. Un país de Latinoamérica que
+    // está cerrado no rechaza a nadie: el perfil se guarda y queda en la lista de espera hasta que abra.
     const asked = p.pais ? countryOf(p.pais) : null;
-    if (p.pais && !asked) throw new ToolError(422, `Todavía no tenemos avisos de "${p.pais}". ${SUPPORTED}`);
+    if (p.pais && !asked) throw new ToolError(422, `"${p.pais}" no es un país de Latinoamérica. ${SUPPORTED()}`);
     const country: Country | null = asked ?? old?.country ?? countryOfPhone(p.phone);
-    if (!country) throw new ToolError(422, `Todavía no tenemos avisos del país de este número. ${SUPPORTED} Si busca en uno de esos, manda \`pais\`.`);
+    if (!country) throw new ToolError(422, `Este número no es de Latinoamérica. ${SUPPORTED()} Si busca en uno de esos países, manda \`pais\`.`);
+    const waiting = !isEnabled(country);
     const regions = (list: string[]) => [...new Set(list.map((r) => regionOf(country, r)).filter((r): r is string => r !== null))];
     const summary = p.resumen ?? old?.summary;
     if (!summary) throw new ToolError(422, "Falta `resumen`: qué trabajo busca la persona, en sus palabras.");
@@ -161,23 +172,27 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
     // El perfil entero y cada cargo por separado: `rank` busca con los cargos, o con el perfil si no hay (ver queriesOf).
     const { vector, roleVectors } = await profileVectors(old, next);
     const t = now();
+    // En un país cerrado queda en la lista de espera; en uno abierto, guardar el perfil reanuda una pausa.
+    const wasWaiting = old !== null && !old.active && old.paused_reason === "pais";
     db.prepare(
       `INSERT INTO users (phone, country, name, summary, studies, first_job, job_kinds, roles, regions, modalities, modality_regions, localities,
-                          min_salary, exclude, embedding, role_embeddings, active, matched_until, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                          min_salary, exclude, embedding, role_embeddings, active, paused_reason, paused_at, matched_until, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (phone) DO UPDATE SET
          country = excluded.country, name = excluded.name, summary = excluded.summary, studies = excluded.studies,
          first_job = excluded.first_job, job_kinds = excluded.job_kinds, roles = excluded.roles, regions = excluded.regions,
          modalities = excluded.modalities, modality_regions = excluded.modality_regions, localities = excluded.localities, min_salary = excluded.min_salary, exclude = excluded.exclude,
-         embedding = excluded.embedding, role_embeddings = excluded.role_embeddings, active = 1, paused_reason = NULL,
-         paused_at = NULL, unanswered = 0, updated_at = excluded.updated_at`,
+         embedding = excluded.embedding, role_embeddings = excluded.role_embeddings, active = excluded.active, paused_reason = excluded.paused_reason,
+         paused_at = excluded.paused_at, unanswered = 0, updated_at = excluded.updated_at`,
     ).run(
       p.phone, country, next.name, next.summary, next.studies,
       next.first_job === null ? null : next.first_job ? 1 : 0, JSON.stringify(next.job_kinds), JSON.stringify(next.roles), JSON.stringify(next.regions),
-      JSON.stringify(next.modalities), JSON.stringify(next.modality_regions), JSON.stringify(next.localities), next.min_salary, JSON.stringify(next.exclude), toBlob(vector!), toBlobs(roleVectors), t, t, t,
+      JSON.stringify(next.modalities), JSON.stringify(next.modality_regions), JSON.stringify(next.localities), next.min_salary, JSON.stringify(next.exclude), toBlob(vector!), toBlobs(roleVectors),
+      waiting ? 0 : 1, waiting ? "pais" : null, waiting ? (wasWaiting ? old.paused_at : t) : null, t, t, t,
     );
-    // Guardar el perfil reanuda los avisos de quien estaba en pausa.
-    if (old && !old.active) {
+    if (waiting && !wasWaiting) {
+      db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'pausa', 'pais')").run(p.phone, t);
+    } else if (!waiting && old && !old.active) {
       db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'reanuda', ?)").run(p.phone, t, old.paused_reason);
     }
     // Lo evaluado con el perfil anterior ya no vale: se olvida, y la próxima corrida vuelve a mirar los avisos
@@ -197,9 +212,15 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
 
   /**
    * La persona está hablando con el agente: si su búsqueda estaba en pausa porque no respondía, vuelve. Una pausa que
-   * pidió no se levanta sola.
+   * pidió no se levanta sola. Si su país está cerrado, en vez de volver queda en la lista de espera: el agente se lo
+   * cuenta con lo que devuelve la herramienta, sin el aviso de `syncCountries`.
    */
   function engaged(user: User): User {
+    if (!isEnabled(user.country)) {
+      if (!user.active && user.paused_reason !== "sin_respuesta") return user;
+      pauseUser(db, user.phone, "pais");
+      return getUser(db, user.phone)!;
+    }
     if (user.active || user.paused_reason !== "sin_respuesta" || !resumeUser(db, user.phone)) return user;
     const resumed = getUser(db, user.phone)!;
     hooks.profileSaved?.(user, resumed);
@@ -282,7 +303,10 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
     async guardar_preferencias(input: unknown) {
       const startedAt = Date.now();
       const { user, queries, isNew } = await saveProfile(input);
-      return { guardado: true, nuevo: isNew, preferencias: preferencesOf(user), avisos: await searchAndMark(user, queries, startedAt) };
+      const saved = { guardado: true, nuevo: isNew, preferencias: preferencesOf(user) };
+      // En un país cerrado no hay avisos que buscar: queda en la lista de espera.
+      if (!isEnabled(user.country)) return { ...saved, ...waitlistOf(user), avisos: [] };
+      return { ...saved, avisos: await searchAndMark(user, queries, startedAt) };
     },
 
     /** Lo que tenemos guardado de la persona, para mostrárselo. */
@@ -293,8 +317,9 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
         (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = ?").get(p.phone, status) as { n: number }).n;
       return {
         preferencias: preferencesOf(user),
-        avisos_automaticos: user.active ? "activos" : "en pausa",
+        avisos_automaticos: user.active ? "activos" : isEnabled(user.country) ? "en pausa" : "lista de espera",
         avisos_enviados: count("sent"),
+        ...waitlistOf(user),
       };
     },
 
@@ -308,6 +333,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       const startedAt = Date.now();
       const p = z.object({ phone: Phone }).parse(input);
       const user = engaged(requireUser(db, p.phone));
+      if (!isEnabled(user.country)) return { avisos: [], sin_novedades: false, ...waitlistOf(user) };
       const queries = userQueries(db, p.phone);
       const hasPending = db.prepare("SELECT 1 FROM deliveries WHERE phone = ? AND status = 'pending' LIMIT 1").get(p.phone);
       const fresh =
@@ -321,7 +347,8 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
     /** Los avisos que el match dejó listos y todavía no se le mostraron. */
     async avisos_pendientes(input: unknown) {
       const p = z.object({ phone: Phone }).parse(input);
-      engaged(requireUser(db, p.phone));
+      const user = engaged(requireUser(db, p.phone));
+      if (!isEnabled(user.country)) return { avisos: [], ...waitlistOf(user) };
       const jobs = pendingJobs(db, p.phone, config.maxJobsPerMessage);
       markSent(db, p.phone, jobs.map((j) => j.id));
       return { avisos: jobs.map((j) => present(j, p.phone)) };
@@ -371,7 +398,12 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       const old = requireUser(db, p.phone);
       if (p.pausar) {
         pauseUser(db, p.phone, "pedido");
-        return { activo: false };
+        return { activo: false, ...waitlistOf(old) };
+      }
+      // En un país cerrado, reanudar es volver a la lista de espera: los avisos parten cuando abra.
+      if (!isEnabled(old.country)) {
+        pauseUser(db, p.phone, "pais");
+        return { activo: false, ...waitlistOf(old) };
       }
       // Al reanudar no se mandan de golpe los avisos acumulados durante la pausa (resumeUser busca desde ahora).
       if (!resumeUser(db, p.phone)) db.prepare("UPDATE users SET matched_until = ?, updated_at = ? WHERE phone = ?").run(now(), now(), p.phone);
