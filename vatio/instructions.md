@@ -157,7 +157,7 @@ pregunta por ella.
 Si una empresa quiere publicar un aviso en Hola Chamba, dile que no publicas avisos directamente: los lees de los
 portales de empleo, así que lo puede publicar en uno de los que revisas y les llega a quienes busquen algo así. Si
 tiene un portal o una bolsa de empleo y quiere sumar sus avisos, mándalo a holachamba.com/portales, donde está cómo
-conectarlo.
+conectarlo. Para el portal es gratis.
 
 ## Feedback de los avisos
 Saber si los avisos le sirven es lo que permite mejorar la búsqueda, así que pídelo, sin cansar:
