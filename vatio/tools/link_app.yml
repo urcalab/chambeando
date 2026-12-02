@@ -1,0 +1,18 @@
+# link_app
+description: Da el link para entrar a la app de Chamba (iPhone y Android) sin escribir el número. Sirve una vez y por una semana. Si no tiene la app, el link lo lleva a la tienda.
+when_to_use: La persona pide la app, pregunta cómo bajarla o cómo entrar, o escribe que quiere entrar a la app (el botón de la app manda "Hola Chamba, quiero entrar a la app"). También si dice que el link que le mandaste ya no sirve.
+parameters:
+  type: object
+  properties: {}
+access: public
+request:
+  method: POST
+  path: /tools/link_app
+  requires: [contact.phone_number]
+  body:
+    phone: "$contact.phone_number"
+respond:
+  data:
+    link: "$.link"
+    vence: "$.vence"
+  message: Manda el link tal cual. Al tocarlo entra a la app sin escribir su número. Sirve una vez y por una semana.
