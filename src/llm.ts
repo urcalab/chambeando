@@ -6,8 +6,11 @@ import { COUNTRIES, acceptedModalities } from "./text.ts";
 export type Verdict = { ok: boolean; reason: string };
 export type PastFeedback = { title: string; useful: boolean; feedback: string | null };
 
-/** Decide cuáles de los avisos candidatos le sirven de verdad a un usuario. `model` queda anotado en cada aviso. */
-export type Judge = ((user: User, past: PastFeedback[], jobs: Job[]) => Promise<Verdict[]>) & { model?: string };
+/**
+ * Decide cuáles de los avisos candidatos le sirven de verdad a un usuario. `model` queda anotado en cada aviso.
+ * `budgetMs`: el tiempo que tiene en total, reintento incluido; sin él, el de una corrida.
+ */
+export type Judge = ((user: User, past: PastFeedback[], jobs: Job[], opts?: { budgetMs?: number }) => Promise<Verdict[]>) & { model?: string };
 
 /** El lugar del aviso, con la comuna que sacó la extracción si el portal no la dice. */
 function placeOf(j: Job): string {
@@ -85,9 +88,9 @@ export function parseVerdicts(text: string, count: number): Verdict[] {
 }
 
 /** Una respuesta del modelo a un prompt, por OpenRouter. */
-export type Complete = (prompt: string, model: string) => Promise<string>;
+export type Complete = (prompt: string, model: string, timeoutMs?: number) => Promise<string>;
 
-export const complete: Complete = async (prompt, model) => {
+export const complete: Complete = async (prompt, model, timeoutMs = 60_000) => {
   const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${config.llm.apiKey}` },
@@ -100,7 +103,7 @@ export const complete: Complete = async (prompt, model) => {
       temperature: 0,
       messages: [{ role: "user", content: prompt }],
     }),
-    signal: AbortSignal.timeout(60_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const body = await res.text();
   if (!res.ok) throw new Error(`El modelo respondió ${res.status}: ${body.slice(0, 200)}`);
@@ -109,15 +112,23 @@ export const complete: Complete = async (prompt, model) => {
   return content;
 };
 
-export const llmJudge: Judge = Object.assign(
-  async (user: User, past: PastFeedback[], jobs: Job[]) => {
-    const prompt = buildPrompt(user, past, jobs);
-    try {
-      return parseVerdicts(await complete(prompt, config.llm.model), jobs.length);
-    } catch {
-      // Una respuesta vacía o con JSON mal formado suele salir bien al segundo intento.
-      return parseVerdicts(await complete(prompt, config.llm.model), jobs.length);
-    }
-  },
-  { model: config.llm.model },
-);
+/** El juez de un modelo: `ask` le pregunta (por defecto, a OpenRouter). */
+export function modelJudge(model: string, ask: Complete = complete): Judge {
+  return Object.assign(
+    async (user: User, past: PastFeedback[], jobs: Job[], opts: { budgetMs?: number } = {}) => {
+      const prompt = buildPrompt(user, past, jobs);
+      const deadline = Date.now() + (opts.budgetMs ?? 120_000);
+      const attempt = async () => parseVerdicts(await ask(prompt, model, Math.min(60_000, Math.max(1, deadline - Date.now()))), jobs.length);
+      try {
+        return await attempt();
+      } catch (e) {
+        // Una respuesta vacía o con JSON mal formado suele salir bien al segundo intento, si queda tiempo para uno.
+        if (deadline - Date.now() < 3_000) throw e;
+        return await attempt();
+      }
+    },
+    { model },
+  );
+}
+
+export const llmJudge: Judge = modelJudge(config.llm.model);

@@ -1,13 +1,14 @@
 # registrar_opinion
-description: Registra si un aviso que le mandamos le sirvió o no, si postuló, y por qué.
-when_to_use: La persona opina de un aviso concreto que recibió, o cuenta que postuló a uno.
+description: Registra si un aviso que le mandamos le sirvió o no, si postuló, si lo encontró cerrado, y por qué. Devuelve el aviso con su link.
+when_to_use: La persona opina de un aviso concreto que recibió, cuenta que postuló a uno, o dice que ya no está disponible.
 parameters:
   type: object
   properties:
-    aviso_id: { type: string, description: "El id del aviso, como lo entregó la herramienta (laborum:123 o computrabajo-mx:ABC)." }
+    aviso_id: { type: string, description: "El id del aviso, como lo entregó la herramienta (laborum:123 o computrabajo-mx:ABC). Si el aviso vino en un mensaje automático, que solo trae links, el link entero (https://holachamba.com/r/abc123)." }
     util: { type: boolean, description: "true si le sirvió o postuló." }
     postulo: { type: boolean, description: "true si dice que postuló a este aviso." }
     motivo: { type: string, description: "Por qué, con sus palabras." }
+    cerrado: { type: boolean, description: "true si dice que el aviso ya no está disponible, que se cerró o que el portal no lo muestra." }
   required: [aviso_id, util]
 access: public
 request:
@@ -20,7 +21,9 @@ request:
     util:
     postulo:
     motivo:
+    cerrado:
 respond:
   data:
     registrado: "$.registrado"
+    aviso: "$.aviso"
   message: Opinión registrada.

@@ -61,6 +61,18 @@ export function formatMessage(jobs: Job[], phone: string, more = 0): string {
  * ("Software Engineer Full Stack (.NET Core / React)" y no "… para empresa Retail en Las Con") o, si no hay, en una
  * palabra entera. Sin puntuación al final, para que no quede "Jr..".
  */
+/**
+ * Los parámetros de la plantilla de avisos nuevos. `nuevos_avisos` dice "Encontré avisos de trabajo nuevos para ti:
+ * {{1}}. El más cercano a lo que buscas: {{2}}." y el total suelto se leía como el número de un aviso ("para ti: 6.
+ * El más cercano…"). `nuevos_avisos_v2` dice "Revisé los portales y tengo {{1}} para ti: {{2}}. ¿Te muestro?", con
+ * "un aviso nuevo" o "3 avisos nuevos" y el cargo del primero, "y 2 más" si hay más.
+ */
+export function templateParams(name: string, total: number, title: string): string[] {
+  if (name === "nuevos_avisos") return [String(total), templateTitle(title)];
+  const first = templateTitle(title, 70);
+  return total === 1 ? ["un aviso nuevo", first] : [`${total} avisos nuevos`, `${first} y ${total - 1} más`];
+}
+
 export function templateTitle(title: string, max = 80): string {
   const clean = (s: string) => s.replace(/[\s.,;:\-–|/]+$/u, "");
   const t = title.replace(/\s+/g, " ").trim();
@@ -355,7 +367,7 @@ async function sendTo(db: DatabaseSync, user: User, jobs: Job[], send: Sender, a
     template: {
       name: config.vatio.template,
       language: "es",
-      params: [String(total), templateTitle(jobs[0]!.title)],
+      params: templateParams(config.vatio.template, total, jobs[0]!.title),
     },
   });
   if (second.status !== 200 && second.status !== 202) {

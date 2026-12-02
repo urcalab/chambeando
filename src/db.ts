@@ -311,6 +311,15 @@ export function rowToUser(r: Row): User {
   };
 }
 
+/**
+ * Un aviso que se cerró deja de ofrecerse: sin vector no entra a ninguna búsqueda, y sale de los pendientes de
+ * todos. Los que ya lo recibieron conservan su link.
+ */
+export function closeJob(db: DatabaseSync, id: string): void {
+  db.prepare("UPDATE jobs SET embedding = NULL WHERE id = ?").run(id);
+  db.prepare("DELETE FROM deliveries WHERE job_id = ? AND status = 'pending'").run(id);
+}
+
 /** Pausa los avisos automáticos de una persona, con el motivo, y lo anota si cambió algo. */
 export function pauseUser(db: DatabaseSync, phone: string, reason: PauseReason, at = now()): void {
   const prev = db.prepare("SELECT active, paused_reason FROM users WHERE phone = ?").get(phone) as Row | undefined;

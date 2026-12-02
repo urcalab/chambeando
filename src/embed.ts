@@ -11,6 +11,16 @@ const MAX_CHARS = 1200;
 
 let extractor: Promise<any> | null = null;
 
+// Una pasada del modelo a la vez. Cada una ocupa memoria propia, y la ingesta, la búsqueda de cada persona y las
+// regiones nuevas pedían a la vez en el contenedor de 1 GB. Con un hilo tampoco ganaban nada en paralelo. La fila es
+// por lote: una búsqueda espera a lo más un lote de la ingesta, no la ingesta entera.
+let turn: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const next = turn.then(fn);
+  turn = next.catch(() => {});
+  return next;
+}
+
 /** Embeddings locales (384 dimensiones, normalizados). El modelo se descarga la primera vez. */
 export const localEmbedder: Embedder = async (texts, kind) => {
   extractor ??= pipeline("feature-extraction", MODEL, {
@@ -22,7 +32,7 @@ export const localEmbedder: Embedder = async (texts, kind) => {
   for (let i = 0; i < texts.length; i += BATCH) {
     // E5 espera el prefijo "query: " o "passage: " según qué lado de la comparación es.
     const batch = texts.slice(i, i + BATCH).map((t) => `${kind}: ${t.slice(0, MAX_CHARS)}`);
-    const tensor = await model(batch, { pooling: "mean", normalize: true });
+    const tensor = await oneAtATime(() => model(batch, { pooling: "mean", normalize: true }));
     const [n, dim] = tensor.dims as [number, number];
     const data = tensor.data as Float32Array;
     for (let j = 0; j < n; j++) out.push(data.slice(j * dim, (j + 1) * dim));

@@ -4,7 +4,7 @@ import { fromBlob, fromBlobs, now, rowToUser, toBlobs, type Job, type User } fro
 import { dot, type Embedder } from "./embed.ts";
 import { excludedTags, factsOf } from "./facts.ts";
 import type { Judge, PastFeedback } from "./llm.ts";
-import { acceptedModalities, daysSincePublished, jobKind, MAX_AGE_DAYS, modalityRegionOk, normalize, regionMatches } from "./text.ts";
+import { acceptedModalities, jobKind, localNow, MAX_AGE_DAYS, modalityRegionOk, normalize, regionMatches } from "./text.ts";
 
 const KIND_WORDS = { practica: "práctica profesional", part_time: "part-time, medio tiempo", full_time: "tiempo completo" };
 
@@ -110,9 +110,30 @@ export async function fillRoleVectors(db: DatabaseSync, embed: Embedder): Promis
   return rows.length;
 }
 
+/** Todas las columnas de `jobs` menos la descripción, que es lo más pesado y solo hace falta en los que se entregan. */
+const LIGHT_COLUMNS = [
+  "id", "source", "source_id", "country", "url", "title", "company", "location", "region", "modality", "job_type", "salary",
+  "published_at", "first_seen_at", "dedupe_key", "locality", "duplicate_of", "facts", "embedding",
+].map((c) => `j.${c}`).join(", ");
+
+/** Una fecha que empieza como ISO (2026-12-01…): las demás no se pueden comparar como texto y las revisa `rank`. */
+const ISO_DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*";
+
+/** El vector de un blob de SQLite, sin copiarlo si viene alineado a 4 bytes (casi siempre). */
+function vectorOf(b: Uint8Array): Float32Array {
+  return b.byteOffset % 4 === 0 ? new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4) : fromBlob(b);
+}
+
 /**
  * Los avisos más parecidos a la persona que pasan los filtros, que no tienen más de `MAX_AGE_DAYS` y que todavía no
  * recibió. Cada aviso vale lo que su mejor parecido con `queries` (ver `queriesOf`).
+ *
+ * Al guardar un perfil se recorren todos los avisos de su país (unos 20.000 de Chile en diciembre de 2026), y esto
+ * corre sin soltar el proceso: mientras dura, ninguna otra llamada se atiende. Antes se leían enteros, con la
+ * descripción, y se filtraban todos antes de ordenarlos: más de un segundo por búsqueda, y `registrar_opinion`, que
+ * solo actualiza una fila, llegaba a tardar 4,5 segundos esperando su turno. Ahora la base descarta los avisos viejos,
+ * se ordena por parecido y los filtros (que leen el JSON de la extracción) se aplican de arriba hacia abajo hasta
+ * juntar `limit`. La descripción se lee al final, solo de esos.
  */
 export function rank(
   db: DatabaseSync,
@@ -121,34 +142,49 @@ export function rank(
   opts: { since?: string; limit: number; skipStatuses: string[] },
 ): Scored[] {
   const marks = opts.skipStatuses.map(() => "?").join(",");
+  // El mismo corte de daysSincePublished, calculado una vez: por aviso armaba un Intl.DateTimeFormat, y eso era casi
+  // todo el tiempo de la búsqueda. Una fecha que no empieza como ISO no se descarta, como allá.
+  const today = Date.parse(`${localNow(user.country).date}T00:00:00Z`);
+  const oldest = new Date(today - MAX_AGE_DAYS * 86_400_000).toISOString().slice(0, 10);
   const rows = db
     .prepare(
-      `SELECT j.* FROM jobs j
+      `SELECT ${LIGHT_COLUMNS} FROM jobs j
        WHERE j.country = ? AND j.first_seen_at > ? AND j.duplicate_of IS NULL AND j.embedding IS NOT NULL
+         AND (j.published_at IS NULL OR j.published_at NOT GLOB '${ISO_DATE}' OR j.published_at >= ?)
          AND NOT EXISTS (SELECT 1 FROM deliveries d
                          WHERE d.phone = ? AND d.job_id = j.id AND d.status IN (${marks}))`,
     )
-    .all(user.country, opts.since ?? "", user.phone, ...opts.skipStatuses) as Array<Job & { embedding: Uint8Array }>;
-  const scored: Scored[] = [];
+    .all(user.country, opts.since ?? "", oldest, user.phone, ...opts.skipStatuses) as Array<Omit<Job, "description"> & { embedding: Uint8Array }>;
+  const scored: Array<{ row: (typeof rows)[number]; score: number }> = [];
   for (const row of rows) {
-    if ((daysSincePublished(row.published_at, user.country) ?? 0) > MAX_AGE_DAYS) continue;
-    if (!passesFilters(user, row)) continue;
-    const { embedding, ...job } = row;
-    const v = fromBlob(embedding);
-    scored.push({ job, score: Math.max(...queries.map((q) => dot(q, v))) });
+    const v = vectorOf(row.embedding);
+    let score = -Infinity;
+    for (const q of queries) score = Math.max(score, dot(q, v));
+    scored.push({ row, score });
   }
   scored.sort((a, b) => b.score - a.score);
   // Los portales republican el mismo aviso con otro id: se deja solo el primero de cada uno.
   const seen = new Set<string>();
-  const unique: Scored[] = [];
+  const picked: typeof scored = [];
   for (const s of scored) {
-    const key = normalize(`${s.job.title}|${s.job.company ?? ""}|${s.job.location ?? ""}`);
+    if (!passesFilters(user, s.row)) continue;
+    const key = normalize(`${s.row.title}|${s.row.company ?? ""}|${s.row.location ?? ""}`);
     if (seen.has(key)) continue;
     seen.add(key);
-    unique.push(s);
-    if (unique.length === opts.limit) break;
+    picked.push(s);
+    if (picked.length === opts.limit) break;
   }
-  return unique;
+  if (!picked.length) return [];
+  const described = new Map(
+    (db.prepare(`SELECT id, description FROM jobs WHERE id IN (${picked.map(() => "?").join(",")})`).all(...picked.map((s) => s.row.id)) as Array<{
+      id: string;
+      description: string;
+    }>).map((r) => [r.id, r.description]),
+  );
+  return picked.map(({ row, score }) => {
+    const { embedding: _e, ...job } = row;
+    return { job: { ...job, description: described.get(job.id) ?? "" }, score };
+  });
 }
 
 /**

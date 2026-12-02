@@ -72,6 +72,8 @@ export function createApp(
   adminKey = config.adminApiKey,
   hooks: ToolHooks = {},
   appDeps: AppDeps = {},
+  /** Si ya puede atender: hasta entonces /health responde 503 y kamal-proxy le sigue mandando todo al contenedor anterior. */
+  isReady: () => boolean = () => true,
 ) {
   const tools = createTools(db, embed, judge, hooks);
   const appApi = createAppApi(db, tools, appDeps);
@@ -102,6 +104,7 @@ export function createApp(
         return res.end(req.method === "HEAD" ? undefined : LANDING);
       }
       if (req.method === "GET" && path === "/health") {
+        if (!isReady()) return send(res, 503, { ok: false, cargando: true });
         const count = (t: string) => (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;
         return send(res, 200, { ok: true, jobs: count("jobs"), users: count("users") });
       }
@@ -210,14 +213,42 @@ if (import.meta.main) {
         .catch((e) => console.error("ingesta de regiones nuevas falló:", e));
     },
   };
-  createApp(db, localEmbedder, config.backendApiKey, config.llm.apiKey ? llmJudge : null, config.adminApiKey, hooks).listen(config.port, () => {
-    console.log(`chambeando escuchando en :${config.port}`);
-  });
+  // El modelo de embeddings se carga antes de decirse sano: así la primera persona después de un deploy no espera a
+  // que cargue. Si no carga, se atiende igual (las búsquedas lo vuelven a intentar) para no trabar el deploy.
+  let ready = false;
+  localEmbedder(["listo"], "query")
+    .catch((e) => console.error("no se pudo cargar el modelo de embeddings:", e))
+    .finally(() => (ready = true));
+  createApp(db, localEmbedder, config.backendApiKey, config.llm.apiKey ? llmJudge : null, config.adminApiKey, hooks, {}, () => ready).listen(
+    config.port,
+    () => console.log(`chambeando escuchando en :${config.port}`),
+  );
   const tick = () =>
     runCycle(db, localEmbedder)
       .then((r) => console.log(new Date().toISOString(), JSON.stringify(r)))
       .catch((e) => console.error("corrida falló:", e));
-  tick();
   // setInterval desborda sobre 2^31 ms (~24 días) y pasaría a disparar sin pausa.
-  setInterval(tick, Math.min(config.ingestEveryMinutes * 60_000, 2 ** 31 - 1));
+  const every = Math.min(config.ingestEveryMinutes * 60_000, 2 ** 31 - 1);
+  const first = firstRunIn(db, every);
+  console.log(`primera corrida en ${Math.round(first / 60_000)} min`);
+  setTimeout(() => {
+    tick();
+    setInterval(tick, every);
+  }, first);
+}
+
+/**
+ * Cuándo va la primera corrida después de arrancar. Antes iba al tiro: cada deploy corría una entera (ingesta,
+ * extracción, juez y envíos) en el contenedor nuevo mientras el anterior seguía atendiendo, en el mismo droplet sin
+ * swap. El 1 de diciembre hubo ocho deploys en media hora en pleno lanzamiento, y entre medio hubo 502 y timeouts.
+ * Ahora va cuando le toca según la última que terminó, y como mínimo un minuto después de arrancar, cuando el
+ * contenedor anterior ya se apagó. Si la última no terminó (el deploy la cortó), se repite a ese minuto.
+ */
+export function firstRunIn(db: DatabaseSync, every: number, at = Date.now()): number {
+  const last = db.prepare("SELECT started_at, finished_at FROM ingest_runs ORDER BY id DESC LIMIT 1").get() as
+    | { started_at: string; finished_at: string | null }
+    | undefined;
+  const soonest = 60_000;
+  if (!last?.finished_at) return soonest;
+  return Math.min(every, Math.max(soonest, Date.parse(last.started_at) + every - at));
 }

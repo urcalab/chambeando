@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
-import { now, toBlob } from "./db.ts";
+import { closeJob, now, toBlob } from "./db.ts";
 import type { Embedder } from "./embed.ts";
 import type { NewJob, Source } from "./sources/types.ts";
 import { normalize } from "./text.ts";
@@ -172,8 +172,7 @@ export async function ingest(
         const live = new Set(res.listed);
         const ours = db.prepare("SELECT id FROM jobs WHERE id LIKE ? AND embedding IS NOT NULL").all(`${name}:%`) as Array<{ id: string }>;
         for (const { id } of ours.filter((r) => !live.has(r.id))) {
-          db.prepare("UPDATE jobs SET embedding = NULL WHERE id = ?").run(id);
-          db.prepare("DELETE FROM deliveries WHERE job_id = ? AND status = 'pending'").run(id);
+          closeJob(db, id);
           closed++;
         }
       }

@@ -9,15 +9,15 @@ import { fromBlob, getUser, now, openDb, pauseUser, toBlob } from "../src/db.ts"
 import { linkToken, recordClick, stats } from "../src/feedback.ts";
 import { createAdmin, maskPhone, phoneId } from "../src/admin.ts";
 import { ANALYTICS_DAYS, publicStats } from "../src/analytics.ts";
-import { createApp } from "../src/server.ts";
+import { createApp, firstRunIn } from "../src/server.ts";
 import type { AddressInfo } from "node:net";
 import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WORDS, sameLocality, sharedWords } from "../src/ingest.ts";
 import { newRegions, sources } from "../src/cycle.ts";
 import type { Embedder } from "../src/embed.ts";
-import { buildPrompt, parseVerdicts, type Judge } from "../src/llm.ts";
+import { buildPrompt, modelJudge, parseVerdicts, type Judge } from "../src/llm.ts";
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
-import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateTitle, type Replied, type Sender } from "../src/notify.ts";
+import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
@@ -347,6 +347,22 @@ test("un aviso publicado hace más de un mes no se manda; uno sin fecha, sí", a
   const queries = queriesOf(db.prepare("SELECT embedding, role_embeddings FROM users WHERE phone = ?").get(phone) as any);
   const ids = rank(db, user, queries, { limit: 10, skipStatuses: [] }).map((s) => s.job.id).sort();
   assert.deepEqual(ids, ["mes", "nuevo", "sin-fecha"]);
+
+  // El corte va en la consulta, con la fecha del país: 30 días justos todavía sirve, 31 no. Una fecha que no empieza
+  // como ISO no se puede comparar y no descarta, como en daysSincePublished.
+  const today = Date.parse(`${localNow("CL").date}T00:00:00Z`);
+  const local = (ago: number) => new Date(today - ago * 86_400_000).toISOString().slice(0, 10);
+  await addJob(db, { id: "treinta", title: "Contador general", company: "E" });
+  await addJob(db, { id: "treinta-y-uno", title: "Contador general", company: "F" });
+  await addJob(db, { id: "raro", title: "Contador general", company: "G" });
+  db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'treinta'").run(`${local(30)} 23:59`);
+  db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'treinta-y-uno'").run(`${local(31)}T12:00:00.000Z`);
+  db.prepare("UPDATE jobs SET published_at = 'hace 3 días', description = 'Buscamos contador' WHERE id = 'raro'").run();
+  const found = rank(db, user, queries, { limit: 10, skipStatuses: [] });
+  assert.deepEqual(found.map((s) => s.job.id).sort(), ["mes", "nuevo", "raro", "sin-fecha", "treinta"]);
+  // La descripción se lee al final, solo de los que se entregan.
+  assert.equal(found.find((s) => s.job.id === "raro")!.job.description, "Buscamos contador");
+  assert.ok(!("embedding" in found[0]!.job));
 });
 
 test("el juez sabe cuándo solo le sirve remoto, y la plantilla corta el cargo donde termina una parte", () => {
@@ -810,13 +826,18 @@ test("feedback: links con token cuentan clics, y la opinión y la postulación l
     assert.equal(recordClick(db, token.slice(0, 7)), `https://x/${saved.avisos[0]!.id}`);
     assert.equal(recordClick(db, token.slice(0, 4)), null);
 
-    // El agente puede mandar el código del link o el link entero en vez del id interno.
-    assert.deepEqual(await tools.registrar_opinion({ phone, aviso_id: token, util: true }), { registrado: true });
-    assert.deepEqual(await tools.registrar_opinion({ phone, aviso_id: link, util: true }), { registrado: true });
+    // El agente puede mandar el código del link o el link entero en vez del id interno, o el código con el portal
+    // adelante ("chiletrabajos:b3bz8emirs"). Recibe el aviso con su link, para poder repetírselo a la persona.
+    const opinion = { registrado: true, aviso: { cargo: saved.avisos[0]!.cargo, empresa: "Confidencial", url: link } };
+    assert.deepEqual(await tools.registrar_opinion({ phone, aviso_id: token, util: true }), opinion);
+    assert.deepEqual(await tools.registrar_opinion({ phone, aviso_id: link, util: true }), opinion);
+    assert.deepEqual(await tools.registrar_opinion({ phone, aviso_id: `chiletrabajos:${token}`, util: true }), opinion);
+    assert.deepEqual(await tools.registrar_opinion({ phone, aviso_id: `laborum:${token.toUpperCase()}`, util: true }), opinion);
     await assert.rejects(tools.registrar_opinion({ phone, aviso_id: "zzzzzzzz", util: true }), /No le hemos mandado/);
+    await assert.rejects(tools.registrar_opinion({ phone, aviso_id: "laborum:zzzzzzzz", util: true }), /No le hemos mandado/);
     // Un pedazo del título vale si calza con uno solo de los que recibió ("ID 1420 SERPAJ…" llegó como "1420").
     await assert.rejects(tools.registrar_opinion({ phone, aviso_id: "Contador", util: false }), /No le hemos mandado/);
-    assert.deepEqual(await tools.registrar_opinion({ phone, aviso_id: "junior", util: false }), { registrado: true });
+    assert.equal((await tools.registrar_opinion({ phone, aviso_id: "junior", util: false })).registrado, true);
     await tools.registrar_opinion({ phone, aviso_id: saved.avisos[0]!.id, util: true, postulo: true });
     // Vatio no manda `util: false` en el body: si no viene, no le sirvió.
     await tools.registrar_opinion({ phone, aviso_id: saved.avisos[1]!.id, motivo: "pedían inglés" });
@@ -2052,4 +2073,138 @@ test("push a iOS directo por APNs, y cada dispositivo por el canal de su platafo
   });
   assert.equal(off.held, 1);
   assert.deepEqual(texts, []);
+});
+
+test("un aviso que alguien encontró cerrado deja de ofrecerse, también a quien lo tenía pendiente", async () => {
+  const db = openDb(":memory:");
+  await addJob(db, { id: "a", title: "Contador general" });
+  await addJob(db, { id: "b", title: "Contador junior" });
+  const tools = createTools(db, fakeEmbed, null);
+  const [one, other, third] = ["+56911110101", "+56911110102", "+56911110103"];
+  const saved = await tools.guardar_preferencias({ phone: one, resumen: "contador" });
+  const closed = saved.avisos[0]!.id;
+  await tools.guardar_preferencias({ phone: other, resumen: "contador" });
+  db.prepare("UPDATE deliveries SET status = 'pending' WHERE phone = ? AND job_id = ?").run(other, closed);
+
+  await tools.registrar_opinion({ phone: one, aviso_id: closed, util: true, cerrado: true, motivo: "ya no está disponible" });
+  assert.equal((db.prepare("SELECT embedding FROM jobs WHERE id = ?").get(closed) as { embedding: unknown }).embedding, null);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE status = 'pending'").get() as { n: number }).n, 0);
+  const later = await tools.guardar_preferencias({ phone: third, resumen: "contador" });
+  assert.ok(!later.avisos.some((a) => a.id === closed));
+  // Quien ya lo recibió conserva el link.
+  assert.equal(recordClick(db, linkToken(one, closed)), `https://x/${closed}`);
+});
+
+test("un texto libre que se pasa del largo se corta en vez de rechazar la llamada", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56911110104";
+  const saved = await tools.guardar_preferencias({ phone, resumen: "r".repeat(1200), estudios: `${"Ingeniería comercial ".repeat(20)}fin`, nombre: "n".repeat(100) });
+  assert.equal(saved.preferencias.resumen.length, 1000);
+  assert.ok(saved.preferencias.estudios!.length <= 300 && saved.preferencias.estudios!.startsWith("Ingeniería comercial"));
+  assert.equal(saved.preferencias.nombre!.length, 80);
+  await assert.rejects(tools.guardar_preferencias({ phone, resumen: "  x " }), /resumen/);
+});
+
+test("guardar solo dónde busca o qué no quiere no vuelve a calcular los vectores, y un cargo nuevo calcula solo el suyo", async () => {
+  const db = openDb(":memory:");
+  const calls: string[][] = [];
+  const counting: Embedder = async (texts, kind) => {
+    calls.push(texts);
+    return fakeEmbed(texts, kind);
+  };
+  const tools = createTools(db, counting, null);
+  const phone = "+56911110105";
+  await tools.guardar_preferencias({ phone, resumen: "contador", cargos: ["contador", "vendedor"] });
+  assert.deepEqual(calls.map((c) => c.length), [3]);
+
+  calls.length = 0;
+  await tools.guardar_preferencias({ phone, comunas: ["Maipú"], sueldo_minimo: 600_000, excluir: ["call center"], modalidades: ["presencial"] });
+  assert.deepEqual(calls, []);
+
+  await tools.guardar_preferencias({ phone, cargos: ["contador", "enfermera"] });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0]!.length, 2); // el perfil, que nombra los cargos, y solo el cargo nuevo
+  assert.equal(calls[0]![1], "enfermera");
+  // Lo guardado es lo mismo que si se calculara todo de nuevo.
+  const row = db.prepare("SELECT embedding, role_embeddings FROM users WHERE phone = ?").get(phone) as { embedding: Uint8Array; role_embeddings: Uint8Array };
+  const [profile, ...roles] = await fakeEmbed([calls[0]![0]!, "contador", "enfermera"], "query");
+  assert.deepEqual([...fromBlob(row.embedding)], [...profile!]);
+  assert.deepEqual(queriesOf(row).map((v) => [...v]), roles.map((v) => [...v]));
+});
+
+test("la plantilla de avisos nuevos: la de antes con el total suelto, la nueva con la frase entera", () => {
+  assert.deepEqual(templateParams("nuevos_avisos", 6, "Analista QA."), ["6", "Analista QA"]);
+  assert.deepEqual(templateParams("nuevos_avisos_v2", 1, "Analista QA"), ["un aviso nuevo", "Analista QA"]);
+  assert.deepEqual(templateParams("nuevos_avisos_v2", 3, "Analista QA"), ["3 avisos nuevos", "Analista QA y 2 más"]);
+});
+
+test("el juez con la persona esperando respeta su tope de tiempo: reintenta solo si alcanza", async () => {
+  const user = {
+    country: "CL", summary: "ventas", studies: null, first_job: null, job_kinds: [], roles: [], regions: [],
+    modalities: [], modality_regions: {}, localities: [], min_salary: null, exclude: [],
+  } as any;
+  const job = { id: "a", title: "Vendedor", company: null, location: null, modality: null, job_type: null, salary: null, description: "" } as any;
+  const timeouts: number[] = [];
+  const flaky = modelJudge("x/juez", async (_prompt, _model, timeoutMs) => {
+    timeouts.push(timeoutMs!);
+    return timeouts.length === 1 ? "no es json" : '{"avisos":[{"n":1,"sirve":true,"motivo":"vende"}]}';
+  });
+  assert.deepEqual(await flaky(user, [], [job], { budgetMs: 15_000 }), [{ ok: true, reason: "vende" }]);
+  assert.equal(timeouts.length, 2);
+  assert.ok(timeouts.every((t) => t <= 15_000));
+  // Sin tope, el de una corrida: 60 s por intento.
+  timeouts.length = 0;
+  await flaky(user, [], [job]);
+  assert.equal(timeouts[0], 60_000);
+
+  let tries = 0;
+  const failing = modelJudge("x/juez", async () => {
+    tries++;
+    throw new Error("se acabó el tiempo");
+  });
+  await assert.rejects(failing(user, [], [job], { budgetMs: 2_000 }), /se acabó el tiempo/);
+  assert.equal(tries, 1);
+
+  // La búsqueda le pasa el tope de config, y si el juez falla entrega los más parecidos sin revisar.
+  const db = openDb(":memory:");
+  await addJob(db, { id: "v", title: "Vendedor de tienda" });
+  const seen: Array<{ budgetMs?: number } | undefined> = [];
+  const broken: Judge = async (_u, _p, _jobs, opts) => {
+    seen.push(opts);
+    throw new Error("caído");
+  };
+  const saved = await createTools(db, fakeEmbed, broken).guardar_preferencias({ phone: "+56911110106", resumen: "vendedor" });
+  assert.deepEqual(seen, [{ budgetMs: config.llm.interactiveBudgetMs }]);
+  assert.deepEqual(saved.avisos.map((a) => a.id), ["v"]);
+});
+
+test("después de un deploy la corrida espera su turno, salvo que el deploy haya cortado la anterior", () => {
+  const db = openDb(":memory:");
+  const hour = 3_600_000;
+  const at = Date.parse("2026-12-01T20:30:00Z");
+  assert.equal(firstRunIn(db, hour, at), 60_000);
+  db.prepare("INSERT INTO ingest_runs (started_at, finished_at) VALUES (?, ?)").run("2026-12-01T20:00:00.000Z", "2026-12-01T20:10:00.000Z");
+  assert.equal(firstRunIn(db, hour, at), 30 * 60_000);
+  // Le tocaba en 30 segundos, o ya se pasó: al minuto, cuando el contenedor anterior ya se apagó.
+  assert.equal(firstRunIn(db, hour, Date.parse("2026-12-01T20:59:30Z")), 60_000);
+  assert.equal(firstRunIn(db, hour, Date.parse("2026-12-01T23:00:00Z")), 60_000);
+  // La última quedó a medias.
+  db.prepare("INSERT INTO ingest_runs (started_at) VALUES (?)").run("2026-12-01T20:20:00.000Z");
+  assert.equal(firstRunIn(db, hour, at), 60_000);
+});
+
+test("/health responde 503 mientras carga el modelo, para que kamal-proxy no le pase tráfico", async () => {
+  let ready = false;
+  const server = createApp(openDb(":memory:"), fakeEmbed, "k", null, "", {}, {}, () => ready).listen(0);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    assert.equal((await fetch(`${base}/health`)).status, 503);
+    ready = true;
+    const res = await fetch(`${base}/health`);
+    assert.equal(res.status, 200);
+    assert.equal(((await res.json()) as { ok: boolean }).ok, true);
+  } finally {
+    server.close();
+  }
 });

@@ -28,6 +28,12 @@ export const config = {
     model: env.LLM_MODEL ?? "google/gemma-4-26b-a4b-it",
     /** El que saca los datos de cada aviso nuevo (facts.ts). */
     factsModel: env.FACTS_MODEL ?? "google/gemma-4-26b-a4b-it",
+    /**
+     * Cuánto puede tardar el juez, reintento incluido, cuando la persona espera la respuesta (guardar_preferencias y
+     * buscar_avisos, con 30 s de tope en Vatio). Si no alcanza, se entregan los más parecidos sin revisar, que es mejor
+     * que una herramienta que no responde: el 1 de diciembre una llegó a los 30 s y el agente no supo si se guardó.
+     */
+    interactiveBudgetMs: Number(env.LLM_INTERACTIVE_BUDGET_MS ?? 15_000),
   },
   /** La app de iOS y Android (app.ts). */
   app: {

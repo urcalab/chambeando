@@ -173,11 +173,16 @@ export const COUNTRY_TZ: Record<Country, string> = {
 };
 
 /** Fecha (YYYY-MM-DD) y hora local de un instante en el país. */
+// Armar un Intl.DateTimeFormat cuesta mucho más que usarlo: uno por país, y se reutiliza.
+const LOCAL_FORMATS = new Map<Country, Intl.DateTimeFormat>();
+
 export function localNow(country: Country, at = new Date()): { date: string; hour: number } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", { timeZone: COUNTRY_TZ[country], year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
-      .formatToParts(at).map((p) => [p.type, p.value]),
-  );
+  let format = LOCAL_FORMATS.get(country);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-CA", { timeZone: COUNTRY_TZ[country], year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+    LOCAL_FORMATS.set(country, format);
+  }
+  const parts = Object.fromEntries(format.formatToParts(at).map((p) => [p.type, p.value]));
   return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 

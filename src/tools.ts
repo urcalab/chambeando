@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { config } from "./config.ts";
-import { getUser, now, pauseUser, resumeUser, toBlob, toBlobs, type Job, type User } from "./db.ts";
+import { closeJob, fromBlob, fromBlobs, getUser, now, pauseUser, resumeUser, toBlob, toBlobs, type Job, type User } from "./db.ts";
 import type { Embedder } from "./embed.ts";
 import type { Judge } from "./llm.ts";
 import { pastFeedback, queriesOf, rank, userText } from "./match.ts";
@@ -23,12 +23,18 @@ export class ToolError extends Error {
 const Phone = z.string().transform(normalizePhone).refine((p) => p.length >= 9, "teléfono inválido");
 const Modalities = z.array(z.enum(["presencial", "hibrido", "remoto"]));
 
+/**
+ * Un texto libre que se pasa del largo se corta, en vez de rechazar la llamada entera: unos estudios de más de 200
+ * caracteres devolvían 422 y el agente tenía que volver a llamar (2026-12-02).
+ */
+const Text = (max: number) => z.string().transform((s) => s.trim().slice(0, max).trim());
+
 const Preferences = z.object({
   phone: Phone,
   pais: z.string().optional(),
-  nombre: z.string().trim().max(80).optional(),
-  resumen: z.string().trim().min(3).max(1000).optional(),
-  estudios: z.string().trim().max(200).optional(),
+  nombre: Text(80).optional(),
+  resumen: Text(1000).pipe(z.string().min(3)).optional(),
+  estudios: Text(300).optional(),
   primer_trabajo: z.boolean().optional(),
   tipos: z.array(z.enum(JOB_KINDS)).optional(),
   cargos: z.array(z.string().trim().min(1)).max(10).optional(),
@@ -88,6 +94,34 @@ export function preferencesOf(user: User) {
  * eso lo hace `guardar_preferencias`. La consola lo usa para corregir un perfil sin mostrarle nada a la persona.
  */
 export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: ToolHooks = {}) {
+  /**
+   * Los vectores del perfil entero y de cada cargo. Lo que no cambió se reutiliza: casi siempre el agente guarda solo
+   * dónde busca, cuánto quiere ganar o qué no quiere, que no son parte del texto del perfil, y calcularlos de nuevo
+   * eran unos 80 ms por texto en el modelo que comparte con la ingesta.
+   */
+  async function profileVectors(old: User | null, next: Parameters<typeof userText>[0]): Promise<{ vector: Float32Array; roleVectors: Float32Array[] }> {
+    const text = userText(next);
+    const known = new Map<string, Float32Array>();
+    let vector: Float32Array | undefined;
+    const stored = old
+      ? (db.prepare("SELECT embedding, role_embeddings FROM users WHERE phone = ?").get(old.phone) as
+          | { embedding: Uint8Array | null; role_embeddings: Uint8Array | null }
+          | undefined)
+      : undefined;
+    if (old && stored?.embedding) {
+      const profile = fromBlob(stored.embedding);
+      if (userText(old) === text) vector = profile;
+      const roles = stored.role_embeddings?.length ? fromBlobs(stored.role_embeddings, profile.length) : [];
+      if (roles.length === old.roles.length) old.roles.forEach((r, i) => known.set(r, roles[i]!));
+    }
+    const missing = [...new Set(next.roles.filter((r) => !known.has(r)))];
+    const texts = [...(vector ? [] : [text]), ...missing];
+    const fresh = texts.length ? await embed(texts, "query") : [];
+    vector ??= fresh.shift()!;
+    missing.forEach((r, i) => known.set(r, fresh[i]!));
+    return { vector, roleVectors: next.roles.map((r) => known.get(r)!) };
+  }
+
   return async function saveProfile(input: unknown): Promise<{ user: User; queries: Float32Array[]; isNew: boolean }> {
     const p = Preferences.parse(input);
     const old = getUser(db, p.phone);
@@ -125,7 +159,7 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
     // Una región de `solo_en` también es de las suyas: si no, el filtro de región la descartaría antes.
     next.regions = [...new Set([...next.regions, ...Object.values(next.modality_regions).flat()])];
     // El perfil entero y cada cargo por separado: `rank` busca con los cargos, o con el perfil si no hay (ver queriesOf).
-    const [vector, ...roleVectors] = await embed([userText(next), ...next.roles], "query");
+    const { vector, roleVectors } = await profileVectors(old, next);
     const t = now();
     db.prepare(
       `INSERT INTO users (phone, country, name, summary, studies, first_job, job_kinds, roles, regions, modalities, modality_regions, localities,
@@ -190,7 +224,8 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       .map((f) => ({ ...f, reason: judge ? "sin revisión: el modelo falló" : "sin revisión: no hay modelo", model: null as string | null }));
     if (judge && found.length) {
       try {
-        const verdicts = await judge(user, pastFeedback(db, user.phone), found.map((f) => f.job));
+        // La persona está esperando la respuesta: el modelo tiene un tope de tiempo, con su reintento incluido.
+        const verdicts = await judge(user, pastFeedback(db, user.phone), found.map((f) => f.job), { budgetMs: config.llm.interactiveBudgetMs });
         const reject = db.prepare(
           // Un aviso que la corrida dejó sin revisar (`skipped`) sí lo revisó el modelo ahora.
           `INSERT INTO deliveries (phone, job_id, score, reason, status, created_at, model) VALUES (?, ?, ?, ?, 'rejected', ?, ?)
@@ -217,11 +252,13 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
   /**
    * El aviso al que se refiere la persona. El agente puede mandar el id interno ("laborum:123") o, como el mensaje
    * automático solo muestra links, el código del link ("sjrr3muj6z") o el link entero. Solo vale un aviso que se le mandó.
+   * A veces arma un id con el portal y el código del link ("chiletrabajos:b3bz8emirs"): eran 18 de los 21 errores de
+   * registrar_opinion de la semana al 2 de diciembre, y esas opiniones se perdían. Vale lo que va después de los `:`.
    */
   function resolveJobId(phone: string, ref: string): string | null {
     const sent = db.prepare("SELECT job_id FROM deliveries WHERE phone = ? AND job_id = ? AND status = 'sent'");
     if (sent.get(phone, ref)) return ref;
-    const token = ref.trim().replace(/\/+$/, "").split("/").pop()!.toLowerCase();
+    const token = ref.trim().replace(/\/+$/, "").split(/[/:]/).pop()!.toLowerCase();
     if (token.length >= 6) {
       const rows = db
         .prepare("SELECT job_id FROM deliveries WHERE phone = ? AND status = 'sent' AND token LIKE ? LIMIT 2")
@@ -286,6 +323,11 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       return { avisos: jobs.map((j) => present(j, p.phone)) };
     },
 
+    /**
+     * Devuelve el aviso con su link: Vatio descarta una respuesta que trae un link que no entregó una herramienta, y el
+     * de un aviso que llegó en un mensaje automático no lo entregó ninguna. Sin esto, "para postular entra al link"
+     * salía sin el link (2026-12-01).
+     */
     async registrar_opinion(input: unknown) {
       const p = z
         .object({
@@ -295,7 +337,8 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
           // si `util` no viene, el agente dijo false.
           util: z.boolean().default(false),
           postulo: z.boolean().optional(),
-          motivo: z.string().trim().max(300).optional(),
+          motivo: Text(300).optional(),
+          cerrado: z.boolean().default(false),
         })
         .parse(input);
       const who = getUser(db, p.phone);
@@ -307,7 +350,14 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
         `UPDATE deliveries SET useful = ?, applied = COALESCE(?, applied), feedback = COALESCE(?, feedback)
          WHERE phone = ? AND job_id = ?`,
       ).run(p.util || p.postulo ? 1 : 0, p.postulo === undefined ? null : p.postulo ? 1 : 0, p.motivo ?? null, p.phone, jobId);
-      return { registrado: true };
+      // La mayoría de los portales no dice cuándo se cierra un aviso (ver `listed` en sources/types.ts): si alguien lo
+      // encontró cerrado, deja de ofrecerse, como los que la ingesta ve desaparecer del listado.
+      if (p.cerrado) closeJob(db, jobId);
+      const job = db.prepare("SELECT * FROM jobs WHERE id = ?").get(jobId) as Job | undefined;
+      return {
+        registrado: true,
+        ...(job ? { aviso: { cargo: job.title, empresa: job.company ?? "Confidencial", url: jobLink(p.phone, job) } } : {}),
+      };
     },
 
     /** Pausa o reanuda los avisos automáticos. */

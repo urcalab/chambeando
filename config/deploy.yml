@@ -26,7 +26,11 @@ proxy:
   host: chambeando.urcalab.com
   app_port: 8787
   healthcheck:
+    # Responde 503 hasta que carga el modelo de embeddings (src/server.ts): kamal-proxy no le pasa tráfico antes.
     path: /health
+
+# El contenedor nuevo carga el modelo antes de decirse sano; con la máquina ocupada puede pasar de los 30 s por defecto.
+deploy_timeout: 60
 
 registry:
   username: urcalab
