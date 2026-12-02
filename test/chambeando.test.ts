@@ -2067,7 +2067,7 @@ test("push a iOS directo por APNs, y cada dispositivo por el canal de su platafo
     apple.close();
   }
 
-  // Solo con Firebase, un iPhone cuenta como sin app (le llega por WhatsApp) en vez de fallar cada hora.
+  // Solo con Firebase, a un iPhone no se le intenta el push (no falla cada hora) ni le llega por WhatsApp: espera en la app.
   const sent: string[] = [];
   const android = routedPush({ android: async (d) => (sent.push(d.token), "ok") })!;
   assert.deepEqual([...android.platforms!], ["android"]);
@@ -2089,5 +2089,13 @@ test("push a iOS directo por APNs, y cada dispositivo por el canal de su platafo
   });
   assert.equal(r.push, 0);
   assert.equal(r.failed, 0);
-  assert.deepEqual(texts, [phone]);
+  assert.equal(r.held, 1);
+  assert.deepEqual(texts, []);
+  // Lo mismo con la app sin notificaciones activadas (una sesión sin token de push).
+  db.prepare("UPDATE app_sessions SET push_token = NULL, platform = NULL").run();
+  const off = await notifyAll(db, async (m) => (texts.push(m.to), { status: 202, mode: "text", id: 1 }), {
+    at: new Date("2026-11-23T15:00:00Z"), push: android, whatsapp: true, replied: async () => false,
+  });
+  assert.equal(off.held, 1);
+  assert.deepEqual(texts, []);
 });
