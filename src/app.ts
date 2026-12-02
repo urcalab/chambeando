@@ -188,6 +188,8 @@ export type AppApi = ReturnType<typeof createAppApi>;
  * secreto del webhook (`Vatio-Signature: t=…,v1=…`, HMAC-SHA256 de "t.cuerpo"). Se contesta con la misma identidad
  * que lleva el chat de la app (sub = phoneId del número): para Chamba, la persona de WhatsApp y la de la app son una.
  * Sin secreto o sin llave contesta 404 y la conversación de WhatsApp sigue anónima, como hasta ahora.
+ * Este mismo URL es el endpoint del webhook, sin eventos elegidos, y Vatio le manda todos (el ping de test_webhook,
+ * los de cada mensaje): firmados, se reciben y se ignoran con 200, para que Vatio no apague el endpoint por fallas.
  */
 export function vatioIdentify(
   raw: string,
@@ -204,7 +206,8 @@ export function vatioIdentify(
   const signed = parts.some(([k, v]) => k === "v1" && v !== undefined && same(v, expected));
   if (!signed || !Number.isFinite(t) || Math.abs(at / 1000 - t) > 300) return { status: 401, body: { error: "Firma inválida" } };
   const event = JSON.parse(raw) as { event?: string; channel?: string; phone?: string };
+  if (event.event !== "contact.identify") return { status: 200, body: { ok: true } };
   const phone = normalizePhone(event.phone ?? "");
-  if (event.event !== "contact.identify" || event.channel !== "whatsapp" || phone.length < 10) return { status: 404, body: { error: "No existe" } };
+  if (event.channel !== "whatsapp" || phone.length < 10) return { status: 404, body: { error: "No existe" } };
   return { status: 200, body: { identity: chatToken(phone, null, key, at).token } };
 }

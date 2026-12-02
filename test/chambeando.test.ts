@@ -1997,6 +1997,10 @@ test("Vatio pregunta quién es un número de WhatsApp: la misma identidad que la
   assert.equal(vatioIdentify(raw, sig(secret), { secret: "", identityKey, at }).status, 404);
   const ig = JSON.stringify({ event: "contact.identify", channel: "instagram", phone: "" });
   assert.equal(vatioIdentify(ig, sig(secret, t, ig), { secret, identityKey, at }).status, 404);
+  // Los demás eventos del webhook (el ping de test_webhook) se reciben y se ignoran, si vienen firmados.
+  const ping = JSON.stringify({ id: "evt_1", type: "ping", workspace: "chambeando", environment: "live", data: {} });
+  assert.deepEqual(vatioIdentify(ping, sig(secret, t, ping), { secret, identityKey, at }), { status: 200, body: { ok: true } });
+  assert.equal(vatioIdentify(ping, sig("otro", t, ping), { secret, identityKey, at }).status, 401);
 });
 
 test("push a iOS directo por APNs, y cada dispositivo por el canal de su plataforma", async () => {
