@@ -211,7 +211,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
    * El modelo descarta primero los que no calzan con el perfil. Si falla, se entregan los más parecidos sin revisar
    * antes que dejar a la persona sin respuesta.
    */
-  async function searchAndMark(user: User, queries: Float32Array[]): Promise<ReturnType<typeof present>[]> {
+  async function searchAndMark(user: User, queries: Float32Array[], startedAt: number): Promise<ReturnType<typeof present>[]> {
     db.prepare("UPDATE users SET searched_at = ? WHERE phone = ?").run(now(), user.phone);
     const found = rank(db, user, queries, {
       limit: judge ? config.candidatesPerUser : config.maxJobsPerMessage,
@@ -224,8 +224,10 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       .map((f) => ({ ...f, reason: judge ? "sin revisión: el modelo falló" : "sin revisión: no hay modelo", model: null as string | null }));
     if (judge && found.length) {
       try {
-        // La persona está esperando la respuesta: el modelo tiene un tope de tiempo, con su reintento incluido.
-        const verdicts = await judge(user, pastFeedback(db, user.phone), found.map((f) => f.job), { budgetMs: config.llm.interactiveBudgetMs });
+        // La persona está esperando la respuesta: el modelo tiene lo que le queda a la herramienta, con su reintento
+        // incluido. Guardar el perfil puede haber esperado su turno con el modelo de embeddings.
+        const budgetMs = Math.max(1, config.llm.interactiveBudgetMs - (Date.now() - startedAt));
+        const verdicts = await judge(user, pastFeedback(db, user.phone), found.map((f) => f.job), { budgetMs });
         const reject = db.prepare(
           // Un aviso que la corrida dejó sin revisar (`skipped`) sí lo revisó el modelo ahora.
           `INSERT INTO deliveries (phone, job_id, score, reason, status, created_at, model) VALUES (?, ?, ?, ?, 'rejected', ?, ?)
@@ -278,8 +280,9 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
   return {
     /** Crea o actualiza el perfil y devuelve los avisos que ya le sirven. Los campos que no vienen se conservan. */
     async guardar_preferencias(input: unknown) {
+      const startedAt = Date.now();
       const { user, queries, isNew } = await saveProfile(input);
-      return { guardado: true, nuevo: isNew, preferencias: preferencesOf(user), avisos: await searchAndMark(user, queries) };
+      return { guardado: true, nuevo: isNew, preferencias: preferencesOf(user), avisos: await searchAndMark(user, queries, startedAt) };
     },
 
     /** Lo que tenemos guardado de la persona, para mostrárselo. */
@@ -302,6 +305,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
      * hay pendientes, no se repite: `sin_novedades` le dice al agente que se lo cuente así.
      */
     async buscar_avisos(input: unknown) {
+      const startedAt = Date.now();
       const p = z.object({ phone: Phone }).parse(input);
       const user = engaged(requireUser(db, p.phone));
       const queries = userQueries(db, p.phone);
@@ -311,7 +315,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
         hasPending ||
         rank(db, user, queries, { since: user.searched_at, limit: 1, skipStatuses: ["sent", "rejected"] }).length > 0;
       if (!fresh) return { avisos: [], sin_novedades: true };
-      return { avisos: await searchAndMark(user, queries), sin_novedades: false };
+      return { avisos: await searchAndMark(user, queries, startedAt), sin_novedades: false };
     },
 
     /** Los avisos que el match dejó listos y todavía no se le mostraron. */
