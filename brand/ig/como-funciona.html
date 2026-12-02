@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Carrusel de Instagram "Cómo funciona" (diciembre de 2026), para la gente que busca trabajo: 9 láminas de 1080x1350
-  en fondo claro, con el amarillo solo para destacar (de fondo es muy chillón),
+  en fondo claro, con el amarillo solo para destacar (de fondo es muy chillón, y en letra sobre oscuro no pega),
   el 4:5 que es lo más alto que acepta el feed. La grilla del perfil muestra la portada recortada al centro en 3:4, así
   que nada importante va pegado a los costados.
   Abierto en el navegador muestra todas las láminas una debajo de otra; con #3 al final de la URL muestra solo la
@@ -26,20 +26,14 @@ body.una .slide.on { display: flex; }
 .slide { width: 1080px; height: 1350px; margin: 0 auto 40px; position: relative; overflow: hidden; display: flex; flex-direction: column;
          padding: 88px 88px 70px; background: var(--paper); color: var(--ink); --sub: var(--muted); }
 .portada .chat { margin: 72px 10px 0; transform: rotate(-1.6deg); box-shadow: 0 40px 70px -36px rgb(18 36 31 / 0.55); }
-.slide.oscura { background: var(--ink); color: #edf3ee; --sub: #a3b3ab; }
 
-/* Abajo el sitio y "Desliza". */
+/* Abajo a la derecha, el número de lámina. */
 .c { width: 64px; height: 64px; border-radius: 50%; background: var(--marker); color: var(--ink); display: grid; place-items: center;
      font: 800 42px/1 var(--display); padding-bottom: 4px; flex: none; }
-.pie { margin-top: auto; padding-top: 40px; display: flex; justify-content: space-between; align-items: baseline; font: 600 30px/1 var(--body); color: var(--sub); }
-.pie b { font: 800 34px/1 var(--display); color: var(--ink); letter-spacing: -0.01em; }
-.pie b span { font-weight: 500; }
-.oscura .pie b { color: #edf3ee; }
-.pie .sigue { color: inherit; }
-.pie .sigue::after { content: " →"; }
+.pie { margin-top: auto; padding-top: 40px; display: flex; justify-content: flex-end; font: 600 30px/1 var(--body); color: var(--sub); }
 
 .cuerpo { display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }
-.paso { align-self: flex-start; background: var(--ink); color: var(--marker); font: 700 28px/1 var(--body); letter-spacing: 0.06em;
+.paso { align-self: flex-start; background: var(--ink); color: var(--paper); font: 700 28px/1 var(--body); letter-spacing: 0.06em;
         text-transform: uppercase; padding: 13px 22px 12px; border-radius: 999px; margin-bottom: 26px; }
 h1 { font: 800 128px/0.94 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
 h2 { font: 800 94px/0.97 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
@@ -67,12 +61,12 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 
 /* Lámina 2 */
 .dolor { list-style: none; margin-top: 44px; }
-.dolor li { display: grid; grid-template-columns: 64px 1fr; gap: 26px; align-items: start; padding: 26px 0; border-top: 2px solid #2f4a40;
+.dolor li { display: grid; grid-template-columns: 64px 1fr; gap: 26px; align-items: start; padding: 26px 0; border-top: 2px solid var(--line);
             font: 600 40px/1.24 var(--body); }
-.dolor li:last-child { border-bottom: 2px solid #2f4a40; }
-.dolor li::before { content: "✕"; width: 60px; height: 60px; border-radius: 50%; border: 3px solid #4a6b5f; color: #a3b3ab;
+.dolor li:last-child { border-bottom: 2px solid var(--line); }
+.dolor li::before { content: "✕"; width: 60px; height: 60px; border-radius: 50%; background: var(--chat); color: var(--muted);
                     display: grid; place-items: center; font: 700 30px/1 var(--body); margin-top: -5px; }
-.remate { margin-top: 64px; font: 800 88px/0.98 var(--display); letter-spacing: -0.03em; color: var(--marker); text-wrap: balance; }
+.remate { margin-top: 64px; font: 800 88px/0.98 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
 
 /* Lámina 4 */
 .filtro { list-style: none; margin-top: 56px; display: flex; flex-direction: column; gap: 14px; }
@@ -85,12 +79,12 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 .filtro .si small { color: #4d4a2a; }
 .filtro i { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font: 700 30px/1 var(--body); font-style: normal; }
 .filtro .no i { background: var(--chat); color: var(--muted); }
-.filtro .si i { background: var(--ink); color: var(--marker); }
+.filtro .si i { background: var(--ink); color: var(--paper); }
 
 /* Lámina 7 */
 .etiqueta { font: 600 26px/1.2 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--sub); }
 .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 16px; margin-top: 22px; }
-.chips li { background: var(--ink); color: var(--marker); font: 600 34px/1 var(--body); padding: 19px 27px; border-radius: 999px; }
+.chips li { background: var(--ink); color: var(--paper); font: 600 34px/1 var(--body); padding: 19px 27px; border-radius: 999px; }
 .pregunta { font: 700 50px/1.1 var(--display); letter-spacing: -0.02em; margin-bottom: 26px; }
 
 /* Lámina 8 */
@@ -121,10 +115,10 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <div class="msg">Listo. Te escribo apenas aparezca un aviso para ti 🙌</div>
     </div>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Así funciona</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
-<section class="slide oscura">
+<section class="slide">
   <div class="cuerpo">
     <h2>Buscar trabajo hoy es…</h2>
     <ul class="dolor">
@@ -133,9 +127,9 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <li>El mismo aviso repetido en todas partes.</li>
       <li>Postular y descubrir que ya estaba cerrado.</li>
     </ul>
-    <p class="remate">Chamba hace esa parte por ti.</p>
+    <p class="remate">Chamba hace esa parte <mark>por ti.</mark></p>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <section class="slide">
@@ -150,7 +144,7 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <div class="msg out">Sería el primero 😅</div>
     </div>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <section class="slide">
@@ -165,7 +159,7 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <li class="si"><i>✓</i><span><b>Asistente administrativo part-time</b><small>Miraflores, Lima · sin experiencia</small></span></li>
     </ul>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <section class="slide">
@@ -181,7 +175,7 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <div class="msg out">¡Ese sí, gracias! 🙌</div>
     </div>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <section class="slide">
@@ -196,7 +190,7 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <div class="msg">¡Felicitaciones! 🎉 Cambié tu búsqueda.</div>
     </div>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <section class="slide">
@@ -211,7 +205,7 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <div class="msg">¡Claro! Todos empezamos por el primero 🙌</div>
     </div>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <section class="slide">
@@ -225,7 +219,7 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <li><b>No te pide</b><ul class="nopide"><li>Correo</li><li>CV</li><li>Contraseña</li><li>Documento de identidad</li></ul></li>
     </ul>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <section class="slide cierre">
@@ -239,11 +233,12 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
     </div>
     <p class="comparte">¿Conoces a alguien que esté buscando? Mándale este post.</p>
   </div>
-  <footer class="pie"><b>HolaChamba<span>.com</span></b><span>Chile · México · Perú · Colombia</span></footer>
+  <footer class="pie"><span class="n"></span></footer>
 </section>
 
 <script>
 const slides = [...document.querySelectorAll('.slide')];
+slides.forEach((s, i) => { s.querySelector('.n').textContent = `${i + 1}/${slides.length}`; });
 const n = parseInt(location.hash.slice(1), 10);
 if (n) { document.body.classList.add('una'); slides[n - 1].classList.add('on'); }
 </script>
