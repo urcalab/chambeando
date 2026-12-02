@@ -17,7 +17,7 @@ import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, modelJudge, parseVerdicts, type Judge } from "../src/llm.ts";
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
-import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
+import { canMessageNow, formatMessage, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, computrabajoOpen, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries, type Probe, type ProbeOptions } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
@@ -1874,7 +1874,7 @@ test("app: entra con el link de Chamba, ve sus avisos, opina, y borrar cierra la
   }
 });
 
-test("avisos por push a quien tiene la app; sin la app, WhatsApp, o nada si WhatsApp está apagado", async () => {
+test("avisos en el chat de la app (con una notificación) a quien la tiene; sin la app, WhatsApp, o nada si WhatsApp está apagado", async () => {
   const db = openDb(":memory:");
   const tools = createTools(db, fakeEmbed, null);
   const withApp = "+56911110000";
@@ -1888,27 +1888,33 @@ test("avisos por push a quien tiene la app; sin la app, WhatsApp, o nada si What
   }
   db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at, push_token, platform) VALUES ('h1', ?, ?, ?, 'tok-ok', 'android')").run(withApp, now(), now());
   db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at, push_token, platform) VALUES ('h2', ?, ?, ?, 'tok-viejo', 'ios')").run(withApp, now(), now());
-  const pushed: Array<{ token: string; titulo: string; texto: string }> = [];
-  const push = async (d: { token: string }, m: { titulo: string; texto: string }) =>
+  const pushed: Array<{ token: string; titulo: string; texto: string; datos: Record<string, string> }> = [];
+  const push = async (d: { token: string }, m: { titulo: string; texto: string; datos: Record<string, string> }) =>
     d.token === "tok-viejo" ? ("invalid" as const) : (pushed.push({ token: d.token, ...m }), "ok" as const);
-  const texts: string[] = [];
-  const send: Sender = async (m) => (texts.push(m.to), { status: 202, mode: "text", id: 1 });
+  const msgs: Array<{ to: string; channel?: string; text: string }> = [];
+  const send: Sender = async (m) => (msgs.push({ to: m.to, channel: m.channel, text: m.text }), { status: 202, mode: "text", id: 1 });
   const at = new Date("2026-11-23T15:00:00Z"); // 12:00 en Santiago
 
   const r = await notifyAll(db, send, { at, push, whatsapp: true, replied: async () => false });
-  assert.equal(r.push, 1);
+  assert.equal(r.app, 1);
   assert.equal(r.sent, 1);
-  // A quien tiene la app, una notificación con todos sus avisos, y ninguno por WhatsApp.
+  // A quien tiene la app, Chamba le escribe en el chat de la app el mismo mensaje que por WhatsApp, y ninguno por
+  // WhatsApp; la notificación abre el chat.
+  const inApp = msgs.filter((m) => m.channel === "app");
+  assert.deepEqual(inApp.map((m) => m.to), [withApp]);
+  assert.match(inApp[0]!.text, /^Encontré 3 avisos nuevos para ti:\n\n1\. \*Contador/);
+  assert.match(inApp[0]!.text, /Tengo 1 aviso más para ti/);
+  assert.deepEqual(msgs.filter((m) => !m.channel).map((m) => m.to), [without]);
   assert.deepEqual(pushed.map((p) => p.token), ["tok-ok"]);
-  assert.equal(pushed[0]!.titulo, "Encontré 4 avisos nuevos para ti");
-  assert.match(pushed[0]!.texto, /^Contador [a-d] y 3 más$/);
-  assert.deepEqual(texts, [without]);
+  assert.equal(pushed[0]!.titulo, "Chamba");
+  assert.match(pushed[0]!.texto, /^Encontré 3 avisos nuevos para ti: Contador [a-d] y 2 más$/);
+  assert.deepEqual(pushed[0]!.datos, { pantalla: "chat" });
   const sent = (phone: string) => (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'sent'").get(phone) as { n: number }).n;
-  assert.equal(sent(withApp), 4);
-  assert.equal(sent(without), 3); // por WhatsApp, tres por mensaje
+  assert.equal(sent(withApp), 3); // tres por mensaje, como por WhatsApp
+  assert.equal(sent(without), 3);
   // El token que ya no sirve se olvida.
   assert.equal(db.prepare("SELECT 1 FROM app_sessions WHERE push_token = 'tok-viejo'").get(), undefined);
-  // Por push no se cuentan mensajes sin respuesta.
+  // En la app no se cuentan mensajes sin respuesta.
   assert.equal(getUser(db, withApp)!.unanswered, 0);
 
   // Con WhatsApp apagado, el que no tiene la app espera; el de la app, uno al día.
@@ -1919,11 +1925,31 @@ test("avisos por push a quien tiene la app; sin la app, WhatsApp, o nada si What
   const later = await notifyAll(db, send, { at: new Date("2026-11-23T16:00:00Z"), push, whatsapp: false, replied: async () => false });
   assert.equal(later.held, 1);
   assert.equal(later.waiting, 1);
-  assert.equal(later.push + later.sent + later.template, 0);
+  assert.equal(later.app + later.push + later.sent + later.template, 0);
   const tomorrow = await notifyAll(db, send, { at: new Date("2026-11-24T15:00:00Z"), push, whatsapp: false, replied: async () => false });
-  assert.equal(tomorrow.push, 1);
+  assert.equal(tomorrow.app, 1);
+  assert.match(pushed.at(-1)!.texto, /^Encontré 2 avisos nuevos para ti: Contador [a-e] y 1 más$/);
+
+  // Sin una conversación en la app (entró y todavía no escribe), solo la notificación con todos, que abre los avisos.
+  await addJob(db, { id: "f", title: "Contador f" });
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'f', 1, 'pending', ?)").run(withApp, now());
+  const noChat: Sender = async (m) =>
+    m.channel === "app" ? { status: 404, code: NO_APP_CHAT, message: "no app conversation" } : { status: 202, mode: "text", id: 1 };
+  const fallback = await notifyAll(db, noChat, { at: new Date("2026-11-25T15:00:00Z"), push, whatsapp: false, replied: async () => false });
+  assert.equal(fallback.push, 1);
   assert.equal(pushed.at(-1)!.titulo, "Encontré un aviso nuevo para ti");
-  assert.equal(pushed.at(-1)!.texto, "Contador e");
+  assert.deepEqual(pushed.at(-1)!.datos, { pantalla: "avisos" });
+  assert.equal(sent(withApp), 6);
+
+  // Si se dio de baja en el chat de la app, su búsqueda queda en pausa, como por WhatsApp.
+  await addJob(db, { id: "g", title: "Contador g" });
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'g', 1, 'pending', ?)").run(withApp, now());
+  const optedOut: Sender = async () => ({ status: 403, code: "opted_out", message: "opted out" });
+  const out = await notifyAll(db, optedOut, { at: new Date("2026-11-26T15:00:00Z"), push, whatsapp: false, replied: async () => false });
+  assert.equal(out.failed, 1);
+  assert.equal(out.errors.length, 0);
+  assert.equal(getUser(db, withApp)!.active, false);
+  assert.equal(sent(withApp), 6);
 });
 
 test("app: entra con el link de un solo uso que Chamba manda por WhatsApp", async () => {
@@ -2047,7 +2073,8 @@ test("push a iOS directo por APNs, y cada dispositivo por el canal de su platafo
     apple.close();
   }
 
-  // Solo con Firebase, a un iPhone no se le intenta el push (no falla cada hora) ni le llega por WhatsApp: espera en la app.
+  // Solo con Firebase, a un iPhone no se le intenta el push (no falla cada hora) ni le llega por WhatsApp: Chamba le
+  // escribe en la app, sin notificación.
   const sent: string[] = [];
   const android = routedPush({ android: async (d) => (sent.push(d.token), "ok") })!;
   assert.deepEqual([...android.platforms!], ["android"]);
@@ -2063,21 +2090,27 @@ test("push a iOS directo por APNs, y cada dispositivo por el canal de su platafo
   await addJob(db, { id: "z", title: "Contador z" });
   db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'z', 1, 'pending', ?) ON CONFLICT DO NOTHING").run(phone, now());
   db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at, push_token, platform) VALUES ('h', ?, ?, ?, 'tok-ios', 'ios')").run(phone, now(), now());
-  const texts: string[] = [];
-  const r = await notifyAll(db, async (m) => (texts.push(m.to), { status: 202, mode: "text", id: 1 }), {
-    at: new Date("2026-11-23T15:00:00Z"), push: android, whatsapp: true, replied: async () => false,
-  });
-  assert.equal(r.push, 0);
+  const channels: Array<string | undefined> = [];
+  const send: Sender = async (m) => (channels.push(m.channel), { status: 202, mode: "text", id: 1 });
+  const r = await notifyAll(db, send, { at: new Date("2026-11-23T15:00:00Z"), push: android, whatsapp: true, replied: async () => false });
+  assert.equal(r.app, 1);
   assert.equal(r.failed, 0);
-  assert.equal(r.held, 1);
-  assert.deepEqual(texts, []);
+  assert.deepEqual(channels, ["app"]);
+  assert.deepEqual(sent, ["ios:x"]); // ningún push nuevo
   // Lo mismo con la app sin notificaciones activadas (una sesión sin token de push).
   db.prepare("UPDATE app_sessions SET push_token = NULL, platform = NULL").run();
-  const off = await notifyAll(db, async (m) => (texts.push(m.to), { status: 202, mode: "text", id: 1 }), {
-    at: new Date("2026-11-23T15:00:00Z"), push: android, whatsapp: true, replied: async () => false,
+  await addJob(db, { id: "y", title: "Contador y" });
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'y', 1, 'pending', ?)").run(phone, now());
+  const off = await notifyAll(db, send, { at: new Date("2026-11-24T15:00:00Z"), push: android, whatsapp: true, replied: async () => false });
+  assert.equal(off.app, 1);
+  assert.deepEqual(channels, ["app", "app"]);
+  // Sin conversación en la app ni notificaciones, esperan.
+  await addJob(db, { id: "x", title: "Contador x" });
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'x', 1, 'pending', ?)").run(phone, now());
+  const none = await notifyAll(db, async () => ({ status: 422, code: NO_APP_CHAT }), {
+    at: new Date("2026-11-25T15:00:00Z"), push: android, whatsapp: true, replied: async () => false,
   });
-  assert.equal(off.held, 1);
-  assert.deepEqual(texts, []);
+  assert.equal(none.held, 1);
 });
 
 test("un aviso que alguien encontró cerrado deja de ofrecerse, también a quien lo tenía pendiente", async () => {

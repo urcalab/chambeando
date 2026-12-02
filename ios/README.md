@@ -14,7 +14,7 @@ sin Firebase: el token va a `POST /app/push` como `ios` (Release) o `ios-sandbox
 | `ChambaApp.swift` | La app: bienvenida o chat según la sesión, el Universal Link y la navegación |
 | `Estado.swift` | La sesión (Keychain), `/app/yo`, el chat de Vatio y cuándo se renueva su token |
 | `Api.swift` | El cliente del backend y lo que devuelve |
-| `Push.swift` | APNs: el permiso, el token y abrir el historial al tocar una notificación |
+| `Push.swift` | APNs: el permiso, el token y qué abre una notificación: el chat cuando Chamba escribió (no suena si ya lo estás mirando), o el historial |
 | `Bienvenida.swift`, `Chat.swift`, `Redactor.swift` | Entrar, la conversación y el composer (fotos, cámara, documentos, notas de voz) |
 | `Ritmo.swift` | El ritmo de WhatsApp: Chamba lee antes de escribir y cada párrafo de una respuesta llega en su burbuja, de a una |
 | `Historial.swift`, `Ficha.swift`, `Busqueda.swift` | Los avisos, la ficha de Chamba y tu búsqueda |

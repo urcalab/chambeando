@@ -13,8 +13,9 @@ This repository holds the backend and both apps:
   (`src/match.ts`, `src/llm.ts`), the HTTP tools the agent calls (`src/tools.ts`) and the apps' API (`src/app.ts`).
 - `ios/` (SwiftUI, XcodeGen) and `android/` (Kotlin + Compose): the native apps, kept as small as possible (about
   1 MB and 2 MB). Each README says how to build, sign and upload. People sign in with a one-time link Chamba sends on
-  WhatsApp (`holachamba.com/a/<token>`, `src/links.ts`), never a phone number; avisos reach app users by push only
-  (APNs directly on iOS, Firebase on Android), never WhatsApp.
+  WhatsApp (`holachamba.com/a/<token>`, `src/links.ts`), never a phone number. Avisos reach app users as a message
+  from Chamba in the app's conversation (Vatio's `POST /messages` with `channel: "app"`, `src/notify.ts`) plus a push
+  that opens the chat (APNs directly on iOS, Firebase on Android), never WhatsApp.
 - `landing/` and `site/`: holachamba.com, including the link page and the files that open links in the apps.
 
 The agent itself (conversation, memory, WhatsApp delivery, tests) runs on [Vatio](https://vatio.ai); the apps embed it

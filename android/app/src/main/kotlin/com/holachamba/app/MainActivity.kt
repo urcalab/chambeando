@@ -47,17 +47,28 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) procesar(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        estado.enPantalla = true
+    }
+
+    override fun onPause() {
+        estado.enPantalla = false
+        super.onPause()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         procesar(intent)
     }
 
-    /** El link para entrar (holachamba.com/a/<token>) o la notificación de avisos nuevos. */
+    /** El link para entrar (holachamba.com/a/<token>) o una notificación: lo que Chamba escribió abre el chat. */
     private fun procesar(intent: Intent) {
         val token = intent.data?.takeIf { intent.action == Intent.ACTION_VIEW }?.let { tokenDe(it.toString()) }
         when {
             token != null -> estado.entrar(token)
             intent.getStringExtra("pantalla") == "avisos" -> estado.abrirHistorial()
+            intent.getStringExtra("pantalla") == "chat" -> estado.alChat()
         }
     }
 }

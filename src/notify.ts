@@ -89,13 +89,21 @@ export function templateTitle(title: string, max = 80): string {
 
 export type SendResult = "sent" | "template" | "failed";
 
-/** Manda un mensaje por la API de servidor de Vatio. `template` solo se usa si la ventana de 24 h está cerrada. */
+/**
+ * Manda un mensaje por la API de servidor de Vatio. `template` solo se usa si la ventana de 24 h está cerrada. Con
+ * `channel: "app"`, Vatio lo escribe como un mensaje de Chamba en la conversación de la persona en la app, sin
+ * WhatsApp (y sin costo); si no tiene una, responde `NO_APP_CHAT`.
+ */
 export type Sender = (msg: {
   to: string;
   text: string;
   key: string;
+  channel?: "app";
   template?: { name: string; language: string; params: string[] };
 }) => Promise<{ status: number; id?: number; mode?: string; code?: string; message?: string }>;
+
+/** Lo que responde Vatio cuando la persona no tiene una conversación en la app a la que escribirle. */
+export const NO_APP_CHAT = "no_app_chat";
 
 /** Si la persona ya respondió al mensaje que mandamos con ese id en Vatio. */
 export type Replied = (messageId: number) => Promise<boolean>;
@@ -104,7 +112,7 @@ const vatioUrl = (path: string) => `${config.vatio.baseUrl}/api/server/v1/${conf
 
 // POST /messages manda nuestro texto tal cual (con los links exactos) o, con la ventana de 24 h cerrada, la plantilla.
 // Vatio ya no acepta `brief` aquí; el agente ve el mensaje en la conversación y responde con ese contexto.
-export const vatioSender: Sender = async ({ to, text, key, template }) => {
+export const vatioSender: Sender = async ({ to, text, key, channel, template }) => {
   const res = await fetch(vatioUrl("/messages"), {
     method: "POST",
     headers: {
@@ -112,7 +120,7 @@ export const vatioSender: Sender = async ({ to, text, key, template }) => {
       authorization: `Bearer ${config.vatio.serverKey}`,
       "idempotency-key": key,
     },
-    body: JSON.stringify({ to, text, ...(template ? { template } : {}) }),
+    body: JSON.stringify({ to, text, ...(channel ? { channel } : {}), ...(template ? { template } : {}) }),
     signal: AbortSignal.timeout(30_000),
   });
   const body = (await res.json().catch(() => ({}))) as any;
@@ -134,15 +142,18 @@ export const PAUSE_TEXT =
   "Como no he sabido de ti en los últimos días, dejé en pausa tu búsqueda para no llenarte de mensajes. Cuando quieras que siga buscando, respóndeme y la retomo.";
 
 /**
- * - `push`: le llegó una notificación a la app.
- * - `held`: no tiene la app y los avisos por WhatsApp están apagados; los suyos esperan a que escriba o la baje.
+ * - `app`: Chamba le escribió los avisos en el chat de la app (y le llegó una notificación, si las tiene activadas).
+ * - `push`: todavía no tiene una conversación en la app; le llegó solo la notificación, que abre los avisos.
+ * - `held`: tiene la app sin conversación ni notificaciones, o no la tiene y los avisos por WhatsApp están apagados;
+ *   los suyos esperan a que escriba o la baje.
  */
-export type NotifyResult = Record<SendResult | "push" | "held" | "waiting" | "paused" | "resumed", number> & { errors: string[] };
+export type NotifyResult = Record<SendResult | "app" | "push" | "held" | "waiting" | "paused" | "resumed", number> & { errors: string[] };
 
 /**
  * Manda a cada persona sus avisos pendientes.
- * - Con la app y las notificaciones activadas: una notificación push, y los avisos quedan `sent` en la app. Es
- *   gratis, así que no cuenta mensajes sin respuesta ni pausa a nadie; el horario y uno al día valen igual.
+ * - Con la app: Chamba se los escribe en el chat de la app, como por WhatsApp (tres por mensaje y el resto se
+ *   ofrece), con una notificación que abre el chat. Es gratis, así que no cuenta mensajes sin respuesta ni pausa a
+ *   nadie; el horario y uno al día valen igual. Ver `appTo`.
  * - Sin la app, por WhatsApp, mientras `whatsappAlerts` esté encendido:
  * - Ventana abierta: van como texto y quedan `sent`.
  * - Ventana cerrada: va la plantilla; los avisos siguen `pending` hasta que la persona responde y el agente los
@@ -156,7 +167,7 @@ export async function notifyAll(
   send: Sender,
   opts: { at?: Date; ignoreSchedule?: boolean; replied?: Replied; push?: PushSender | null; whatsapp?: boolean } = {},
 ): Promise<NotifyResult> {
-  const out: NotifyResult = { sent: 0, template: 0, push: 0, held: 0, failed: 0, waiting: 0, paused: 0, resumed: 0, errors: [] };
+  const out: NotifyResult = { sent: 0, template: 0, app: 0, push: 0, held: 0, failed: 0, waiting: 0, paused: 0, resumed: 0, errors: [] };
   const replied = opts.replied ?? vatioReplied;
   const push = opts.push === undefined ? defaultPush : opts.push;
   const whatsapp = opts.whatsapp ?? config.whatsappAlerts;
@@ -169,20 +180,19 @@ export async function notifyAll(
     .all() as Array<{ phone: string }>;
   for (const { phone } of phones) {
     const user = rowToUser(db.prepare("SELECT * FROM users WHERE phone = ?").get(phone) as any);
-    // Quien tiene la app (una sesión abierta) nunca recibe avisos por WhatsApp: le llegan por push o lo esperan en la
-    // app. Sin notificaciones activadas, o en una plataforma sin push configurado, no se le manda nada.
+    // Quien tiene la app (una sesión abierta) nunca recibe avisos por WhatsApp: le llegan en el chat de la app.
     const hasApp = Boolean(db.prepare("SELECT 1 FROM app_sessions WHERE phone = ? LIMIT 1").get(phone));
-    const devices = push && hasApp ? devicesOf(db, phone).filter((d) => !push.platforms || push.platforms.has(d.platform ?? "")) : [];
-    if (push && devices.length) {
-      // Por push no se sabe si "respondió": otro el mismo día, no.
+    if (hasApp) {
+      // En la app no se sabe si "respondió": otro el mismo día, no.
       if (!opts.ignoreSchedule && canMessageNow(user, opts.at) !== true) {
         out.waiting++;
         continue;
       }
-      const jobs = freshPending(db, user, 100);
-      if (!jobs.length) continue;
+      // Solo los dispositivos de una plataforma con push configurado.
+      const devices = push ? devicesOf(db, phone).filter((d) => !push.platforms || push.platforms.has(d.platform ?? "")) : [];
       try {
-        out[(await pushTo(db, user, jobs, devices, push, opts.at)) ? "push" : "failed"]++;
+        const result = await appTo(db, user, send, devices, push, out.errors, opts.at);
+        if (result) out[result]++;
       } catch (e) {
         out.failed++;
         out.errors.push((e as Error).message);
@@ -190,7 +200,7 @@ export async function notifyAll(
       continue;
     }
     // Sin la app, por WhatsApp; nunca a la cuenta de revisión de las tiendas, que no es un número de verdad.
-    if (hasApp || !whatsapp || phone === normalizePhone(config.app.demoPhone)) {
+    if (!whatsapp || phone === normalizePhone(config.app.demoPhone)) {
       out.held++;
       continue;
     }
@@ -294,11 +304,69 @@ export function pushMessage(jobs: Job[]): PushMessage {
 }
 
 /**
- * Le manda la notificación a cada dispositivo de la persona y deja los avisos como entregados en la app. Un token que
- * ya no sirve se olvida. false si no llegó a ninguno: sus avisos siguen pendientes.
+ * La notificación de que Chamba escribió en el chat, como la de WhatsApp: quién escribe y qué dice. Al tocarla, la app
+ * abre el chat.
+ */
+export function chatPushMessage(jobs: Job[]): PushMessage {
+  const first = templateTitle(jobs[0]!.title, 70);
+  return {
+    titulo: "Chamba",
+    texto: jobs.length === 1 ? `Encontré un aviso nuevo para ti: ${first}` : `Encontré ${jobs.length} avisos nuevos para ti: ${first} y ${jobs.length - 1} más`,
+    datos: { pantalla: "chat" },
+  };
+}
+
+/**
+ * A quien tiene la app, Chamba le escribe sus avisos en el chat de la app, el mismo mensaje que por WhatsApp (Vatio lo
+ * escribe ahí sin pasar por WhatsApp), así que puede responderle ahí mismo. Con las notificaciones activadas, le llega
+ * una que abre el chat. Si todavía no tiene una conversación en la app (entró y no ha escrito), le llega solo la
+ * notificación con todos sus avisos, que abre el historial; sin notificaciones, esperan. null si no tenía avisos.
+ */
+async function appTo(
+  db: DatabaseSync,
+  user: User,
+  send: Sender,
+  devices: Device[],
+  push: PushSender | null,
+  errors: string[],
+  at = new Date(),
+): Promise<"app" | "push" | "held" | "failed" | null> {
+  const jobs = freshPending(db, user, config.maxJobsPerMessage * 3).slice(0, config.maxJobsPerMessage);
+  if (!jobs.length) return null;
+  const total = (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(user.phone) as { n: number }).n;
+  const day = localNow(user.country, at).date;
+  const key = createHash("sha256").update(`${user.phone}|app|${day}|${jobs.map((j) => j.id).join(",")}`).digest("hex").slice(0, 32);
+  const res = await send({ to: user.phone, text: formatMessage(jobs, user.phone, total - jobs.length), key, channel: "app" });
+  if (res.status === 200 || res.status === 202) {
+    markSent(db, user.phone, jobs.map((j) => j.id));
+    db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);
+    // El mensaje ya está en el chat: si la notificación falla, lo ve al abrir la app.
+    if (push && devices.length) await pushToDevices(db, devices, push, chatPushMessage(jobs)).catch((e: Error) => errors.push(e.message));
+    return "app";
+  }
+  // Se dio de baja en el chat de la app: como por WhatsApp, su búsqueda queda en pausa.
+  if (res.code === "opted_out") {
+    pauseUser(db, user.phone, "baja");
+    return "failed";
+  }
+  if (res.code !== NO_APP_CHAT) throw new Error(`Vatio ${res.status} ${res.code ?? ""}: ${res.message ?? ""}`);
+  if (!push || !devices.length) return "held";
+  return (await pushTo(db, user, freshPending(db, user, 100), devices, push, at)) ? "push" : "failed";
+}
+
+/**
+ * Le manda la notificación de avisos nuevos a cada dispositivo de la persona y deja los avisos como entregados en la
+ * app. false si no llegó a ninguno: sus avisos siguen pendientes.
  */
 async function pushTo(db: DatabaseSync, user: User, jobs: Job[], devices: Device[], push: PushSender, at = new Date()): Promise<boolean> {
-  const msg = pushMessage(jobs);
+  if (!(await pushToDevices(db, devices, push, pushMessage(jobs)))) return false;
+  markSent(db, user.phone, jobs.map((j) => j.id));
+  db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);
+  return true;
+}
+
+/** Manda una notificación a cada dispositivo; un token que ya no sirve se olvida. true si llegó a alguno. */
+async function pushToDevices(db: DatabaseSync, devices: Device[], push: PushSender, msg: PushMessage): Promise<boolean> {
   let delivered = 0;
   let error: Error | null = null;
   for (const d of devices) {
@@ -309,13 +377,8 @@ async function pushTo(db: DatabaseSync, user: User, jobs: Job[], devices: Device
       error = e as Error;
     }
   }
-  if (!delivered) {
-    if (error) throw error;
-    return false;
-  }
-  markSent(db, user.phone, jobs.map((j) => j.id));
-  db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);
-  return true;
+  if (!delivered && error) throw error;
+  return delivered > 0;
 }
 
 export function pendingJobs(db: DatabaseSync, phone: string, limit: number): Job[] {

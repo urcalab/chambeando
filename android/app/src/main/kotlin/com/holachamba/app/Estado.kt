@@ -131,6 +131,13 @@ class Estado(private val app: Context) {
 
     fun alChat() = pila.clear()
 
+    /** La persona está mirando el chat: con sesión, sin nada abierto encima y con la app en pantalla. */
+    val enChat: Boolean
+        get() = sesion != null && pila.isEmpty() && enPantalla
+
+    /** La app está en pantalla (MainActivity entre onResume y onPause). */
+    @Volatile var enPantalla = false
+
     /** Tocar la notificación de avisos nuevos abre el historial, venga de donde venga. */
     fun abrirHistorial() {
         if (sesion == null) return

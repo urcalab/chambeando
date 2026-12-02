@@ -58,7 +58,7 @@ object Push {
         }
     }
 
-    /** Al tocarla se abre la app en la pantalla que dice el backend (`pantalla`: "avisos" es el historial). */
+    /** Al tocarla se abre la app en la pantalla que dice el backend (`pantalla`: "chat", o "avisos", el historial). */
     fun alTocar(context: Context, pantalla: String?): PendingIntent = PendingIntent.getActivity(
         context,
         0,
@@ -74,6 +74,8 @@ class Mensajeria : FirebaseMessagingService() {
     override fun onMessageReceived(mensaje: RemoteMessage) {
         estado.refrescarEnFondo()
         val n = mensaje.notification ?: return
+        // Lo que Chamba escribió no se avisa si la persona está mirando el chat: lo ve llegar ahí, como en WhatsApp.
+        if (mensaje.data["pantalla"] == "chat" && estado.enChat) return
         val permitido = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         if (!permitido) return

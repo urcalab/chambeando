@@ -1,8 +1,9 @@
 import SwiftUI
 import UserNotifications
 
-/// Las notificaciones de avisos nuevos llegan por APNs directo, sin Firebase: el backend le manda al token de este
-/// teléfono. Tocar una abre el historial.
+/// Las notificaciones llegan por APNs directo, sin Firebase: el backend le manda al token de este teléfono. `pantalla`
+/// dice qué abrir al tocarla: "chat" cuando Chamba escribió en la conversación (los avisos nuevos llegan así, como un
+/// mensaje suyo), y el historial en cualquier otro caso.
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     let estado = Estado()
@@ -22,14 +23,18 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        await estado.abrirHistorial()
+        let pantalla = response.notification.request.content.userInfo["pantalla"] as? String
+        if pantalla == "chat" { await estado.abrirChat() } else { await estado.abrirHistorial() }
     }
 
-    // Con la app abierta también se muestra, y el maletín se pone al día.
+    // Con la app abierta también se muestra, y el maletín se pone al día. Lo que Chamba escribió no se avisa si la
+    // persona está mirando el chat: lo ve llegar ahí, como en WhatsApp.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
+        let pantalla = notification.request.content.userInfo["pantalla"] as? String
         await estado.refrescar()
+        if pantalla == "chat", await estado.enChat { return [] }
         return [.banner, .list, .sound]
     }
 }
@@ -74,4 +79,12 @@ extension Estado {
     func abrirHistorial() {
         if sesion != nil { ruta = [.historial] }
     }
+
+    /// Vuelve al chat, cerrando lo que esté abierto encima.
+    func abrirChat() {
+        ruta = []
+    }
+
+    /// La persona está mirando el chat.
+    var enChat: Bool { sesion != nil && ruta.isEmpty }
 }

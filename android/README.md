@@ -12,7 +12,7 @@ Material Symbols copiados como vectores en `res/drawable`.
 
 - `Bienvenida.kt`: sin sesión. "Entrar con WhatsApp" abre WhatsApp con un mensaje para Chamba, que contesta con el link
   para entrar. "Tengo un link" deja pegarlo (para quien instaló desde la tienda y para los revisores).
-- `MainActivity.kt`: abre el link `https://holachamba.com/a/<token>` (App Link) y la notificación de avisos nuevos; el
+- `MainActivity.kt`: abre el link `https://holachamba.com/a/<token>` (App Link) y las notificaciones; el
   chat queda abajo y la ficha, el historial y tu búsqueda se abren encima.
 - `Chat.kt` y `Redactor.kt`: la conversación con Chamba (Vatio). El + manda fotos (selector de fotos de Android, sin
   permisos), una foto con la cámara o un documento; el micrófono se mantiene presionado para grabar una nota de voz
@@ -56,9 +56,11 @@ necesita un `versionCode` mayor en `app/build.gradle.kts`.
 
 - **Firebase**: la app está registrada en el proyecto `urcafit` de Urcalab. `android/firebase.properties` (fuera de
   git; ver `firebase.properties.example`) trae `applicationId`, `apiKey`, `projectId` y `gcmSenderId`, que el build
-  pasa a `BuildConfig`. Sin él no hay push y el resto funciona. El backend manda con `channel_id: "avisos"` y
-  `data.pantalla = "avisos"`, que abre el historial. La app manda su token a `/app/push` solo con las notificaciones
-  activadas: con un dispositivo registrado, los avisos van por push y no por WhatsApp.
+  pasa a `BuildConfig`. Sin él no hay push y el resto funciona. El backend manda con `channel_id: "avisos"`. Los
+  avisos nuevos llegan como un mensaje de Chamba en el chat de la app (nunca por WhatsApp) y la notificación trae
+  `data.pantalla = "chat"`, que abre el chat y no se muestra si ya lo estás mirando; quien todavía no tiene una
+  conversación en la app recibe solo la notificación, con `"avisos"`, que abre el historial. La app manda su token a
+  `/app/push` solo con las notificaciones activadas.
 - **App Links**: `https://holachamba.com/.well-known/assetlinks.json` con `com.holachamba.app` y las huellas SHA-256 de
   la llave de firma de Google Play (Play Console → Integridad de la app → Firma de apps) y de la llave de subida
   (`94:AE:90:58:57:3E:C2:A5:A9:EA:E0:DB:7E:72:4D:E9:58:80:ED:E6:86:0E:50:71:06:7A:AD:B6:02:6F:0C:B7`), para que
