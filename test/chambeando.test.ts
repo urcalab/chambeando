@@ -2261,7 +2261,8 @@ test("el juez con la persona esperando respeta su tope de tiempo: reintenta solo
   await assert.rejects(failing(user, [], [job], { budgetMs: 2_000 }), /se acabó el tiempo/);
   assert.equal(tries, 1);
 
-  // La búsqueda le pasa el tope de config, y si el juez falla entrega los más parecidos sin revisar.
+  // La búsqueda le pasa lo que queda del tope de config (lo que tardó en guardar se descuenta), y si el juez falla
+  // entrega los más parecidos sin revisar.
   const db = openDb(":memory:");
   await addJob(db, { id: "v", title: "Vendedor de tienda" });
   const seen: Array<{ budgetMs?: number } | undefined> = [];
@@ -2270,7 +2271,9 @@ test("el juez con la persona esperando respeta su tope de tiempo: reintenta solo
     throw new Error("caído");
   };
   const saved = await createTools(db, fakeEmbed, broken).guardar_preferencias({ phone: "+56911110106", resumen: "vendedor" });
-  assert.deepEqual(seen, [{ budgetMs: config.llm.interactiveBudgetMs }]);
+  assert.equal(seen.length, 1);
+  const budget = seen[0]!.budgetMs!;
+  assert.ok(budget <= config.llm.interactiveBudgetMs && budget > config.llm.interactiveBudgetMs - 1_000, `le quedaban ${budget} ms`);
   assert.deepEqual(saved.avisos.map((a) => a.id), ["v"]);
 });
 
