@@ -203,7 +203,8 @@ práctica, y el sueldo, si es rango, va como en la BNE.
 
 Un portal que quiere publicar sus avisos en Hola Chamba nos da la URL del feed XML que ya le entrega a Jooble,
 Indeed, Jobtrack o Talent.com, y no tiene que programar nada. `src/sources/feed.ts` lee ese archivo entero cada hora;
-agregar un portal es una línea en `FEEDS` (clave, nombre que se muestra, URL y país). Entiende el formato de Jooble
+agregar un portal es una línea en `FEEDS` (clave, nombre que se muestra, URL y país). Se lo cuenta a los portales
+holachamba.com/portales, y Chamba manda ahí a quien le escribe con un portal o una bolsa de empleo. Entiende el formato de Jooble
 (`<job id>` con `link`, `name`, `region`, `pubdate` en DD.MM.AAAA, `expire`, `salary` y `jobtype`), el de Indeed
 (`referencenumber`, `title`, `url`, `city`, `state`, `date`, `expirationdate`, `remotetype`) y `<item>` de RSS, con o
 sin CDATA, y la codificación que declare el XML (los sitios viejos usan ISO-8859-1). Lo que deja de aparecer en el
@@ -335,7 +336,8 @@ unos 780 MB.
 ## Landing
 
 `site/` es estática, sin build: `index.html`, `terminos.html`, `como-funciona.html` (cómo se eligen los avisos, con un
-mapa interactivo del parecido), `analytics.html` (las cifras públicas) y las imágenes. La publica un Worker de Cloudflare
+mapa interactivo del parecido), `analytics.html` (las cifras públicas), `portales.html` (cómo un portal suma sus
+avisos con su feed XML) y las imágenes. La publica un Worker de Cloudflare
 (`landing/`) que en la portada pone primero el país de quien visita, usa una ciudad de ese país en el chat de
 ejemplo y muestra el precio del plan Pro en su moneda. El botón de WhatsApp se activa con el número del agente en
 `WHATSAPP_NUMBER`, al final de `index.html`; mientras esté vacío dice "Muy pronto". Las visitas se miden con Umami.
