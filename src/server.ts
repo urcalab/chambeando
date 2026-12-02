@@ -12,7 +12,7 @@ import { createAdmin, logCall } from "./admin.ts";
 import { createAppApi, vatioIdentify, type AppDeps } from "./app.ts";
 import { publicStats } from "./analytics.ts";
 import { recordClick, stats } from "./feedback.ts";
-import { normalizePhone } from "./text.ts";
+import { userKey } from "./text.ts";
 import { ToolError, createProfileSaver, createTools, preferencesOf, type ToolHooks } from "./tools.ts";
 
 function authorized(req: IncomingMessage, key: string): boolean {
@@ -161,7 +161,7 @@ export function createApp(
         }
         return send(res, 404, { error: "No existe" });
       }
-      // La app de iOS y Android: entra con un código por WhatsApp y después con su propia sesión (app.ts).
+      // La app de iOS y Android: empieza sin nada o entra con el link de Chamba, y después usa su propia sesión (app.ts).
       if (path.startsWith("/app/")) {
         audit.caller = "app";
         const out = await appApi(req.method ?? "GET", path, req.headers.authorization, () => readJson(req), clientIp(req) ?? "?");
@@ -184,7 +184,7 @@ export function createApp(
       if (req.method === "POST" && name && Object.hasOwn(tools, name)) {
         const body = await readJson(req);
         const phone = (body as { phone?: unknown })?.phone;
-        if (typeof phone === "string") audit.phone = normalizePhone(phone);
+        if (typeof phone === "string") audit.phone = userKey(phone);
         return send(res, 200, await tools[name as keyof typeof tools](body));
       }
       if (req.method === "POST" && path === "/run") return send(res, 200, await runCycle(db, embed));

@@ -239,6 +239,9 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ["users", "role_embeddings", "BLOB"],
   ["users", "unanswered", "INTEGER NOT NULL DEFAULT 0"],
   ["users", "paused_reason", "TEXT"],
+  // Cuántas veces Chamba lo invitó a bajar la app (APP_INVITES) y cuándo fue la última.
+  ["users", "app_invites", "INTEGER NOT NULL DEFAULT 0"],
+  ["users", "app_invited_at", "TEXT"],
   ["users", "paused_at", "TEXT"],
   ["users", "localities", "TEXT NOT NULL DEFAULT '[]'"],
   ["jobs", "facts", "TEXT"],

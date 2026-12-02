@@ -3,8 +3,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import { getUser, now, pauseUser, resumeUser, rowToUser, type Job, type User } from "./db.ts";
 import { passesFilters } from "./match.ts";
-import { COUNTRIES, enabledSql, isEnabled, localNow, normalizePhone, publishedAgo } from "./text.ts";
+import { chatToken } from "./identity.ts";
+import { COUNTRIES, enabledSql, isAppKey, isEnabled, localNow, normalizePhone, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
+import { newAppLink } from "./links.ts";
 import { defaultPush, devicesOf, forgetDevice, type Device, type PushMessage, type PushSender } from "./push.ts";
 import { FEEDS } from "./sources/feed.ts";
 
@@ -94,14 +96,16 @@ export type SendResult = "sent" | "template" | "failed";
 /**
  * Manda un mensaje por la API de servidor de Vatio. `template` solo se usa si la ventana de 24 h está cerrada. Con
  * `channel: "app"`, Vatio lo escribe como un mensaje de Chamba en la conversación de la persona en la app, sin
- * WhatsApp (y sin costo); si no tiene una, responde `NO_APP_CHAT`.
+ * WhatsApp (y sin costo); si no tiene una, responde `NO_APP_CHAT`. A quien no tiene número se le escribe con
+ * `identity` (su token del chat) en vez de `to`.
  */
 export type Sender = (msg: {
   to: string;
   text: string;
   key: string;
   channel?: "app";
-  template?: { name: string; language: string; params: string[] };
+  identity?: string;
+  template?: { name: string; language: string; params: string[]; buttons?: Array<{ index: number; params: string[] }> };
 }) => Promise<{ status: number; id?: number; mode?: string; code?: string; message?: string }>;
 
 /** Lo que responde Vatio cuando la persona no tiene una conversación en la app a la que escribirle. */
@@ -114,7 +118,7 @@ const vatioUrl = (path: string) => `${config.vatio.baseUrl}/api/server/v1/${conf
 
 // POST /messages manda nuestro texto tal cual (con los links exactos) o, con la ventana de 24 h cerrada, la plantilla.
 // Vatio ya no acepta `brief` aquí; el agente ve el mensaje en la conversación y responde con ese contexto.
-export const vatioSender: Sender = async ({ to, text, key, channel, template }) => {
+export const vatioSender: Sender = async ({ to, text, key, channel, identity, template }) => {
   const res = await fetch(vatioUrl("/messages"), {
     method: "POST",
     headers: {
@@ -122,7 +126,7 @@ export const vatioSender: Sender = async ({ to, text, key, channel, template }) 
       authorization: `Bearer ${config.vatio.serverKey}`,
       "idempotency-key": key,
     },
-    body: JSON.stringify({ to, text, ...(channel ? { channel } : {}), ...(template ? { template } : {}) }),
+    body: JSON.stringify({ ...(identity ? { identity } : { to }), text, ...(channel ? { channel } : {}), ...(template ? { template } : {}) }),
     signal: AbortSignal.timeout(30_000),
   });
   const body = (await res.json().catch(() => ({}))) as any;
@@ -150,10 +154,11 @@ export const countryPauseText = (country: string) =>
 /**
  * - `app`: Chamba le escribió los avisos en el chat de la app (y le llegó una notificación, si las tiene activadas).
  * - `push`: todavía no tiene una conversación en la app; le llegó solo la notificación, que abre los avisos.
- * - `held`: tiene la app sin conversación ni notificaciones, o no la tiene y los avisos por WhatsApp están apagados;
- *   los suyos esperan a que escriba o la baje.
+ * - `held`: tiene la app sin conversación ni notificaciones, o no la tiene y los avisos por WhatsApp están apagados (o
+ *   ya se le invitó a la app); los suyos esperan a que escriba o la baje.
+ * - `invited`: no tiene la app y, en vez de avisos, Chamba le mandó por WhatsApp el link para bajarla (`APP_INVITES`).
  */
-export type NotifyResult = Record<SendResult | "app" | "push" | "held" | "waiting" | "paused" | "resumed", number> & { errors: string[] };
+export type NotifyResult = Record<SendResult | "app" | "push" | "held" | "invited" | "waiting" | "paused" | "resumed", number> & { errors: string[] };
 
 /**
  * Manda a cada persona sus avisos pendientes.
@@ -171,9 +176,18 @@ export type NotifyResult = Record<SendResult | "app" | "push" | "held" | "waitin
 export async function notifyAll(
   db: DatabaseSync,
   send: Sender,
-  opts: { at?: Date; ignoreSchedule?: boolean; replied?: Replied; push?: PushSender | null; whatsapp?: boolean } = {},
+  opts: {
+    at?: Date;
+    ignoreSchedule?: boolean;
+    replied?: Replied;
+    push?: PushSender | null;
+    whatsapp?: boolean;
+    identityKey?: string;
+    invites?: boolean;
+  } = {},
 ): Promise<NotifyResult> {
-  const out: NotifyResult = { sent: 0, template: 0, app: 0, push: 0, held: 0, failed: 0, waiting: 0, paused: 0, resumed: 0, errors: [] };
+  const out: NotifyResult = { sent: 0, template: 0, app: 0, push: 0, held: 0, invited: 0, failed: 0, waiting: 0, paused: 0, resumed: 0, errors: [] };
+  const invites = opts.invites ?? config.appInvites;
   const replied = opts.replied ?? vatioReplied;
   const push = opts.push === undefined ? defaultPush : opts.push;
   const whatsapp = opts.whatsapp ?? config.whatsappAlerts;
@@ -197,7 +211,7 @@ export async function notifyAll(
       // Solo los dispositivos de una plataforma con push configurado.
       const devices = push ? devicesOf(db, phone).filter((d) => !push.platforms || push.platforms.has(d.platform ?? "")) : [];
       try {
-        const result = await appTo(db, user, send, devices, push, out.errors, opts.at);
+        const result = await appTo(db, user, send, devices, push, out.errors, opts.at, opts.identityKey ?? config.app.identityKey);
         if (result) out[result]++;
       } catch (e) {
         out.failed++;
@@ -205,9 +219,29 @@ export async function notifyAll(
       }
       continue;
     }
-    // Sin la app, por WhatsApp; nunca a la cuenta de revisión de las tiendas, que no es un número de verdad.
-    if (!whatsapp || phone === normalizePhone(config.app.demoPhone)) {
+    // Sin la app, por WhatsApp; nunca a la cuenta de revisión de las tiendas, que no es un número de verdad, ni a quien
+    // empezó en la app sin número y ya no tiene sesión.
+    if ((!whatsapp && !invites) || isAppKey(phone) || phone === normalizePhone(config.app.demoPhone)) {
       out.held++;
+      continue;
+    }
+    // Con las apps en las tiendas, en vez de avisos va la invitación a la app, y los avisos lo esperan ahí.
+    if (invites) {
+      if (!inviteDue(db, phone, opts.at)) {
+        out.held++;
+        continue;
+      }
+      if (!opts.ignoreSchedule && canMessageNow(user, opts.at) !== true) {
+        out.waiting++;
+        continue;
+      }
+      try {
+        const result = await inviteTo(db, user, send, opts.at);
+        if (result) out[result]++;
+      } catch (e) {
+        out.failed++;
+        out.errors.push((e as Error).message);
+      }
       continue;
     }
     const can = opts.ignoreSchedule || canMessageNow(user, opts.at);
@@ -251,6 +285,60 @@ export async function notifyAll(
     }
   }
   return out;
+}
+
+/** Cuántas veces se invita a bajar la app, y cuántos días después de la anterior va la siguiente. */
+export const APP_INVITES = 2;
+export const APP_INVITE_AGAIN_DAYS = 7;
+
+/** Si a esta persona le toca la invitación a la app: nunca se le mandó, o la anterior fue hace una semana y no entró. */
+function inviteDue(db: DatabaseSync, phone: string, at = new Date()): boolean {
+  const row = db.prepare("SELECT app_invites AS n, app_invited_at AS last FROM users WHERE phone = ?").get(phone) as { n: number; last: string | null };
+  if (row.n === 0) return true;
+  return row.n < APP_INVITES && row.last !== null && at.getTime() - Date.parse(row.last) >= APP_INVITE_AGAIN_DAYS * 86_400_000;
+}
+
+/** La invitación con la ventana de 24 h abierta, como texto: los mismos dichos de la plantilla, con el link a la vista. */
+export function inviteText(count: string, link: string): string {
+  return (
+    `Tengo ${count} para ti, y desde ahora te los dejo en la app de Hola Chamba, donde conversamos igual que aquí. ` +
+    `Entra con este link: tu búsqueda ya está cargada y no tienes que escribir nada.\n\n${link}\n\nSirve una vez y por una semana.`
+  );
+}
+
+/**
+ * En vez de avisos por WhatsApp, Chamba le manda el link de un solo uso para entrar a la app (si no la tiene, lo lleva
+ * a la tienda), con cuántos avisos tiene esperando: como texto con la ventana abierta, o la plantilla `inviteTemplate`.
+ * Los avisos quedan pendientes y aparecen en la app al entrar. null si no tiene avisos nuevos.
+ */
+async function inviteTo(db: DatabaseSync, user: User, send: Sender, at = new Date()): Promise<"invited" | "failed" | null> {
+  if (!freshPending(db, user, config.maxJobsPerMessage).length) return null;
+  const total = (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(user.phone) as { n: number }).n;
+  const count = total === 1 ? "un aviso nuevo" : `${total} avisos nuevos`;
+  const { link } = newAppLink(db, user.phone, at.getTime());
+  const token = link.slice(link.lastIndexOf("/a/") + 3);
+  // Cada invitación lleva un link nuevo: la clave es por link, para que un reintento no choque con el texto anterior.
+  const key = createHash("sha256").update(`${user.phone}|invita|${token}`).digest("hex").slice(0, 32);
+  let res = await send({ to: user.phone, text: inviteText(count, link), key });
+  if (res.code === "outside_window") {
+    res = await send({
+      to: user.phone,
+      text: inviteText(count, link),
+      key: `${key}-t`,
+      template: { name: config.vatio.inviteTemplate, language: "es", params: [count], buttons: [{ index: 0, params: [token] }] },
+    });
+  }
+  if (res.status !== 200 && res.status !== 202) {
+    if (res.code === "opted_out") {
+      pauseUser(db, user.phone, "baja");
+      return "failed";
+    }
+    throw new Error(`Vatio ${res.status} ${res.code ?? ""} al invitar a la app: ${res.message ?? ""}`);
+  }
+  db.prepare(
+    "UPDATE users SET app_invites = app_invites + 1, app_invited_at = ?, last_notified_at = ?, last_message_id = ? WHERE phone = ?",
+  ).run(at.toISOString(), at.toISOString(), res.id ?? null, user.phone);
+  return "invited";
 }
 
 /**
@@ -408,13 +496,18 @@ async function appTo(
   push: PushSender | null,
   errors: string[],
   at = new Date(),
+  identityKey = config.app.identityKey,
 ): Promise<"app" | "push" | "held" | "failed" | null> {
+  // A quien no tiene número, Vatio lo encuentra por su token del chat; sin la llave que lo firma, espera.
+  const anonymous = isAppKey(user.phone);
+  if (anonymous && !identityKey) return "held";
   const jobs = freshPending(db, user, config.maxJobsPerMessage * 3).slice(0, config.maxJobsPerMessage);
   if (!jobs.length) return null;
   const total = (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(user.phone) as { n: number }).n;
   const day = localNow(user.country, at).date;
   const key = createHash("sha256").update(`${user.phone}|app|${day}|${jobs.map((j) => j.id).join(",")}`).digest("hex").slice(0, 32);
-  const res = await send({ to: user.phone, text: formatMessage(jobs, user.phone, total - jobs.length), key, channel: "app" });
+  const identity = anonymous ? chatToken(user.phone, null, identityKey, at.getTime()).token : undefined;
+  const res = await send({ to: user.phone, text: formatMessage(jobs, user.phone, total - jobs.length), key, channel: "app", identity });
   if (res.status === 200 || res.status === 202) {
     markSent(db, user.phone, jobs.map((j) => j.id));
     db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);

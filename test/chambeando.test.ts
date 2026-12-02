@@ -33,6 +33,7 @@ import type { JobKind, Modality } from "../src/text.ts";
 import { createTools } from "../src/tools.ts";
 import { checkLiveness, dueJobs, liveChecks, PENDING_EVERY_HOURS, PENDING_PER_USER, type Check } from "../src/liveness.ts";
 import { vatioIdentify } from "../src/app.ts";
+import { redeemAppLink } from "../src/links.ts";
 import { apnsSender, routedPush } from "../src/push.ts";
 import { countryOfPhone, decodeEntities, jobKind, localNow, modalityOf, normalizePhone, publishedAgo, regionKey, regionOf } from "../src/text.ts";
 
@@ -2154,6 +2155,156 @@ test("app: entra con el link de un solo uso que Chamba manda por WhatsApp", asyn
   } finally {
     server.close();
   }
+});
+
+test("app: alguien nuevo empieza sin escribir nada, con el país de su teléfono, y Chamba lo reconoce por su clave", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const db = openDb(":memory:");
+  const identityKey = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const server = createApp(db, fakeEmbed, "k", null, "", {}, { identityKey }).listen(0);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  const claimsOf = (token: string) => JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString());
+  try {
+    // Empieza sin número: su clave lleva el país que dice su teléfono, y el chat lo conoce por ella, sin phone_number.
+    const me = await post("/app/empezar", { pais: "PE" }).then((r) => r.json());
+    assert.equal(me.telefono, null);
+    assert.equal(me.pais, "Perú");
+    assert.equal(me.perfil, null);
+    const claims = claimsOf(me.chat.token);
+    assert.match(claims.sub, /^app_pe_[0-9a-f]{20}$/);
+    assert.equal(claims.phone_number, undefined);
+    const key = claims.sub as string;
+    // Vatio manda su clave a las herramientas ($auth.subject) y su búsqueda queda en Perú.
+    const saved = await post("/tools/guardar_preferencias", { phone: key, resumen: "cajero en Lima" }, { authorization: "Bearer k" });
+    assert.equal(saved.status, 200);
+    assert.equal(getUser(db, key)!.country, "PE");
+    const yo = await fetch(`${base}/app/yo`, { headers: { authorization: `Bearer ${me.sesion}` } }).then((r) => r.json());
+    assert.equal(yo.perfil.resumen, "cajero en Lima");
+    // Ya está en la app: no hay link que mandarle.
+    assert.equal((await post("/tools/link_app", { phone: key }, { authorization: "Bearer k" })).status, 409);
+
+    // Un teléfono de otro país: Chamba le pregunta dónde busca.
+    const us = await post("/app/empezar", { pais: "US" }).then((r) => r.json());
+    assert.equal(us.pais, null);
+    const usKey = claimsOf(us.chat.token).sub as string;
+    assert.match(usKey, /^app_xx_/);
+    const asks = await post("/tools/guardar_preferencias", { phone: usKey, resumen: "garzón" }, { authorization: "Bearer k" });
+    assert.equal(asks.status, 422);
+    assert.match((await asks.json()).error, /No sé en qué país busca/);
+    assert.equal((await post("/tools/guardar_preferencias", { phone: usKey, resumen: "garzón", pais: "Chile" }, { authorization: "Bearer k" })).status, 200);
+    // Sin número no hay cómo volver a entrar: salir borra todo.
+    const out = await post("/app/salir", {}, { authorization: `Bearer ${us.sesion}` }).then((r) => r.json());
+    assert.equal(out.borrado, true);
+    assert.equal(getUser(db, usKey), null);
+    assert.equal(db.prepare("SELECT 1 FROM app_sessions WHERE phone = ?").get(usKey), undefined);
+
+    // Quien empezó sin número y después toca su link de WhatsApp entra a su búsqueda de siempre, y lo de antes se borra.
+    const phone = "+56911223344";
+    await post("/tools/guardar_preferencias", { phone, resumen: "contador" }, { authorization: "Bearer k" });
+    const { link } = await post("/tools/link_app", { phone }, { authorization: "Bearer k" }).then((r) => r.json());
+    const moved = await post("/app/canjear", { token: link }, { authorization: `Bearer ${me.sesion}` }).then((r) => r.json());
+    assert.equal(moved.telefono, phone);
+    assert.equal(moved.perfil.resumen, "contador");
+    assert.equal(getUser(db, key), null);
+    assert.equal(db.prepare("SELECT 1 FROM app_sessions WHERE phone = ?").get(key), undefined);
+    assert.equal(db.prepare("SELECT 1 FROM user_events WHERE phone = ?").get(key), undefined);
+
+    // Empezar no pide nada, así que se acota por IP: 10 por hora.
+    for (let i = 2; i < 10; i++) assert.equal((await post("/app/empezar", {})).status, 200);
+    assert.equal((await post("/app/empezar", {})).status, 429);
+  } finally {
+    server.close();
+  }
+});
+
+test("avisos a quien empezó en la app sin número: en su chat, con su token del chat; sin sesión ni llave, esperan", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const identityKey = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const key = "app_cl_0123456789abcdef0123";
+  await tools.guardar_preferencias({ phone: key, resumen: "contador" });
+  for (const id of ["a", "b"]) {
+    await addJob(db, { id, title: `Contador ${id}` });
+    db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, ?, 1, 'pending', ?)").run(key, id, now());
+  }
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES ('h', ?, ?, ?)").run(key, now(), now());
+  const msgs: Array<Parameters<Sender>[0]> = [];
+  const send: Sender = async (m) => (msgs.push(m), { status: 202, mode: "text", id: 1 });
+  const at = new Date("2026-11-23T15:00:00Z");
+
+  // Sin la llave que firma su token, Vatio no lo encuentra: espera.
+  const none = await notifyAll(db, send, { at, push: null, identityKey: "", replied: async () => false });
+  assert.equal(none.held, 1);
+  assert.equal(msgs.length, 0);
+
+  const r = await notifyAll(db, send, { at, push: null, identityKey, replied: async () => false });
+  assert.equal(r.app, 1);
+  assert.equal(msgs[0]!.channel, "app");
+  const claims = JSON.parse(Buffer.from(msgs[0]!.identity!.split(".")[1]!, "base64url").toString());
+  assert.equal(claims.sub, key);
+  assert.equal(claims.phone_number, undefined);
+
+  // Sin sesión (salió), nunca por WhatsApp: no tiene número.
+  await addJob(db, { id: "c", title: "Contador c" });
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'c', 1, 'pending', ?)").run(key, now());
+  db.prepare("DELETE FROM app_sessions WHERE phone = ?").run(key);
+  const gone = await notifyAll(db, send, { at: new Date("2026-11-24T15:00:00Z"), push: null, identityKey, whatsapp: true, replied: async () => false });
+  assert.equal(gone.held, 1);
+  assert.equal(msgs.length, 1);
+});
+
+test("con las apps en las tiendas, a quien no tiene la app Chamba le manda el link para entrar en vez de avisos, dos veces", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56933330000";
+  await tools.guardar_preferencias({ phone, resumen: "contador" });
+  const addPending = async (ids: string[]) => {
+    for (const id of ids) {
+      await addJob(db, { id, title: `Contador ${id}` });
+      db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, ?, 1, 'pending', ?)").run(phone, id, now());
+    }
+  };
+  await addPending(["a", "b", "c"]);
+  const msgs: Array<Parameters<Sender>[0]> = [];
+  let window = false;
+  const send: Sender = async (m) => {
+    msgs.push(m);
+    return !window && !m.template ? { status: 422, code: "outside_window" } : { status: 202, mode: m.template ? "template" : "text", id: msgs.length };
+  };
+  const run = (day: string) => notifyAll(db, send, { at: new Date(`${day}T15:00:00Z`), push: null, invites: true, whatsapp: false, replied: async () => false });
+
+  // Ventana cerrada: la plantilla, con cuántos avisos tiene y el link (un solo uso) en el botón. Los avisos esperan.
+  const first = await run("2026-11-23");
+  assert.equal(first.invited, 1);
+  const template = msgs.at(-1)!.template!;
+  assert.equal(template.name, config.vatio.inviteTemplate);
+  assert.deepEqual(template.params, ["3 avisos nuevos"]);
+  const token = template.buttons![0]!.params[0]!;
+  assert.equal(template.buttons![0]!.index, 0);
+  assert.match(token, /^[\w-]{24}$/);
+  assert.equal(redeemAppLink(db, token, Date.parse("2026-11-23T16:00:00Z")), phone);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n, 3);
+
+  // Al otro día, aunque haya avisos nuevos, no se insiste.
+  await addPending(["d"]);
+  assert.equal((await run("2026-11-24")).held, 1);
+  // A la semana, otra vez, ahora con la ventana abierta: como texto, con el link a la vista.
+  window = true;
+  const again = await run("2026-11-30");
+  assert.equal(again.invited, 1);
+  assert.match(msgs.at(-1)!.text, /^Tengo 4 avisos nuevos para ti, y desde ahora te los dejo en la app de Hola Chamba/);
+  assert.match(msgs.at(-1)!.text, /\n\nhttps:\/\/holachamba\.com\/a\/[\w-]{24}\n\nSirve una vez y por una semana\.$/);
+  assert.equal(msgs.at(-1)!.template, undefined);
+  // Después, sus avisos lo esperan en la app.
+  const sent = msgs.length;
+  assert.equal((await run("2026-12-08")).held, 1);
+  assert.equal(msgs.length, sent);
+  assert.equal(getUser(db, phone)!.unanswered, 0);
 });
 
 test("Vatio pregunta quién es un número de WhatsApp: la misma identidad que la app, solo con la firma del webhook", async () => {

@@ -8,7 +8,7 @@ import { pastFeedback, queriesOf, rank, userText } from "./match.ts";
 import { jobLink } from "./feedback.ts";
 import { newAppLink } from "./links.ts";
 import { PORTALS, markSent, pendingJobs, salaryLine } from "./notify.ts";
-import { COUNTRIES, JOB_KINDS, isEnabled, openCountriesText, publishedAgo, countryOf, countryOfPhone, normalize, normalizePhone, regionOf, type Country, type JobKind, type Modality, type ModalityRegions } from "./text.ts";
+import { COUNTRIES, JOB_KINDS, isEnabled, openCountriesText, publishedAgo, countryOf, countryOfKey, isAppKey, normalize, regionOf, userKey, type Country, type JobKind, type Modality, type ModalityRegions } from "./text.ts";
 
 const SUPPORTED = () =>
   `Hola Chamba busca avisos en ${openCountriesText()}; en los demás países de Latinoamérica la persona queda en la lista de espera.`;
@@ -29,7 +29,8 @@ export class ToolError extends Error {
   }
 }
 
-const Phone = z.string().transform(normalizePhone).refine((p) => p.length >= 9, "teléfono inválido");
+// El número de la persona, o la clave de quien empezó en la app sin número (Vatio la manda como `$auth.subject`).
+const Phone = z.string().transform(userKey).refine((p) => isAppKey(p) || p.length >= 9, "teléfono inválido");
 const Modalities = z.array(z.enum(["presencial", "hibrido", "remoto"]));
 
 /**
@@ -134,11 +135,13 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
   return async function saveProfile(input: unknown): Promise<{ user: User; queries: Float32Array[]; isNew: boolean }> {
     const p = Preferences.parse(input);
     const old = getUser(db, p.phone);
-    // El país sale del código del número; `pais` lo cambia si la persona busca en otro. Un país de Latinoamérica que
-    // está cerrado no rechaza a nadie: el perfil se guarda y queda en la lista de espera hasta que abra.
+    // El país sale del código del número (o del que dijo su teléfono al empezar en la app); `pais` lo cambia si la
+    // persona busca en otro. Un país de Latinoamérica que está cerrado no rechaza a nadie: el perfil se guarda y queda
+    // en la lista de espera hasta que abra.
     const asked = p.pais ? countryOf(p.pais) : null;
     if (p.pais && !asked) throw new ToolError(422, `"${p.pais}" no es un país de Latinoamérica. ${SUPPORTED()}`);
-    const country: Country | null = asked ?? old?.country ?? countryOfPhone(p.phone);
+    const country: Country | null = asked ?? old?.country ?? countryOfKey(p.phone);
+    if (!country && isAppKey(p.phone)) throw new ToolError(422, `No sé en qué país busca. ${SUPPORTED()} Pregúntale y manda \`pais\`.`);
     if (!country) throw new ToolError(422, `Este número no es de Latinoamérica. ${SUPPORTED()} Si busca en uno de esos países, manda \`pais\`.`);
     const waiting = !isEnabled(country);
     const regions = (list: string[]) => [...new Set(list.map((r) => regionOf(country, r)).filter((r): r is string => r !== null))];
@@ -429,6 +432,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
      */
     async link_app(input: unknown) {
       const p = z.object({ phone: Phone }).parse(input);
+      if (isAppKey(p.phone)) throw new ToolError(409, "Ya está en la app: te escribe desde ahí.");
       return newAppLink(db, p.phone);
     },
   };

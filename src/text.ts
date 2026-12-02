@@ -138,6 +138,30 @@ export function countryOfPhone(phone: string): Country | null {
   return PHONE_PREFIX.find(([prefix]) => phone.startsWith(prefix))?.[1] ?? null;
 }
 
+/**
+ * Quien empezó en la app sin número tiene esta clave en vez de un teléfono: `app_<país>_<20 hex>`, con el país que dice
+ * su teléfono (`xx` si no es de Latinoamérica; entonces Chamba le pregunta). Es el `sub` de su chat en Vatio, y las
+ * herramientas la reciben en `phone`.
+ */
+const APP_KEY = /^app_[a-z]{2}_[0-9a-f]{20}$/;
+export const isAppKey = (key: string) => APP_KEY.test(key);
+
+export function newAppKey(country: string | null | undefined, random: string): string {
+  const code = country && /^[A-Za-z]{2}$/.test(country) && countryOf(country) ? country.toLowerCase() : "xx";
+  return `app_${code}_${random}`;
+}
+
+/** La clave de la persona: la de la app tal cual, o el teléfono normalizado. */
+export function userKey(raw: string): string {
+  const key = raw.trim();
+  return isAppKey(key) ? key : normalizePhone(key);
+}
+
+/** El país de una persona por su clave: el código de su número o el que dijo su teléfono al empezar en la app. */
+export function countryOfKey(key: string): Country | null {
+  return isAppKey(key) ? countryOf(key.slice(4, 6)) : countryOfPhone(key);
+}
+
 /** Acepta el código ("MX") o el nombre ("México", "mexico") de un país de Latinoamérica, abierto o no. */
 export function countryOf(text: string | null | undefined): Country | null {
   const t = normalize(text ?? "");

@@ -8,10 +8,10 @@ access: public
 request:
   method: POST
   path: /tools/buscar_avisos
-  requires: [contact.phone_number]
+  requires: ["contact.phone_number || auth.subject"]
   timeout: 30
   body:
-    phone: "$contact.phone_number"
+    phone: "$contact.phone_number || $auth.subject"
 respond:
   data:
     avisos: "$.avisos"

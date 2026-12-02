@@ -12,8 +12,12 @@ This repository holds the backend and both apps:
 - `src/`: hourly ingestion from job portals (`src/sources/`), matching with local embeddings and an LLM judge
   (`src/match.ts`, `src/llm.ts`), the HTTP tools the agent calls (`src/tools.ts`) and the apps' API (`src/app.ts`).
 - `ios/` (SwiftUI, XcodeGen) and `android/` (Kotlin + Compose): the native apps, kept as small as possible (about
-  1 MB and 2 MB). Each README says how to build, sign and upload. People sign in with a one-time link Chamba sends on
-  WhatsApp (`holachamba.com/a/<token>`, `src/links.ts`), never a phone number. Avisos reach app users as a message
+  1 MB and 2 MB). Each README says how to build, sign and upload. Someone new starts chatting without entering anything
+  (`POST /app/empezar`): they get a key of their own instead of a phone number (`app_<country>_<hex>`, `src/text.ts`),
+  which is their chat's `sub` in Vatio and what the tools get as `$auth.subject`. Someone who already talks to Chamba
+  on WhatsApp signs in with a one-time link Chamba sends there (`holachamba.com/a/<token>`, `src/links.ts`) and arrives
+  with their profile; with `APP_INVITES=true` (once the stores approve the apps) Chamba sends that link instead of
+  avisos to everyone without the app. Avisos reach app users as a message
   from Chamba in the app's conversation (Vatio's `POST /messages` with `channel: "app"`, `src/notify.ts`) plus a push
   that opens the chat (APNs directly on iOS, Firebase on Android), never WhatsApp.
 - `landing/` and `site/`: holachamba.com, including the link page and the files that open links in the apps.

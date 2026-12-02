@@ -39,10 +39,10 @@ access: public
 request:
   method: POST
   path: /tools/guardar_preferencias
-  requires: [contact.phone_number]
+  requires: ["contact.phone_number || auth.subject"]
   timeout: 30
   body:
-    phone: "$contact.phone_number"
+    phone: "$contact.phone_number || $auth.subject"
     pais:
     nombre:
     resumen:

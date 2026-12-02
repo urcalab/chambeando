@@ -14,9 +14,9 @@ access: public
 request:
   method: POST
   path: /tools/registrar_opinion
-  requires: [contact.phone_number]
+  requires: ["contact.phone_number || auth.subject"]
   body:
-    phone: "$contact.phone_number"
+    phone: "$contact.phone_number || $auth.subject"
     aviso_id:
     util:
     postulo:

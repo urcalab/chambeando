@@ -8,9 +8,9 @@ access: public
 request:
   method: POST
   path: /tools/borrar_mis_datos
-  requires: [contact.phone_number]
+  requires: ["contact.phone_number || auth.subject"]
   body:
-    phone: "$contact.phone_number"
+    phone: "$contact.phone_number || $auth.subject"
 respond:
   data:
     borrado: "$.borrado"

@@ -4,34 +4,30 @@ import { z } from "zod";
 import { phoneId } from "./admin.ts";
 import { config } from "./config.ts";
 import { getUser, now } from "./db.ts";
-import { signJwt } from "./jwt.ts";
+import { chatToken } from "./identity.ts";
 import { passesFilters } from "./match.ts";
 import { markSent, pendingJobs } from "./notify.ts";
-import { COUNTRIES, countryOfPhone, normalizePhone, regionLabel } from "./text.ts";
+import { COUNTRIES, countryOfKey, isAppKey, newAppKey, normalizePhone, regionLabel } from "./text.ts";
 import { redeemAppLink } from "./links.ts";
 import { ToolError, preferencesOf, present, type Tools } from "./tools.ts";
 
 /**
- * La API de la app de iOS y Android (/app/*). La persona entra con el link de un solo uso que Chamba le manda por
- * WhatsApp (/app/canjear), sin escribir su número; la sesión es un token por dispositivo. Con ella la app lee su perfil
+ * La API de la app de iOS y Android (/app/*). Quien es nuevo empieza sin escribir nada (/app/empezar): queda con una
+ * clave propia en vez de número (`app_…`, ver isAppKey). Quien ya hablaba con Chamba por WhatsApp entra con el link de
+ * un solo uso que Chamba le manda (/app/canjear), y llega con su búsqueda. La sesión es un token por dispositivo. Con ella la app lee su perfil
  * y sus avisos, opina, pausa y borra, y recibe el token firmado con el que el chat de Chamba (el SDK de Vatio) sabe
  * quién es: lleva su número en `phone_number`, así que las herramientas del agente funcionan igual que en WhatsApp.
  */
 
 /** Links canjeados (bien o mal) por IP y hora: adivinar un token de 24 caracteres no es posible, pero se acota igual. */
 const LINKS_PER_IP_HOUR = 30;
-/** Cuánto vale el token del chat; la app pide otro cada vez que se abre. */
-const CHAT_TOKEN_HOURS = 12;
+/** Personas nuevas por IP y hora: empezar no pide nada, así que se acota para que nadie llene la base. */
+const STARTS_PER_IP_HOUR = 10;
 
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
-/** El token que el SDK de Vatio le pasa a Chamba: quién es la persona, por 12 horas. */
-export function chatToken(phone: string, name: string | null, key: string, at = Date.now()) {
-  const exp = Math.floor(at / 1000) + CHAT_TOKEN_HOURS * 3600;
-  const claims = { sub: phoneId(phone), aud: config.vatio.workspace, exp, phone_number: phone, ...(name ? { name } : {}) };
-  return { workspace: config.vatio.workspace, token: signJwt(claims, key), vence: new Date(exp * 1000).toISOString() };
-}
+export { chatToken };
 
 export type AppDeps = {
   /** La llave privada que firma el token del chat. Vacía: la app no abre el chat. */
@@ -46,6 +42,29 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
   const identityKey = deps.identityKey ?? config.app.identityKey;
   const demo = deps.demo ?? { phone: normalizePhone(config.app.demoPhone), code: config.app.demoCode };
   const linksByIp = new Map<string, number[]>();
+  const startsByIp = new Map<string, number[]>();
+
+  /** true si la IP todavía puede, y anota el intento. */
+  function allow(byIp: Map<string, number[]>, ip: string, max: number) {
+    const t = Date.now();
+    const recent = (byIp.get(ip) ?? []).filter((at) => t - at < 3_600_000);
+    if (recent.length >= max) return false;
+    byIp.set(ip, [...recent, t]);
+    if (byIp.size > 10_000) byIp.clear();
+    return true;
+  }
+
+  /**
+   * Alguien nuevo empieza en la app sin escribir nada: una clave propia, con el país que dice su teléfono (`pais`, el
+   * código de dos letras; si no es uno abierto, Chamba le pregunta dónde busca), y su sesión.
+   */
+  function start(input: unknown, ip: string) {
+    const p = z.object({ pais: z.string().trim().max(10).optional() }).parse(input ?? {});
+    if (!allow(startsByIp, ip, STARTS_PER_IP_HOUR)) throw new ToolError(429, "Demasiados intentos. Inténtalo de nuevo en un rato.");
+    const key = newAppKey(p.pais, randomBytes(10).toString("hex"));
+    db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'empieza', 'app')").run(key, now());
+    return openSession(key);
+  }
 
   /**
    * Canjea el link que Chamba mandó por WhatsApp (holachamba.com/a/<token>) por una sesión: la forma de entrar de la app
@@ -56,10 +75,7 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     const raw = z.object({ token: z.string().trim().min(4).max(500) }).parse(input).token;
     const token = raw.match(/\/a\/([\w-]+)/)?.[1] ?? raw;
     const t = Date.now();
-    const recent = (linksByIp.get(ip) ?? []).filter((at) => t - at < 3_600_000);
-    if (recent.length >= LINKS_PER_IP_HOUR) throw new ToolError(429, "Demasiados intentos. Inténtalo de nuevo en un rato.");
-    linksByIp.set(ip, [...recent, t]);
-    if (linksByIp.size > 10_000) linksByIp.clear();
+    if (!allow(linksByIp, ip, LINKS_PER_IP_HOUR)) throw new ToolError(429, "Demasiados intentos. Inténtalo de nuevo en un rato.");
     const phone = demo.phone && demo.code && same(token, demo.code) ? demo.phone : redeemAppLink(db, token, t);
     if (!phone) throw new ToolError(410, "Ese link ya no sirve. Pídele uno nuevo a Chamba por WhatsApp.");
     return openSession(phone);
@@ -70,6 +86,13 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     const t = now();
     db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES (?, ?, ?, ?)").run(tokenHash(token), phone, t, t);
     return { phone, body: { sesion: token, ...me(phone) } };
+  }
+
+  /** La clave de quien empezó sin número, si esa es la sesión que trae. */
+  function anonymous(auth: string | undefined): string | null {
+    const token = auth?.match(/^Bearer (\S+)$/)?.[1];
+    const row = token ? (db.prepare("SELECT phone FROM app_sessions WHERE token_hash = ?").get(tokenHash(token)) as { phone: string } | undefined) : undefined;
+    return row && isAppKey(row.phone) ? row.phone : null;
   }
 
   function session(auth: string | undefined): { phone: string; hash: string } {
@@ -85,8 +108,10 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
   function me(phone: string) {
     const user = getUser(db, phone);
     return {
-      telefono: phone,
-      pais: COUNTRIES[user?.country ?? countryOfPhone(phone)!],
+      // Quien empezó en la app no tiene número.
+      telefono: isAppKey(phone) ? null : phone,
+      // null si su teléfono no dice un país abierto y todavía no le contó a Chamba dónde busca.
+      pais: COUNTRIES[(user?.country ?? countryOfKey(phone))!] ?? null,
       // Las regiones con su nombre, no la clave con que se guardan.
       perfil: user ? { ...preferencesOf(user), regiones: user.regions.map((r) => regionLabel(user.country, r)) } : null,
       avisos_activos: user ? user.active : null,
@@ -139,8 +164,16 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     readBody: () => Promise<unknown>,
     ip: string,
   ): Promise<AppReply> {
+    if (method === "POST" && path === "/app/empezar") {
+      const r = start(await readBody(), ip);
+      return { status: 200, body: r.body, phone: r.phone };
+    }
     if (method === "POST" && path === "/app/canjear") {
       const r = redeem(await readBody(), ip);
+      // Si había empezado sin número en este teléfono, entra a su búsqueda de WhatsApp y lo de antes se borra: nadie
+      // más podría volver a esa clave.
+      const before = anonymous(auth);
+      if (before && before !== r.phone) await tools.borrar_mis_datos({ phone: before });
       return { status: 200, body: r.body, phone: r.phone };
     }
     const s = session(auth);
@@ -172,6 +205,8 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       return ok({ anotada: true });
     }
     if (method === "POST" && path === "/app/salir") {
+      // Sin número no hay cómo volver a entrar: salir es borrar todo.
+      if (isAppKey(s.phone)) return ok({ salio: true, ...(await tools.borrar_mis_datos({ phone: s.phone })) });
       db.prepare("DELETE FROM app_sessions WHERE token_hash = ?").run(s.hash);
       return ok({ salio: true });
     }

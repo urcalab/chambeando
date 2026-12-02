@@ -18,6 +18,8 @@ export const config = {
     workspace: env.VATIO_WORKSPACE ?? "chambeando",
     serverKey: env.VATIO_SERVER_KEY ?? "",
     template: env.VATIO_TEMPLATE ?? "nuevos_avisos_v2",
+    /** La plantilla que invita a bajar la app con el link para entrar (`APP_INVITES`): un parámetro y un botón con el link. */
+    inviteTemplate: env.VATIO_INVITE_TEMPLATE ?? "avisos_en_la_app",
     /** La plantilla que avisa que la búsqueda quedó en pausa porque no respondía. Sin parámetros. */
     pauseTemplate: env.VATIO_PAUSE_TEMPLATE ?? "busqueda_en_pausa",
     /** La que avisa que la búsqueda quedó en la lista de espera porque su país se cerró. Un parámetro: el país. */
@@ -78,6 +80,12 @@ export const config = {
    * (WHATSAPP_ALERTS=false): WhatsApp queda como puerta de entrada y los avisos van por push.
    */
   whatsappAlerts: env.WHATSAPP_ALERTS !== "false",
+  /**
+   * Con las apps en las tiendas (APP_INVITES=true), a quien no tiene la app Chamba ya no le manda avisos por WhatsApp:
+   * le manda el link para bajarla y entrar con su búsqueda ya cargada, y sus avisos lo esperan en la app (ver inviteTo
+   * en notify.ts). Manda sobre WHATSAPP_ALERTS.
+   */
+  appInvites: env.APP_INVITES === "true",
   /** Intervalo de ingesta y recomendaciones automáticas. */
   ingestEveryMinutes: int(env.INGEST_EVERY_MINUTES, 60),
   /** Sitios Jobint a recorrer (claves de JOBINT_SITES). */

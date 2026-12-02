@@ -10,9 +10,9 @@ access: public
 request:
   method: POST
   path: /tools/pausar_avisos
-  requires: [contact.phone_number]
+  requires: ["contact.phone_number || auth.subject"]
   body:
-    phone: "$contact.phone_number"
+    phone: "$contact.phone_number || $auth.subject"
     pausar:
 respond:
   data:
