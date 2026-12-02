@@ -73,7 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val SALUDO =
-    "¡Hola! Soy Chamba y busco trabajo por ti. Cuéntame qué estudias o qué te gustaría hacer, si es tu primer " +
+    "¡Hola! Soy Chamba, busco trabajo por ti. Cuéntame qué estudias o qué te gustaría hacer, si es tu primer " +
         "trabajo, qué tipo de trabajo buscas y dónde, y te aviso cuando aparezca algo que te sirva. Si tienes tu CV, " +
         "mándamelo con el +."
 

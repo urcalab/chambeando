@@ -11,7 +11,7 @@ import { PORTALS, markSent, pendingJobs, salaryLine } from "./notify.ts";
 import { COUNTRIES, JOB_KINDS, isEnabled, openCountriesText, publishedAgo, countryOf, countryOfKey, isAppKey, normalize, regionOf, userKey, type Country, type JobKind, type Modality, type ModalityRegions } from "./text.ts";
 
 const SUPPORTED = () =>
-  `Hola Chamba busca avisos en ${openCountriesText()}; en los demás países de Latinoamérica la persona queda en la lista de espera.`;
+  `Chamba busca avisos en ${openCountriesText()}; en los demás países de Latinoamérica la persona queda en la lista de espera.`;
 
 /**
  * Lo que el agente necesita para contarle a alguien de un país cerrado que quedó en la lista de espera: su país y

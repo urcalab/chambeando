@@ -1930,7 +1930,7 @@ test("analytics: por portal, los vigentes, los nuevos al día, cuántos dicen el
   for (const id of ["g1", "g2", "g3"]) await job(id, "getonboard", { seen: "2026-11-10T12:00:00Z" });
   await job("b1", "bne");
   await job("c1", "computrabajo", { country: "MX", seen: "2026-11-30T09:00:00Z" }); // empezó hoy
-  await job("a1", "bumeran", { country: "AR" }); // un país donde Hola Chamba no está
+  await job("a1", "bumeran", { country: "AR" }); // un país donde Chamba no está
 
   const s = publicStats(db, at);
   assert.deepEqual(s.portals.map((p) => `${p.name} ${p.country}`), ["Trabajando CL", "Get on Board CL", "Bolsa Nacional de Empleo CL", "Computrabajo MX"]);
@@ -2297,7 +2297,7 @@ test("con las apps en las tiendas, a quien no tiene la app Chamba le manda el li
   window = true;
   const again = await run("2026-11-30");
   assert.equal(again.invited, 1);
-  assert.match(msgs.at(-1)!.text, /^Tengo 4 avisos nuevos para ti, y desde ahora te los dejo en la app de Hola Chamba/);
+  assert.match(msgs.at(-1)!.text, /^Tengo 4 avisos nuevos para ti, y desde ahora te los dejo en la app de Chamba/);
   assert.match(msgs.at(-1)!.text, /\n\nhttps:\/\/holachamba\.com\/a\/[\w-]{24}\n\nSirve una vez y por una semana\.$/);
   assert.equal(msgs.at(-1)!.template, undefined);
   // Después, sus avisos lo esperan en la app.

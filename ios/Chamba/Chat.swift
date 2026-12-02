@@ -113,7 +113,7 @@ private struct Conversacion: View {
     @StateObject private var ritmo = Ritmo()
     @State private var problema: String?
 
-    private static let saludo = "¡Hola! Soy Chamba y busco trabajo por ti. Cuéntame qué estudias o qué te gustaría hacer, si es tu primer trabajo, qué tipo de trabajo buscas y dónde, y te aviso cuando aparezca algo que te sirva. Si tienes tu CV, mándamelo con el +."
+    private static let saludo = "¡Hola! Soy Chamba, busco trabajo por ti. Cuéntame qué estudias o qué te gustaría hacer, si es tu primer trabajo, qué tipo de trabajo buscas y dónde, y te aviso cuando aparezca algo que te sirva. Si tienes tu CV, mándamelo con el +."
     private static let sugerencias = [
         "Busco mi primer trabajo", "Busco una práctica", "Busco algo part-time mientras estudio", "¿Cómo funciona?",
     ]
