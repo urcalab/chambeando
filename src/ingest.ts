@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import { closeJob, now, toBlob } from "./db.ts";
 import type { Embedder } from "./embed.ts";
+import { FEEDS } from "./sources/feed.ts";
 import type { NewJob, Source } from "./sources/types.ts";
 import { normalize } from "./text.ts";
 
@@ -76,8 +77,8 @@ export function sameLocality(a: string[], b: string[]): boolean {
   return a.length === 0 || b.length === 0 || a.some((w) => b.includes(w));
 }
 
-// Portales de un solo sitio: cada uno es su propio operador.
-const SINGLE_SITE = new Set(["trabajando", "bne", "magneto", "chiletrabajos", "empleospublicos"]);
+// Portales de un solo sitio, y cada portal que nos da su feed: cada uno es su propio operador.
+const SINGLE_SITE = new Set(["trabajando", "bne", "magneto", "chiletrabajos", "empleospublicos", ...Object.keys(FEEDS)]);
 
 /** "computrabajo-mx" -> "computrabajo"; los sitios Jobint (laborum, bumeran-*, multitrabajos, konzerta) comparten operador. */
 export function operatorOf(sourceKey: string): string {

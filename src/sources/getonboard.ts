@@ -54,8 +54,8 @@ export function availableIn(country: Country, raw: unknown): boolean {
   return names.includes(normalize(COUNTRIES[country])) || names.includes("remote");
 }
 
-/** La región de una ciudad, solo si es una que conocemos (en Chile por su clave; en el resto, por las de Computrabajo). */
-function regionOfCity(country: Country, city: string): string | null {
+/** La región de una ciudad o lugar, solo si es una que conocemos (en Chile por su clave; en el resto, por las de Computrabajo). */
+export function regionOfCity(country: Country, city: string): string | null {
   if (country === "CL") return regionKey(city);
   const candidate = regionOf(country, city);
   const known = COMPUTRABAJO_SITES[`computrabajo-${country.toLowerCase()}`]?.regions.map((r) => regionOf(country, r.name));

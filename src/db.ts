@@ -5,7 +5,10 @@ import type { Country, JobKind, Modality, ModalityRegions } from "./text.ts";
 
 export type Job = {
   id: string;
-  /** El portal donde se publicó: computrabajo, laborum, bumeran, multitrabajos, konzerta, trabajando, getonboard, bne, chiletrabajos, empleospublicos, magneto. */
+  /**
+   * El portal donde se publicó: computrabajo, laborum, bumeran, multitrabajos, konzerta, trabajando, getonboard, bne,
+   * chiletrabajos, empleospublicos, magneto, o la clave de un portal que nos da su feed (FEEDS en sources/feed.ts).
+   */
   source: string;
   source_id: string;
   country: Country;

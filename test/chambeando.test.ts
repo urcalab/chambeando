@@ -28,6 +28,7 @@ import { magneto, magnetoOpen, listingUrl as magnetoUrl, parsePage as magnetoPag
 import { chiletrabajos, chiletrabajosOpen, listingUrl, parseListing as chiletrabajosListing, toJob as chiletrabajosJob } from "../src/sources/chiletrabajos.ts";
 import { empleospublicos, fichaUrl, isClosed, jornadaOf, salaryOf as epSalary, sourceIdOf, toJob as epJob, toListed } from "../src/sources/empleospublicos.ts";
 import type { NewJob } from "../src/sources/types.ts";
+import { decodeFeed, feed, feedDate, feedSalary, parseFeed, toJob as feedJob, withUtm } from "../src/sources/feed.ts";
 import type { JobKind, Modality } from "../src/text.ts";
 import { createTools } from "../src/tools.ts";
 import { checkLiveness, dueJobs, liveChecks, PENDING_EVERY_HOURS, PENDING_PER_USER, type Check } from "../src/liveness.ts";
@@ -70,6 +71,9 @@ test("jobKind lee la jornada de los tres portales y las prácticas por el títul
   assert.equal(jobKind("Jornada Completa", "Contador"), "full_time");
   assert.equal(jobKind("Part Time", "Vendedor"), "part_time");
   assert.equal(jobKind("Por Horas", "Vendedor"), "part_time");
+  // Indeed escribe la jornada pegada.
+  assert.equal(jobKind("fulltime", "Contador"), "full_time");
+  assert.equal(jobKind("parttime", "Vendedor"), "part_time");
   assert.equal(jobKind("Práctica", "Diseño"), "practica");
   assert.equal(jobKind("Full-time", "Practicante de Marketing"), "practica");
   assert.equal(jobKind("FULL_TIME", "Becario de sistemas"), "practica");
@@ -2435,4 +2439,154 @@ test("la revisión de lo que se ofrece en las búsquedas no gasta en avisos de m
     .run("+56911110203", "trabajando:pendiente", ago(1));
   // El viejo no sale en ninguna búsqueda; el pendiente, aunque sea viejo, está por mandarse. Sin fecha no se descarta.
   assert.deepEqual(dueJobs(db, ["trabajando"], 10, at).map((j) => j.id), ["trabajando:pendiente", "trabajando:sin-fecha", "trabajando:reciente"]);
+});
+
+// Feeds XML de portales (src/sources/feed.ts): el mismo archivo que le dan a Jooble o a Indeed.
+
+const JOOBLE_FEED = `<?xml version="1.0" encoding="utf-8"?>
+<jobs>
+  <job id="4821">
+    <link><![CDATA[https://www.portal.cl/oferta/4821?ref=feed]]></link>
+    <name><![CDATA[Vendedor/a part time]]></name>
+    <region><![CDATA[Recoleta, Región Metropolitana]]></region>
+    <description><![CDATA[<p>Atención de clientes en tienda.</p><ul><li>Sin experiencia</li></ul>]]></description>
+    <pubdate>28.11.2026</pubdate>
+    <updated>29.11.2026</updated>
+    <salary><![CDATA[$450.000 líquido]]></salary>
+    <company><![CDATA[Tiendas Sur SpA]]></company>
+    <expire>28.12.2026</expire>
+    <jobtype><![CDATA[Part-time]]></jobtype>
+  </job>
+</jobs>`;
+
+const INDEED_FEED = `<?xml version="1.0" encoding="utf-8"?>
+<source>
+  <publisher>Portal</publisher>
+  <job>
+    <title><![CDATA[Desarrollador Junior]]></title>
+    <date><![CDATA[Fri, 27 Nov 2026 14:00:00 GMT]]></date>
+    <referencenumber><![CDATA[DEV-77]]></referencenumber>
+    <url><![CDATA[https://empleos.portal.mx/dev-77]]></url>
+    <company><![CDATA[Software MX]]></company>
+    <city><![CDATA[Guadalajara]]></city>
+    <state><![CDATA[Jalisco]]></state>
+    <country><![CDATA[MX]]></country>
+    <description>&lt;b&gt;Programar&lt;/b&gt; en TypeScript &amp; Node</description>
+    <salary><![CDATA[$18,000 - $22,000 al mes]]></salary>
+    <jobtype><![CDATA[fulltime]]></jobtype>
+    <experience><![CDATA[1 año]]></experience>
+    <remotetype><![CDATA[Fully remote]]></remotetype>
+  </job>
+</source>`;
+
+test("Feed: lee un aviso de un feed de Jooble", () => {
+  const items = parseFeed(JOOBLE_FEED);
+  assert.equal(items.length, 1);
+  const job = feedJob("portal", "CL", items[0]!)!;
+  assert.equal(job.id, "portal:4821");
+  assert.equal(job.source, "portal");
+  assert.equal(job.title, "Vendedor/a part time");
+  assert.equal(job.company, "Tiendas Sur SpA");
+  assert.equal(job.location, "Recoleta, Región Metropolitana");
+  assert.equal(job.region, "metropolitana");
+  assert.equal(job.job_type, "Part-time");
+  assert.equal(job.salary, 450000);
+  assert.equal(job.published_at, "2026-11-28");
+  // El link conserva lo suyo y suma de dónde viene la visita.
+  assert.equal(job.url, "https://www.portal.cl/oferta/4821?ref=feed&utm_source=holachamba&utm_medium=referral");
+  assert.equal(job.description, "Sueldo: $450.000 líquido.\n\nAtención de clientes en tienda.\nSin experiencia");
+  assert.equal(salaryLine(job), "Sueldo: $450.000 líquido.");
+});
+
+test("Feed: lee un aviso de un feed de Indeed, con el HTML escapado y el lugar en ciudad y estado", () => {
+  const job = feedJob("portal-mx", "MX", parseFeed(INDEED_FEED)[0]!)!;
+  assert.equal(job.id, "portal-mx:DEV-77");
+  assert.equal(job.location, "Guadalajara, Jalisco");
+  assert.equal(job.modality, "remoto");
+  // Un aviso remoto sirve en cualquier región.
+  assert.equal(job.region, null);
+  assert.equal(jobKind(job.job_type, job.title), "full_time");
+  assert.equal(job.salary, 22000);
+  assert.equal(job.published_at, "2026-11-27T14:00:00.000Z");
+  assert.equal(job.description, "Sueldo: $18,000 - $22,000 al mes.\n\nExperiencia: 1 año.\n\nProgramar en TypeScript & Node");
+  const office = feedJob("portal-mx", "MX", { ...parseFeed(INDEED_FEED)[0]!, remotetype: "" })!;
+  assert.equal(office.region, "jalisco");
+});
+
+test("Feed: los elementos anidados no se confunden con los del aviso, y sin título o link no hay aviso", () => {
+  const [item] = parseFeed(`<jobs><job><title>Cajero</title><company><name>Súper Uno</name></company>
+    <location><city>Talca</city><region>Maule</region></location><url>https://p.cl/1</url><id>1</id>
+    <description><p>HTML sin CDATA</p></description><salary/></job></jobs>`);
+  const job = feedJob("p", "CL", item!)!;
+  assert.equal(job.title, "Cajero");
+  assert.equal(job.company, "Súper Uno");
+  assert.equal(job.location, "Talca, Maule");
+  assert.equal(job.region, "maule");
+  assert.equal(job.description, "HTML sin CDATA");
+  assert.equal(job.salary, null);
+  assert.equal(feedJob("p", "CL", { name: "Sin link" }), null);
+  assert.equal(feedJob("p", "CL", { name: "Link raro", link: "javascript:alert(1)" }), null);
+  // Sin id, el link es el id.
+  assert.equal(feedJob("p", "CL", { name: "Sin id", link: "https://p.cl/x" })!.id, "p:https://p.cl/x");
+  assert.equal(withUtm("https://p.cl/x?utm_source=otro"), "https://p.cl/x?utm_source=otro&utm_medium=referral");
+});
+
+test("Feed: el sueldo es cifra solo si es al mes y en moneda local", () => {
+  assert.deepEqual(feedSalary("Entre $600.000 y $750.000"), { salary: 750000, line: "Sueldo: Entre $600.000 y $750.000." });
+  assert.deepEqual(feedSalary("$5.000 por hora"), { salary: null, line: "Sueldo: $5.000 por hora." });
+  assert.deepEqual(feedSalary("$35.000 diarios"), { salary: null, line: "Sueldo: $35.000 diarios." });
+  assert.deepEqual(feedSalary("USD 1.200"), { salary: null, line: "Sueldo: USD 1.200." });
+  assert.deepEqual(feedSalary("1500000"), { salary: 1500000, line: "Sueldo: 1500000." });
+  assert.deepEqual(feedSalary("$650 mil"), { salary: null, line: "Sueldo: $650 mil." });
+  // "media jornada" no es "por día".
+  assert.equal(feedSalary("$400.000 media jornada").salary, 400000);
+  assert.deepEqual(feedSalary("A convenir"), { salary: null, line: null });
+  assert.deepEqual(feedSalary(""), { salary: null, line: null });
+});
+
+test("Feed: entiende las fechas de cada formato", () => {
+  assert.equal(feedDate("05.03.2026"), "2026-03-05");
+  assert.equal(feedDate("5/3/2026 14:30"), "2026-03-05 14:30");
+  assert.equal(feedDate("2026-03-05T10:00:00-03:00"), "2026-03-05T10:00:00-03:00");
+  assert.equal(feedDate("Thu, 05 Mar 2026 13:00:00 GMT"), "2026-03-05T13:00:00.000Z");
+  assert.equal(feedDate("1772712000"), "2026-03-05T12:00:00.000Z");
+  assert.equal(feedDate("pronto"), null);
+  assert.equal(feedDate(""), null);
+});
+
+test("Feed: respeta la codificación que declara el XML", () => {
+  const latin1 = Uint8Array.from(Buffer.from('<?xml version="1.0" encoding="ISO-8859-1"?><jobs><job><name>Técnico en mecánica</name></job></jobs>', "latin1"));
+  assert.equal(parseFeed(decodeFeed(latin1, "text/xml; charset=utf-8"))[0]!.name, "Técnico en mecánica");
+  const utf8 = new TextEncoder().encode("<jobs><job><name>Señalero</name></job></jobs>");
+  assert.equal(parseFeed(decodeFeed(utf8, null))[0]!.name, "Señalero");
+});
+
+test("Feed: trae lo nuevo, del más nuevo al más viejo, sin lo vencido ni lo de otro país, y lista todo lo vigente", async () => {
+  const job = (id: string, extra = "") =>
+    `<job id="${id}"><name>Cargo ${id}</name><link>https://p.cl/${id}</link><region>Talca, Maule</region>${extra}</job>`;
+  const xml = `<jobs>
+    ${job("viejo", "<pubdate>01.11.2026</pubdate>")}
+    ${job("nuevo", "<pubdate>30.11.2026</pubdate>")}
+    ${job("sin-fecha")}
+    ${job("conocido", "<pubdate>29.11.2026</pubdate>")}
+    ${job("vencido", "<expire>01.01.2026</expire>")}
+    ${job("peru", "<country>Perú</country>")}
+    ${job("nuevo", "<pubdate>30.11.2026</pubdate>")}
+    <job id="roto"><name>Sin link</name></job>
+  </jobs>`;
+  const site = { name: "Portal", url: "https://p.cl/feed.xml", country: "CL" as const };
+  const urls: string[] = [];
+  const source = feed("p", { site, get: async (url) => (urls.push(url), xml) });
+  const res = await source({ maxPages: 1, isKnown: (id) => id === "p:conocido" });
+  assert.deepEqual(urls, ["https://p.cl/feed.xml"]);
+  assert.deepEqual(res.jobs.map((j) => j.id), ["p:nuevo", "p:viejo", "p:sin-fecha"]);
+  assert.deepEqual(res.listed, ["p:viejo", "p:nuevo", "p:sin-fecha", "p:conocido"]);
+  assert.equal(res.invalid, 1);
+  assert.equal(res.note, "1 vencidos; 1 de otro país");
+  // Con tope, lo que no cabe queda para la próxima corrida, que no lo conoce todavía.
+  const capped = await feed("p", { site, get: async () => xml, maxNew: 1 })({ maxPages: 1, isKnown: () => false });
+  assert.deepEqual(capped.jobs.map((j) => j.id), ["p:nuevo"]);
+  assert.match(capped.note!, /^3 nuevos quedan para la próxima corrida/);
+  // Un feed sin avisos se rompió: es un error, y no cierra nada.
+  await assert.rejects(feed("p", { site, get: async () => "<html>Mantención</html>" })({ maxPages: 1, isKnown: () => false }), /no trajo avisos/);
 });

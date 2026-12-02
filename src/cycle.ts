@@ -11,6 +11,7 @@ import { notifyAll, vatioSender } from "./notify.ts";
 import { bne } from "./sources/bne.ts";
 import { chiletrabajos } from "./sources/chiletrabajos.ts";
 import { empleospublicos } from "./sources/empleospublicos.ts";
+import { FEEDS, feed } from "./sources/feed.ts";
 import { COMPUTRABAJO_SITES, computrabajo, regionsFor, type Region } from "./sources/computrabajo.ts";
 import { getonboard } from "./sources/getonboard.ts";
 import { jobint } from "./sources/jobint.ts";
@@ -53,6 +54,10 @@ export function sources(db: DatabaseSync): Record<string, { source: Source; maxP
   // Get on Board: avisos de tecnología, en todos los países abiertos.
   for (const country of ENABLED_COUNTRIES) {
     all[`getonboard-${country.toLowerCase()}`] = { source: getonboard(country), maxPages: config.getonboardMaxPages };
+  }
+  // Los portales que nos dan su feed XML (el que le dan a Jooble o Indeed): un documento, que se lee entero.
+  for (const [key, site] of Object.entries(FEEDS)) {
+    if (isEnabled(site.country)) all[key] = { source: feed(key), maxPages: 1 };
   }
   return all;
 }

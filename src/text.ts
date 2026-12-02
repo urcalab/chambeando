@@ -261,8 +261,8 @@ export function jobKind(jobType: string | null | undefined, title: string): JobK
     return "practica";
   }
   const t = normalize(jobType ?? "");
-  if (/part time|medio tiempo|media jornada|por horas|tiempo parcial/.test(t)) return "part_time";
-  if (/full time|jornada completa|tiempo completo/.test(t)) return "full_time";
+  if (/part ?time|medio tiempo|media jornada|por horas|tiempo parcial/.test(t)) return "part_time";
+  if (/full ?time|jornada completa|tiempo completo/.test(t)) return "full_time";
   return null;
 }
 

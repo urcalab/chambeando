@@ -62,7 +62,7 @@ flowchart LR
 
 | Pieza | Dónde | Qué hace |
 |---|---|---|
-| Conectores | `src/sources/` | Jobint (Laborum, Bumeran), Computrabajo, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Empleos Públicos, Magneto y Get on Board |
+| Conectores | `src/sources/` | Jobint (Laborum, Bumeran), Computrabajo, Trabajando, Chiletrabajos, Bolsa Nacional de Empleo, Empleos Públicos, Magneto, Get on Board y los feeds XML de portales asociados |
 | Ingesta | `src/ingest.ts` | Guarda los avisos nuevos, deduplica y calcula embeddings |
 | Embeddings | `src/embed.ts` | `multilingual-e5-small` en el mismo proceso, sin costo por llamada |
 | Datos del aviso | `src/facts.ts` | Un modelo lee cada aviso nuevo una vez: experiencia, nivel, modalidad, comuna, sueldo, funciones |
@@ -200,6 +200,19 @@ Server Components (`self.__next_f.push`), con la descripción como fila de texto
 el servidor lo ignora y responde siempre la primera. Si una primera página viene sin avisos, la corrida lo informa como
 error de esa fuente, y si una página repite la anterior, lo anota y para. El contrato de aprendizaje (SENA) se marca como
 práctica, y el sueldo, si es rango, va como en la BNE.
+
+Un portal que quiere publicar sus avisos en Hola Chamba nos da la URL del feed XML que ya le entrega a Jooble,
+Indeed, Jobtrack o Talent.com, y no tiene que programar nada. `src/sources/feed.ts` lee ese archivo entero cada hora;
+agregar un portal es una línea en `FEEDS` (clave, nombre que se muestra, URL y país). Entiende el formato de Jooble
+(`<job id>` con `link`, `name`, `region`, `pubdate` en DD.MM.AAAA, `expire`, `salary` y `jobtype`), el de Indeed
+(`referencenumber`, `title`, `url`, `city`, `state`, `date`, `expirationdate`, `remotetype`) y `<item>` de RSS, con o
+sin CDATA, y la codificación que declare el XML (los sitios viejos usan ISO-8859-1). Lo que deja de aparecer en el
+feed se cerró, lo que ya pasó su fecha de vencimiento no se guarda, y un feed que llega sin avisos es un error que no
+cierra nada. La primera vez se guardan hasta 300 avisos nuevos, los más nuevos primero, y el resto en las corridas
+siguientes. El sueldo, que en un feed es texto libre, va como línea al comienzo de la descripción, y en `salary` solo
+si es al mes y en moneda local (el tope, si es rango): una cifra por hora o por día descartaría el aviso en el filtro
+de sueldo mínimo. Cada link al aviso lleva `utm_source=holachamba&utm_medium=referral`, para que el portal vea en su
+analítica cuántos postulantes le mandamos.
 
 Se revisaron y no se incluyen: el Portal del Empleo de México, cuya búsqueda pide un hCaptcha; elempleo.com
 (Colombia) y Firstjob, cuyos términos prohíben extraer avisos sin permiso escrito; OCC (México), que bloquea;

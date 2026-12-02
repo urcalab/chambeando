@@ -51,6 +51,11 @@ else if (cmd === "stats") {
   for (const c of ENABLED_COUNTRIES) {
     out[`getonboard-${c.toLowerCase()}`] = (await getonboard(c)({ maxPages: 50, isKnown: () => false })).jobs.length;
   }
+  // Los portales que nos dan su feed: los avisos vigentes que trae.
+  const { FEEDS, feed } = await import("./sources/feed.ts");
+  for (const key of Object.keys(FEEDS)) {
+    out[key] = (await feed(key, { maxNew: Number.POSITIVE_INFINITY })({ maxPages: 1, isKnown: () => false })).listed!.length;
+  }
   // Computrabajo: la suma de sus páginas de región, al momento de generar el archivo de regiones.
   const regions = JSON.parse(readFileSync(new URL("./sources/computrabajo-regions.json", import.meta.url), "utf8"));
   for (const [cc, site] of Object.entries(regions) as Array<[string, { regions: Array<{ count: number }> }]>) {

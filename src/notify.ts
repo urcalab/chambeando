@@ -6,6 +6,7 @@ import { passesFilters } from "./match.ts";
 import { localNow, normalizePhone, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
 import { defaultPush, devicesOf, forgetDevice, type Device, type PushMessage, type PushSender } from "./push.ts";
+import { FEEDS } from "./sources/feed.ts";
 
 /** Separador de miles de cada país: $650.000 en Chile y Colombia, $650,000 en México y Perú. */
 const LOCALE: Record<string, string> = { CL: "es-CL", CO: "es-CO", MX: "es-MX", PE: "es-PE" };
@@ -18,6 +19,7 @@ export const PORTALS: Record<string, string> = {
   computrabajo: "Computrabajo", laborum: "Laborum", bumeran: "Bumeran", multitrabajos: "Multitrabajos",
   konzerta: "Konzerta", trabajando: "Trabajando", getonboard: "Get on Board", bne: "la Bolsa Nacional de Empleo",
   magneto: "Magneto", chiletrabajos: "Chiletrabajos", empleospublicos: "Empleos Públicos",
+  ...Object.fromEntries(Object.entries(FEEDS).map(([key, f]) => [key, f.name])),
 };
 
 /**
