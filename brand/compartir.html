@@ -1,10 +1,12 @@
 <!doctype html>
 <!--
-  Fuente de app/assets/compartir.png, la tarjeta que se manda al tocar "Compartir Chamba" en la app (1080x1080), junto
-  al texto con el link. Para regenerarla, con Chrome instalado:
+  Fuente de la tarjeta que se manda al tocar "Compartir" en la ficha de Chamba (1080x1080), junto al texto con el link:
+  ios/Chamba/Chamba.png y android/app/src/main/res/raw/compartir.png (en Android, reducida a 256 colores). Para
+  regenerarla, con Chrome instalado:
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
       --user-data-dir="$(mktemp -d)" --window-size=1080,1080 --virtual-time-budget=8000 \
-      --screenshot=app/assets/compartir.png brand/compartir.html
+      --screenshot=ios/Chamba/Chamba.png brand/compartir.html
+  y copiarla a Android.
 -->
 <html lang="es">
 <head>

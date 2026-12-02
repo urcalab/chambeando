@@ -170,17 +170,8 @@ CREATE TABLE IF NOT EXISTS user_events (
 );
 CREATE INDEX IF NOT EXISTS user_events_at ON user_events(at);
 
--- El código para entrar a la app, que llega por WhatsApp: uno vigente por número, guardado como hash. sent_count
--- cuenta los códigos mandados ese día (day), para no mandarle de más a un número.
-CREATE TABLE IF NOT EXISTS login_codes (
-  phone TEXT PRIMARY KEY,
-  code_hash TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  attempts INTEGER NOT NULL DEFAULT 0,
-  sent_at TEXT NOT NULL,
-  day TEXT NOT NULL,
-  sent_count INTEGER NOT NULL DEFAULT 1
-);
+-- Los códigos para entrar con el número, de antes de entrar con el link de Chamba.
+DROP TABLE IF EXISTS login_codes;
 
 -- Una sesión de la app por dispositivo, con el token como hash, y adónde mandarle notificaciones push.
 CREATE TABLE IF NOT EXISTS app_sessions (

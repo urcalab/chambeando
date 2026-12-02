@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose dibuja todo; el tema de la ventana solo pone el fondo mientras arranca. -->
+    <style name="Tema.Base" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+    </style>
+    <style name="Tema" parent="Tema.Base" />
+</resources>

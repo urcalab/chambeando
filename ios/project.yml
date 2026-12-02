@@ -1,0 +1,72 @@
+# El proyecto de Xcode sale de este archivo: `xcodegen generate` en ios/ (lo crea, y lo rehace igual cada vez).
+name: Chamba
+options:
+  bundleIdPrefix: com.holachamba
+  developmentLanguage: es
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  Vatio:
+    url: https://github.com/vatio-ai/ios
+    exactVersion: 0.5.0
+settings:
+  base:
+    DEVELOPMENT_TEAM: 37AKWW8NZ2
+    CODE_SIGN_STYLE: Automatic
+targets:
+  Chamba:
+    type: application
+    platform: iOS
+    sources: [Chamba]
+    dependencies:
+      - package: Vatio
+    scheme: {}
+    settings:
+      base:
+        PRODUCT_NAME: Chamba
+        PRODUCT_BUNDLE_IDENTIFIER: com.holachamba.app
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "3"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_USER_SCRIPT_SANDBOXING: YES
+        DEAD_CODE_STRIPPING: YES
+      configs:
+        # El backend al que habla la app (Info.plist, ChambaAPI). En Debug, uno local: `npm start` en la raíz.
+        Debug:
+          API_URL: http://localhost:8788
+        Release:
+          API_URL: https://chambeando.urcalab.com
+          # La app más chica posible: no necesita más velocidad que la de -Osize.
+          SWIFT_OPTIMIZATION_LEVEL: -Osize
+    entitlements:
+      path: Chamba/Chamba.entitlements
+      properties:
+        # Al exportar para el App Store, Xcode lo cambia a production.
+        aps-environment: development
+        # El link para entrar (holachamba.com/a/<token>) abre la app: lo declara el apple-app-site-association de la landing.
+        com.apple.developer.associated-domains:
+          - applinks:holachamba.com
+    info:
+      path: Chamba/Info.plist
+      properties:
+        CFBundleDisplayName: Chamba
+        CFBundleDevelopmentRegion: es
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSMicrophoneUsageDescription: Para mandarle notas de voz a Chamba.
+        NSCameraUsageDescription: Para sacarle una foto a tu CV y mandársela a Chamba.
+        ChambaAPI: $(API_URL)
+        # Solo para el backend local de Debug, que no tiene https.
+        NSAppTransportSecurity:
+          NSExceptionDomains:
+            localhost:
+              NSExceptionAllowsInsecureHTTPLoads: true

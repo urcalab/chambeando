@@ -36,8 +36,6 @@ export const config = {
      * la app. Vatio tiene la pública (set_auth). Vacía: la app no puede abrir el chat.
      */
     identityKey: pem(env.VATIO_IDENTITY_PRIVATE_KEY ?? ""),
-    /** La plantilla de autenticación de WhatsApp que lleva el código para entrar. */
-    codeTemplate: env.VATIO_CODE_TEMPLATE ?? "codigo_ingreso",
     /** La cuenta de servicio de Firebase, en JSON, para las notificaciones push en Android. Vacía: sin push en Android. */
     fcmServiceAccount: env.FCM_SERVICE_ACCOUNT ?? "",
     /**
@@ -57,7 +55,10 @@ export const config = {
      * por WhatsApp. Vacío: no se contesta y la conversación de WhatsApp queda separada de la de la app.
      */
     vatioWebhookSecret: env.VATIO_WEBHOOK_SECRET ?? "",
-    /** Un número y un código fijos, sin WhatsApp, para que Apple y Google revisen la app. Vacíos: no hay. */
+    /**
+     * La cuenta de revisión de Apple y Google: su número y un código fijo que sirve como su link para entrar (se pega en
+     * "Tengo un link"), sin WhatsApp. Vacíos: no hay.
+     */
     demoPhone: env.APP_DEMO_PHONE ?? "",
     demoCode: env.APP_DEMO_CODE ?? "",
   },

@@ -1,0 +1,7 @@
+# Copia este archivo a firebase.properties (fuera de git) con los datos de la app de Android del proyecto de Firebase
+# de Urcalab (urcafit: Configuración del proyecto → Tus apps → com.holachamba.app, o el google-services.json que descarga).
+# Sin este archivo la app funciona igual, sin notificaciones push.
+applicationId=1:000000000000:android:0000000000000000000000
+apiKey=AIza...
+projectId=urcafit
+gcmSenderId=000000000000

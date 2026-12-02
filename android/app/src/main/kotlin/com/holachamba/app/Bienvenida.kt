@@ -1,0 +1,193 @@
+package com.holachamba.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+/** Chamba contesta este mensaje con el link para entrar a la app. */
+private const val WHATSAPP = "https://wa.me/56945765514?text=Hola%20Chamba%2C%20quiero%20entrar%20a%20la%20app"
+
+/**
+ * Sin sesión. Se entra solo con el link que manda Chamba por WhatsApp: el botón abre WhatsApp con el mensaje escrito,
+ * y "Tengo un link" sirve para quien instaló desde la tienda después de recibirlo (y para los revisores de las tiendas).
+ */
+@Composable
+fun Bienvenida(estado: Estado) {
+    val abrir = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    var conLink by rememberSaveable { mutableStateOf(false) }
+    var link by rememberSaveable { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+    val campo = remember { FocusRequester() }
+
+    fun canjear() {
+        val token = tokenDe(link)
+        if (token == null) {
+            error = "Ese no es el link de Chamba. Cópialo completo desde WhatsApp."
+            return
+        }
+        scope.launch {
+            ocupado = true
+            error = null
+            try {
+                estado.canjear(token)
+            } catch (e: ApiError) {
+                error = e.message
+            } finally {
+                ocupado = false
+            }
+        }
+    }
+
+    Scaffold(snackbarHost = { SnackbarHost(LocalAvisos.current) }) { relleno ->
+        BoxWithConstraints(Modifier.padding(relleno).imePadding()) {
+            Column(
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 24.dp, vertical = 32.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column {
+                    Spacer(Modifier.height(16.dp))
+                    Logo()
+                    Spacer(Modifier.height(28.dp))
+                    Text(
+                        "Chamba busca trabajo por ti",
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Le cuentas qué buscas y te avisa cuando aparece un aviso que te sirve, de los portales de " +
+                            "empleo más grandes de tu país. Es gratis.",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(32.dp))
+                    Button(
+                        onClick = { abrir.openUri(WHATSAPP) },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                    ) {
+                        Text("Entrar con WhatsApp", style = MaterialTheme.typography.titleMedium)
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Chamba te manda un link por WhatsApp. Tócalo y entras.",
+                        Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    if (!conLink) {
+                        TextButton(onClick = { conLink = true }, Modifier.fillMaxWidth()) { Text("Tengo un link") }
+                    } else {
+                        // Con el teclado abierto, el campo, el error y el botón quedan a la vista.
+                        val traer = remember { BringIntoViewRequester() }
+                        val teclado = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                        LaunchedEffect(teclado, error) { traer.bringIntoView() }
+                        Column(Modifier.bringIntoViewRequester(traer)) {
+                            OutlinedTextField(
+                                value = link,
+                                onValueChange = {
+                                    link = it
+                                    error = null
+                                },
+                                modifier = Modifier.fillMaxWidth().focusRequester(campo),
+                                label = { Text("El link que te mandó Chamba") },
+                                placeholder = { Text("holachamba.com/a/…") },
+                                singleLine = true,
+                                isError = error != null,
+                                supportingText = error?.let { { Text(it) } },
+                                keyboardOptions = KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    keyboardType = KeyboardType.Uri,
+                                    imeAction = ImeAction.Go,
+                                ),
+                                keyboardActions = KeyboardActions(onGo = { canjear() }),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            FilledTonalButton(
+                                onClick = ::canjear,
+                                enabled = !ocupado && link.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                            ) {
+                                if (ocupado) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Entrar")
+                            }
+                        }
+                        LaunchedEffect(Unit) { campo.requestFocus() }
+                    }
+                }
+                Terminos(Modifier.padding(top = 32.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun Terminos(modifier: Modifier = Modifier) {
+    val link = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
+    Text(
+        buildAnnotatedString {
+            append("Al entrar aceptas los ")
+            withLink(LinkAnnotation.Url("https://holachamba.com/terminos", link)) {
+                append("términos y la política de privacidad")
+            }
+            append(". Solo guardamos tu número y lo que le cuentas a Chamba sobre el trabajo que buscas.")
+        },
+        modifier,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}

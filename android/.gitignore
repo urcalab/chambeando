@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+# La firma y Firebase no van a git (README.md).
+key.properties
+firebase.properties
+*.jks
+*.keystore

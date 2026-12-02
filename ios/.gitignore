@@ -1,0 +1,3 @@
+# El proyecto sale de project.yml (xcodegen generate).
+Chamba.xcodeproj/
+build/

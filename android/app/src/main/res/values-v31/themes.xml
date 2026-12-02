@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- La pantalla de inicio de Android 12+: la C sobre el amarillo, como el ícono. -->
+    <style name="Tema" parent="Tema.Base">
+        <item name="android:windowSplashScreenBackground">@color/amarillo</item>
+    </style>
+</resources>

@@ -1,0 +1,57 @@
+# Chamba para iOS
+
+La app nativa de Hola Chamba en SwiftUI (iOS 16+). Reemplaza a la de Flutter (`app/`) con la misma identidad:
+`com.holachamba.app`, "Chamba", equipo Wolf Technology Spa (`37AKWW8NZ2`). La única dependencia es el
+[SDK de Vatio para iOS](https://github.com/vatio-ai/ios) (0.5.0, por Swift Package Manager).
+
+Se entra solo con el link que Chamba manda por WhatsApp (`https://holachamba.com/a/<token>`), que abre la app como
+Universal Link y se canjea en `POST /app/canjear`. "Tengo un link" en la bienvenida acepta el link o el token pegado a
+mano (para quien instaló después de recibirlo, y para la revisión de Apple). Las notificaciones llegan por APNs directo,
+sin Firebase: el token va a `POST /app/push` como `ios` (Release) o `ios-sandbox` (Debug).
+
+| Archivo | Qué es |
+|---|---|
+| `ChambaApp.swift` | La app: bienvenida o chat según la sesión, el Universal Link y la navegación |
+| `Estado.swift` | La sesión (Keychain), `/app/yo`, el chat de Vatio y cuándo se renueva su token |
+| `Api.swift` | El cliente del backend y lo que devuelve |
+| `Push.swift` | APNs: el permiso, el token y abrir el historial al tocar una notificación |
+| `Bienvenida.swift`, `Chat.swift`, `Redactor.swift` | Entrar, la conversación y el composer (fotos, cámara, documentos, notas de voz) |
+| `Historial.swift`, `Ficha.swift`, `Busqueda.swift` | Los avisos, la ficha de Chamba y tu búsqueda |
+| `Marca.swift`, `Texto.swift` | Los colores de la marca y el texto de Chamba (negritas y links) |
+
+## Compilar y correr
+
+```bash
+cd ios
+xcodegen generate            # crea Chamba.xcodeproj desde project.yml (brew install xcodegen)
+open Chamba.xcodeproj        # ⌘R en un simulador
+```
+
+Debug habla con un backend local (`http://localhost:8788`, `npm start` en la raíz); Release, con
+`https://chambeando.urcalab.com`. Lo decide el build setting `API_URL`. En Debug se puede apuntar a otro sin recompilar:
+
+```bash
+xcrun simctl launch booted com.holachamba.app -ChambaAPI https://chambeando.urcalab.com
+```
+
+## Subir a TestFlight
+
+La firma es automática. Sin sesión de Xcode, con la llave de la API de App Store Connect:
+
+```bash
+xcodebuild -project Chamba.xcodeproj -scheme Chamba -configuration Release -destination generic/platform=iOS \
+  -archivePath build/Chamba.xcarchive archive -allowProvisioningUpdates \
+  -authenticationKeyPath AuthKey_XXXX.p8 -authenticationKeyID XXXX -authenticationKeyIssuerID <issuer>
+xcodebuild -exportArchive -archivePath build/Chamba.xcarchive -exportPath build -exportOptionsPlist ExportOptions.plist \
+  -allowProvisioningUpdates -authenticationKeyPath ... -authenticationKeyID ... -authenticationKeyIssuerID ...
+```
+
+`ExportOptions.plist` deja el `.ipa` en `build/` para subirlo con Transporter; con `destination` = `upload` lo sube
+directo. Exportar firma con el certificado de distribución que Apple guarda en la nube: la llave de la API necesita el
+rol Admin (o Xcode, con una cuenta Admin). Cada subida necesita un `CURRENT_PROJECT_VERSION` nuevo en `project.yml`.
+
+## Lo que necesita afuera de la app
+
+- **El Universal Link**: `https://holachamba.com/.well-known/apple-app-site-association` (JSON, sin extensión) con
+  `{"applinks": {"details": [{"appIDs": ["37AKWW8NZ2.com.holachamba.app"], "components": [{"/": "/a/*"}]}]}}`.
+- **Vatio**: la llave publicable del workspace `chambeando` tiene que permitir el origen `ios-app://com.holachamba.app`.

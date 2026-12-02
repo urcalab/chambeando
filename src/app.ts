@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { phoneId } from "./admin.ts";
@@ -7,48 +7,22 @@ import { getUser, now } from "./db.ts";
 import { signJwt } from "./jwt.ts";
 import { passesFilters } from "./match.ts";
 import { markSent, pendingJobs } from "./notify.ts";
-import { COUNTRIES, ENABLED_COUNTRIES, countryOfPhone, normalizePhone, regionLabel } from "./text.ts";
+import { COUNTRIES, countryOfPhone, normalizePhone, regionLabel } from "./text.ts";
 import { redeemAppLink } from "./links.ts";
 import { ToolError, preferencesOf, present, type Tools } from "./tools.ts";
 
 /**
- * La API de la app de iOS y Android (/app/*). La app nativa entra con el link de un solo uso que Chamba manda por
- * WhatsApp (/app/canjear); la de Flutter (1.0), con su número y un código que le llega por WhatsApp (/app/entrar y
- * /app/verificar). La sesión es un token por dispositivo. Con ella la app lee su perfil y sus avisos, opina, pausa y borra, y recibe
- * el token firmado con el que el chat de Chamba (el SDK de Vatio) sabe quién es: lleva su número en `phone_number`,
- * así que las herramientas del agente funcionan igual que en WhatsApp.
+ * La API de la app de iOS y Android (/app/*). La persona entra con el link de un solo uso que Chamba le manda por
+ * WhatsApp (/app/canjear), sin escribir su número; la sesión es un token por dispositivo. Con ella la app lee su perfil
+ * y sus avisos, opina, pausa y borra, y recibe el token firmado con el que el chat de Chamba (el SDK de Vatio) sabe
+ * quién es: lleva su número en `phone_number`, así que las herramientas del agente funcionan igual que en WhatsApp.
  */
 
-/** Manda el código por WhatsApp. `key` es la clave de idempotencia: una por código. */
-export type CodeSender = (phone: string, code: string, key: string) => Promise<void>;
-
-export const vatioCodeSender: CodeSender = async (phone, code, key) => {
-  const res = await fetch(`${config.vatio.baseUrl}/api/server/v1/${config.vatio.workspace}/messages`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${config.vatio.serverKey}`, "idempotency-key": key },
-    body: JSON.stringify({ to: phone, template: { name: config.app.codeTemplate, language: "es", code } }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (res.status === 200 || res.status === 202) return;
-  const body = (await res.json().catch(() => ({}))) as { error?: { code?: string; message?: string } };
-  console.error(`Vatio ${res.status} ${body.error?.code ?? ""} al mandar el código: ${body.error?.message ?? ""}`);
-  throw new ToolError(502, "No pudimos mandarte el código por WhatsApp. Revisa el número o inténtalo de nuevo en un rato.");
-};
-
-/** Cuánto dura un código, cuántas veces se puede errar, y cada cuánto y cuántos se mandan. */
-export const CODE_MINUTES = 10;
-const CODE_ATTEMPTS = 5;
-const CODE_EVERY_SECONDS = 60;
-const CODES_PER_DAY = 5;
-const CODES_PER_IP_HOUR = 10;
 /** Links canjeados (bien o mal) por IP y hora: adivinar un token de 24 caracteres no es posible, pero se acota igual. */
 const LINKS_PER_IP_HOUR = 30;
 /** Cuánto vale el token del chat; la app pide otro cada vez que se abre. */
 const CHAT_TOKEN_HOURS = 12;
 
-const SUPPORTED = `Por ahora está en ${ENABLED_COUNTRIES.map((c) => COUNTRIES[c]).join(", ")}.`;
-const secret = () => config.backendApiKey || "dev";
-const codeHash = (phone: string, code: string) => createHmac("sha256", secret()).update(`code|${phone}|${code}`).digest("hex");
 const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
@@ -60,82 +34,18 @@ export function chatToken(phone: string, name: string | null, key: string, at = 
 }
 
 export type AppDeps = {
-  sendCode?: CodeSender;
   /** La llave privada que firma el token del chat. Vacía: la app no abre el chat. */
   identityKey?: string;
-  /** El número y el código fijos para la revisión de las tiendas. */
+  /** El número de la cuenta de revisión de las tiendas y su código fijo, que sirve como su link. */
   demo?: { phone: string; code: string };
 };
 
 export type AppReply = { status: number; body: unknown; phone?: string };
 
 export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {}) {
-  const sendCode = deps.sendCode ?? vatioCodeSender;
   const identityKey = deps.identityKey ?? config.app.identityKey;
   const demo = deps.demo ?? { phone: normalizePhone(config.app.demoPhone), code: config.app.demoCode };
-  const isDemo = (phone: string) => Boolean(demo.phone && demo.code && phone === demo.phone);
-  const byIp = new Map<string, number[]>();
   const linksByIp = new Map<string, number[]>();
-
-  function phoneOf(raw: string): string {
-    const phone = normalizePhone(raw);
-    if (phone.length < 10) throw new ToolError(422, "Revisa el número: va con el código del país, como +56 9 1234 5678.");
-    if (!countryOfPhone(phone)) throw new ToolError(422, `Hola Chamba todavía no está en el país de ese número. ${SUPPORTED}`);
-    return phone;
-  }
-
-  /** Pide un código: le llega por WhatsApp. Un número recibe uno por minuto y cinco al día. */
-  async function login(input: unknown, ip: string) {
-    const phone = phoneOf(z.object({ telefono: z.string() }).parse(input).telefono);
-    if (isDemo(phone)) return { phone, body: { enviado: true, minutos: CODE_MINUTES } };
-    const t = Date.now();
-    const day = new Date(t).toISOString().slice(0, 10);
-    const prev = db.prepare("SELECT sent_at, day, sent_count FROM login_codes WHERE phone = ?").get(phone) as
-      | { sent_at: string; day: string; sent_count: number }
-      | undefined;
-    if (prev && t - Date.parse(prev.sent_at) < CODE_EVERY_SECONDS * 1000) {
-      throw new ToolError(429, "Ya te mandamos un código por WhatsApp. Si no te llegó, pide otro en un minuto.");
-    }
-    const count = prev && prev.day === day ? prev.sent_count : 0;
-    if (count >= CODES_PER_DAY) throw new ToolError(429, "Pediste muchos códigos hoy. Inténtalo de nuevo mañana.");
-    const recent = (byIp.get(ip) ?? []).filter((at) => t - at < 3_600_000);
-    if (recent.length >= CODES_PER_IP_HOUR) throw new ToolError(429, "Demasiados intentos. Inténtalo de nuevo en un rato.");
-    byIp.set(ip, [...recent, t]);
-    if (byIp.size > 10_000) byIp.clear();
-
-    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-    await sendCode(phone, code, `codigo-${randomBytes(12).toString("hex")}`);
-    db.prepare(
-      `INSERT INTO login_codes (phone, code_hash, expires_at, attempts, sent_at, day, sent_count) VALUES (?, ?, ?, 0, ?, ?, ?)
-       ON CONFLICT (phone) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0,
-         sent_at = excluded.sent_at, day = excluded.day, sent_count = excluded.sent_count`,
-    ).run(phone, codeHash(phone, code), new Date(t + CODE_MINUTES * 60_000).toISOString(), new Date(t).toISOString(), day, count + 1);
-    return { phone, body: { enviado: true, minutos: CODE_MINUTES } };
-  }
-
-  /** Revisa el código y abre una sesión. El código sirve una vez, por 10 minutos y hasta cinco intentos. */
-  function verify(input: unknown) {
-    const p = z.object({ telefono: z.string(), codigo: z.string() }).parse(input);
-    const phone = phoneOf(p.telefono);
-    const code = p.codigo.replace(/\D/g, "");
-    if (isDemo(phone)) {
-      if (!same(code, demo.code)) throw new ToolError(422, "El código no es ese. Revisa el último que te llegó por WhatsApp.");
-    } else {
-      const row = db.prepare("SELECT code_hash, expires_at, attempts FROM login_codes WHERE phone = ?").get(phone) as
-        | { code_hash: string; expires_at: string; attempts: number }
-        | undefined;
-      if (!row || Date.parse(row.expires_at) <= Date.now() || row.attempts >= CODE_ATTEMPTS) {
-        throw new ToolError(410, "Ese código ya no sirve. Pide uno nuevo.");
-      }
-      if (!same(codeHash(phone, code), row.code_hash)) {
-        db.prepare("UPDATE login_codes SET attempts = attempts + 1 WHERE phone = ?").run(phone);
-        throw new ToolError(422, "El código no es ese. Revisa el último que te llegó por WhatsApp.");
-      }
-      // Usado: vence ya, y la fila se queda para contar los códigos del día.
-      db.prepare("UPDATE login_codes SET expires_at = ? WHERE phone = ?").run(now(), phone);
-    }
-    return openSession(phone);
-  }
 
   /**
    * Canjea el link que Chamba mandó por WhatsApp (holachamba.com/a/<token>) por una sesión: la forma de entrar de la app
@@ -229,14 +139,6 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     readBody: () => Promise<unknown>,
     ip: string,
   ): Promise<AppReply> {
-    if (method === "POST" && path === "/app/entrar") {
-      const r = await login(await readBody(), ip);
-      return { status: 200, body: r.body, phone: r.phone };
-    }
-    if (method === "POST" && path === "/app/verificar") {
-      const r = verify(await readBody());
-      return { status: 200, body: r.body, phone: r.phone };
-    }
     if (method === "POST" && path === "/app/canjear") {
       const r = redeem(await readBody(), ip);
       return { status: 200, body: r.body, phone: r.phone };

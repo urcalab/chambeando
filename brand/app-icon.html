@@ -7,7 +7,8 @@
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
       --user-data-dir="$(mktemp -d)" --window-size=1024,1024 --virtual-time-budget=8000 \
       --screenshot=brand/app-icon.png brand/app-icon.html
-  y después, para copiarlo a cada tamaño de la app: sh app/tool/iconos.sh
+  iOS lo usa tal cual (ios/Chamba/Assets.xcassets/AppIcon.appiconset). En Android el ícono es vectorial
+  (android/app/src/main/res/mipmap-anydpi/ic_launcher.xml): la C está trazada de este PNG.
 -->
 <html lang="es">
 <head>

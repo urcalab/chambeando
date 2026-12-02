@@ -1766,14 +1766,12 @@ test("analytics: cifras públicas por país, por día de publicación, sin dupli
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM api_log WHERE path LIKE '/analytics%'").get() as { n: number }).n, 0);
 });
 
-test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cierra la sesión", async () => {
+test("app: entra con el link de Chamba, ve sus avisos, opina, y borrar cierra la sesión", async () => {
   const { generateKeyPairSync, verify } = await import("node:crypto");
   const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const db = openDb(":memory:");
-  const codes: Array<{ phone: string; code: string; key: string }> = [];
-  const sendCode = async (phone: string, code: string, key: string) => void codes.push({ phone, code, key });
   const identityKey = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
-  const server = createApp(db, fakeEmbed, "k", null, "", {}, { sendCode, identityKey, demo: { phone: "", code: "" } }).listen(0);
+  const server = createApp(db, fakeEmbed, "k", null, "", {}, { identityKey, demo: { phone: "", code: "" } }).listen(0);
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const call = (path: string, body?: unknown, session?: string) =>
     fetch(base + path, {
@@ -1783,26 +1781,10 @@ test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cie
     });
   try {
     const phone = "+56911223344";
-    // Un país donde no está, o un número sin código de país, no reciben código.
-    assert.equal((await call("/app/entrar", { telefono: "+1 415 555 0100" })).status, 422);
-    assert.equal((await call("/app/entrar", { telefono: "9 1122" })).status, 422);
-    assert.equal(codes.length, 0);
-
-    const res = await call("/app/entrar", { telefono: "+56 9 1122 3344" });
-    assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { enviado: true, minutos: 10 });
-    assert.equal(codes.length, 1);
-    assert.equal(codes[0]!.phone, phone);
-    assert.match(codes[0]!.code, /^\d{6}$/);
-    // Otro antes de un minuto, no; el código no queda guardado tal cual.
-    assert.equal((await call("/app/entrar", { telefono: phone })).status, 429);
-    assert.equal(db.prepare("SELECT 1 FROM login_codes WHERE code_hash = ?").get(codes[0]!.code), undefined);
-
-    // Sin sesión no se ve nada; un código equivocado suma un intento.
+    // Sin sesión no se ve nada.
     assert.equal((await call("/app/yo")).status, 401);
-    const wrong = codes[0]!.code === "000000" ? "111111" : "000000";
-    assert.equal((await call("/app/verificar", { telefono: phone, codigo: wrong })).status, 422);
-    const ok = await call("/app/verificar", { telefono: phone, codigo: ` ${codes[0]!.code.slice(0, 3)} ${codes[0]!.code.slice(3)} ` });
+    const { link } = await createTools(db, fakeEmbed, null).link_app({ phone });
+    const ok = await call("/app/canjear", { token: link });
     assert.equal(ok.status, 200);
     const me = await ok.json();
     assert.equal(me.telefono, phone);
@@ -1816,8 +1798,8 @@ test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cie
     assert.equal(payload.phone_number, phone);
     assert.equal(payload.sub, phoneId(phone));
     assert.ok(payload.exp > Date.now() / 1000);
-    // El código sirve una vez.
-    assert.equal((await call("/app/verificar", { telefono: phone, codigo: codes[0]!.code })).status, 410);
+    // El link sirve una vez.
+    assert.equal((await call("/app/canjear", { token: link })).status, 410);
 
     const session = me.sesion as string;
     assert.equal(db.prepare("SELECT 1 FROM app_sessions WHERE token_hash = ?").get(session), undefined);
@@ -1865,34 +1847,6 @@ test("app: entra con un código por WhatsApp, ve sus avisos, opina, y borrar cie
     assert.equal(getUser(db, phone), null);
     assert.equal((await call("/app/yo", undefined, session)).status, 401);
     assert.equal((db.prepare("SELECT COUNT(*) AS n FROM app_sessions").get() as { n: number }).n, 0);
-  } finally {
-    server.close();
-  }
-});
-
-test("app: cinco intentos por código, y la cuenta de revisión entra sin WhatsApp", async () => {
-  const db = openDb(":memory:");
-  const codes: string[] = [];
-  const server = createApp(db, fakeEmbed, "k", null, "", {}, {
-    sendCode: async (_p, code) => void codes.push(code), identityKey: "", demo: { phone: "+56900000001", code: "424242" },
-  }).listen(0);
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const post = (path: string, body: unknown) => fetch(base + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-  try {
-    const phone = "+56955556666";
-    await post("/app/entrar", { telefono: phone });
-    const wrong = codes[0] === "000000" ? "111111" : "000000";
-    for (let i = 0; i < 5; i++) assert.equal((await post("/app/verificar", { telefono: phone, codigo: wrong })).status, 422);
-    // Ni el correcto sirve después de cinco errores.
-    assert.equal((await post("/app/verificar", { telefono: phone, codigo: codes[0] })).status, 410);
-
-    // La cuenta de revisión: no se manda nada, y entra con su código fijo. Sin llave, la app no abre el chat.
-    assert.equal((await post("/app/entrar", { telefono: "+56900000001" })).status, 200);
-    assert.equal(codes.length, 1);
-    assert.equal((await post("/app/verificar", { telefono: "+56900000001", codigo: "000000" })).status, 422);
-    const me = await (await post("/app/verificar", { telefono: "+56900000001", codigo: "424242" })).json();
-    assert.equal(typeof me.sesion, "string");
-    assert.equal(me.chat, null);
   } finally {
     server.close();
   }

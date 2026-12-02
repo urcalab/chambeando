@@ -330,9 +330,8 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       const p = z.object({ phone: Phone }).parse(input);
       db.prepare("DELETE FROM deliveries WHERE phone = ?").run(p.phone);
       db.prepare("DELETE FROM user_events WHERE phone = ?").run(p.phone);
-      // Las sesiones de la app y su código: borrar los datos también la cierra en todos sus dispositivos.
+      // Las sesiones de la app y sus links para entrar: borrar los datos también la cierra en todos sus dispositivos.
       db.prepare("DELETE FROM app_sessions WHERE phone = ?").run(p.phone);
-      db.prepare("DELETE FROM login_codes WHERE phone = ?").run(p.phone);
       db.prepare("DELETE FROM app_links WHERE phone = ?").run(p.phone);
       const res = db.prepare("DELETE FROM users WHERE phone = ?").run(p.phone);
       return { borrado: res.changes > 0 };
