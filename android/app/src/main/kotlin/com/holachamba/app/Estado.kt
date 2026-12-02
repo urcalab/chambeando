@@ -53,7 +53,8 @@ fun tokenDe(texto: String): String? {
     val t = texto.trim()
     Regex("""/a/([A-Za-z0-9._~-]+)""").find(t)?.let { return it.groupValues[1].trimEnd('.') }
     Regex("""(?:^|[?&])token=([A-Za-z0-9._~-]+)""").find(t)?.let { return it.groupValues[1] }
-    return t.takeIf { Regex("""[A-Za-z0-9_-]{8,}""").matches(it) }
+    // Mínimo 4, como el backend: el código de la cuenta de revisión de las tiendas (6 dígitos) se pega como su link.
+    return t.takeIf { Regex("""[A-Za-z0-9_-]{4,64}""").matches(it) }
 }
 
 /**
