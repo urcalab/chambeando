@@ -101,6 +101,11 @@ export const config = {
   empleospublicosMaxPages: int(env.EMPLEOSPUBLICOS_MAX_PAGES, 3),
   /** Páginas de 20 avisos de Magneto (Colombia) en cada corrida; se para en la primera sin nada nuevo. */
   magnetoMaxPages: int(env.MAGNETO_MAX_PAGES, 25),
+  /**
+   * Avisos por operador (Computrabajo, Jobint, Trabajando...) cuya vigencia se revisa en cada corrida (liveness.ts):
+   * primero los que están por mandarse y después los que se ofrecen en las búsquedas.
+   */
+  livenessPerCycle: int(env.LIVENESS_PER_CYCLE, 120),
   /** Avisos que se evalúan con el modelo por usuario en cada corrida. */
   candidatesPerUser: 8,
   /**

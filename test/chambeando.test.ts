@@ -18,18 +18,19 @@ import { buildPrompt, modelJudge, parseVerdicts, type Judge } from "../src/llm.t
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
 import { canMessageNow, formatMessage, notifyAll, PAUSE_TEXT, salaryLine, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
-import { computrabajo, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
-import { HttpError, retryable, withRetries } from "../src/sources/http.ts";
+import { computrabajo, computrabajoOpen, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
+import { HttpError, retryable, withRetries, type Probe, type ProbeOptions } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
-import { parseJobintDate, toJob as jobintJob } from "../src/sources/jobint.ts";
-import { toJob as trabajandoJob } from "../src/sources/trabajando.ts";
-import { bne, salaryOf, toJob as bneJob } from "../src/sources/bne.ts";
-import { magneto, listingUrl as magnetoUrl, parsePage as magnetoPage, toJob as magnetoJob } from "../src/sources/magneto.ts";
-import { chiletrabajos, listingUrl, parseListing as chiletrabajosListing, toJob as chiletrabajosJob } from "../src/sources/chiletrabajos.ts";
+import { jobintOpen, parseJobintDate, toJob as jobintJob } from "../src/sources/jobint.ts";
+import { toJob as trabajandoJob, trabajandoOpen } from "../src/sources/trabajando.ts";
+import { bne, bneOpen, salaryOf, toJob as bneJob } from "../src/sources/bne.ts";
+import { magneto, magnetoOpen, listingUrl as magnetoUrl, parsePage as magnetoPage, toJob as magnetoJob } from "../src/sources/magneto.ts";
+import { chiletrabajos, chiletrabajosOpen, listingUrl, parseListing as chiletrabajosListing, toJob as chiletrabajosJob } from "../src/sources/chiletrabajos.ts";
 import { empleospublicos, fichaUrl, isClosed, jornadaOf, salaryOf as epSalary, sourceIdOf, toJob as epJob, toListed } from "../src/sources/empleospublicos.ts";
 import type { NewJob } from "../src/sources/types.ts";
 import type { JobKind, Modality } from "../src/text.ts";
 import { createTools } from "../src/tools.ts";
+import { checkLiveness, dueJobs, liveChecks, PENDING_EVERY_HOURS, PENDING_PER_USER, type Check } from "../src/liveness.ts";
 import { vatioIdentify } from "../src/app.ts";
 import { apnsSender, routedPush } from "../src/push.ts";
 import { countryOfPhone, decodeEntities, jobKind, localNow, modalityOf, normalizePhone, publishedAgo, regionKey, regionOf } from "../src/text.ts";
@@ -2211,4 +2212,112 @@ test("/health responde 503 mientras carga el modelo, para que kamal-proxy no le 
   } finally {
     server.close();
   }
+});
+
+test("cada portal dice si un aviso sigue publicado", async () => {
+  const seen: Array<{ url: string; opts?: ProbeOptions }> = [];
+  const reply = (status: number, body = "", location: string | null = null) =>
+    async (url: string, opts?: ProbeOptions): Promise<Probe> => (seen.push({ url, opts }), { status, body, location });
+  const json = (o: unknown) => reply(200, JSON.stringify(o));
+
+  // Computrabajo: uno cerrado redirige a la búsqueda de su cargo; otra redirección no dice nada. Con HEAD.
+  assert.equal(await computrabajoOpen("https://cl.computrabajo.com/ofertas-de-trabajo/a-ABC", reply(200)), true);
+  assert.equal(seen.at(-1)!.opts?.method, "HEAD");
+  assert.equal(await computrabajoOpen("u", reply(301, "", "https://mx.computrabajo.com/trabajo-de-vendedor-en-chihuahua#57040E54D764E18F61373E686DCF3405&domv")), false);
+  assert.equal(await computrabajoOpen("u", reply(301, "", "https://cl.computrabajo.com/ofertas-de-trabajo/oferta-de-trabajo-de-otro-ABC")), null);
+
+  // Jobint: la ficha del aviso, con el sitio y el referer que pide Cloudflare.
+  assert.equal(await jobintOpen("bumeran-pe", "1118685898", json({ aviso: { estado: "activo" } })), true);
+  assert.equal(seen.at(-1)!.url, "https://www.bumeran.com.pe/api/candidates/fichaAvisoNormalizada/1118685898");
+  assert.equal(seen.at(-1)!.opts?.headers?.["x-site-id"], "BMPE");
+  assert.equal(seen.at(-1)!.opts?.headers?.referer, "https://www.bumeran.com.pe/empleos.html");
+  assert.equal(await jobintOpen("laborum", "1", json({ aviso: { estado: "vencido" } })), false);
+  assert.equal(await jobintOpen("laborum", "1", reply(404)), false);
+  assert.equal(await jobintOpen("laborum", "1", json({})), null);
+
+  assert.equal(await trabajandoOpen("6157368", json({ estadoOferta: "PUBLICADA" })), true);
+  assert.equal(await trabajandoOpen("6132368", json({ estadoOferta: "DESACTIVADA" })), false);
+  assert.equal(await trabajandoOpen("5000000", reply(404, '{"statusCode":404}')), false);
+
+  // BNE: validada y publicada hasta hoy o después, en la fecha de Chile.
+  assert.equal(await bneOpen("1", "2026-12-02", json({ estadoOferta: "Validada", fecPublicacionFin: "2026-12-02" })), true);
+  assert.equal(await bneOpen("1", "2026-12-02", json({ estadoOferta: "Validada", fecPublicacionFin: "2026-12-01" })), false);
+  assert.equal(await bneOpen("1", "2026-12-02", json({ estadoOferta: "Desactivada", fecPublicacionFin: "2027-01-01" })), false);
+  assert.equal(await bneOpen("1", "2026-12-02", reply(404)), false);
+  assert.equal(await bneOpen("1", "2026-12-02", json({ mensaje: "otra cosa" })), null);
+
+  // Chiletrabajos responde 200 también por un aviso cerrado.
+  const posting = '<script type="application/ld+json">{"@type":"JobPosting","title":"Bodeguero"}</script>';
+  assert.equal(await chiletrabajosOpen("u", reply(200, `<html>${posting}</html>`)), true);
+  assert.equal(await chiletrabajosOpen("u", reply(200, "<p>Este anuncio ha expirado o ha sido desactivado por el empleador.</p>")), false);
+  assert.equal(await chiletrabajosOpen("u", reply(200, "<html>otra página</html>")), null);
+
+  assert.equal(await magnetoOpen("u", reply(200)), true);
+  assert.equal(seen.at(-1)!.opts?.method, "HEAD");
+  assert.equal(await magnetoOpen("u", reply(410)), false);
+});
+
+test("la corrida revisa primero lo que está por mandarse, cierra lo que se cerró y no insiste con un portal que bloquea", async () => {
+  const db = openDb(":memory:");
+  const at = new Date("2026-12-02T15:00:00Z");
+  const ago = (h: number) => new Date(at.getTime() - h * 3_600_000).toISOString();
+  await addJob(db, { id: "trabajando:1", title: "Contador A" }, ago(48));
+  await addJob(db, { id: "trabajando:2", title: "Contador B" }, ago(48));
+  await addJob(db, { id: "trabajando:3", title: "Contador C" }, ago(5 * 24));
+  await addJob(db, { id: "trabajando:4", title: "Contador D" }, ago(24));
+  await addJob(db, { id: "trabajando:5", title: "Contador E" }, ago(1));
+  await addJob(db, { id: "computrabajo-cl:A", title: "Contador F" }, ago(48));
+  // Get on Board cierra lo suyo con el listado entero: no se revisa aviso por aviso.
+  await addJob(db, { id: "getonboard-cl:x", title: "Contador G" }, ago(10 * 24));
+  const user = db.prepare("INSERT INTO users (phone, country, summary, active, matched_until, created_at, updated_at) VALUES (?, 'CL', 'x', 1, ?, ?, ?)");
+  const pending = db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, ?, ?, 'pending', ?)");
+  const phone = "+56911110201";
+  user.run(phone, ago(0), ago(0), ago(0));
+  for (const [id, score] of [["trabajando:2", 0.9], ["trabajando:1", 0.8], ["trabajando:5", 0.95], ["computrabajo-cl:A", 0.7]] as const) {
+    pending.run(phone, id, score, ago(2));
+  }
+
+  // Los pendientes por puntaje (menos el recién llegado), y después lo que lleva más de tres días sin revisar.
+  assert.deepEqual(dueJobs(db, ["trabajando"], 10, at).map((j) => j.id), ["trabajando:2", "trabajando:1", "trabajando:3"]);
+  assert.deepEqual(dueJobs(db, ["trabajando"], 1, at).map((j) => j.id), ["trabajando:2"]);
+
+  // De cada persona, solo sus PENDING_PER_USER pendientes de más puntaje son urgentes.
+  const other = "+56911110202";
+  user.run(other, ago(0), ago(0), ago(0));
+  for (let i = 0; i <= PENDING_PER_USER; i++) {
+    await addJob(db, { id: `magneto:${i}`, title: `Vendedor ${i}` }, ago(48));
+    pending.run(other, `magneto:${i}`, 1 - i / 100, ago(2));
+  }
+  assert.equal(dueJobs(db, ["magneto"], 100, at).length, PENDING_PER_USER);
+
+  const asked: string[] = [];
+  const checks: Record<string, Check> = {
+    trabajando: async (j) => (asked.push(j.source_id), j.source_id === "trabajando:2" ? false : j.source_id === "trabajando:3" ? null : true),
+    "computrabajo-cl": async () => {
+      throw new HttpError("https://cl.computrabajo.com/x", 403);
+    },
+  };
+  const report = await checkLiveness(db, { checks, at, pause: async () => {} });
+  assert.deepEqual(report.trabajando, { checked: 3, closed: 1, unknown: 1 });
+  assert.match(report.computrabajo!.error!, /403/);
+  assert.deepEqual(asked, ["trabajando:2", "trabajando:1", "trabajando:3"]);
+  // El cerrado deja de ofrecerse y sale de los pendientes; el bloqueado queda para la próxima corrida.
+  assert.equal((db.prepare("SELECT embedding FROM jobs WHERE id = 'trabajando:2'").get() as { embedding: unknown }).embedding, null);
+  assert.equal(db.prepare("SELECT 1 FROM deliveries WHERE job_id = 'trabajando:2'").get(), undefined);
+  const checkedAt = (id: string) => (db.prepare("SELECT checked_at FROM jobs WHERE id = ?").get(id) as { checked_at: string | null }).checked_at;
+  assert.equal(checkedAt("trabajando:1"), at.toISOString());
+  assert.equal(checkedAt("computrabajo-cl:A"), null);
+
+  // Revisado, no se vuelve a preguntar hasta que pasan las horas de un pendiente (o los días de uno que no lo es). Para
+  // entonces también le toca al que había llegado recién.
+  assert.deepEqual(dueJobs(db, ["trabajando"], 10, at), []);
+  const later = new Date(at.getTime() + (PENDING_EVERY_HOURS + 1) * 3_600_000);
+  assert.deepEqual(dueJobs(db, ["trabajando"], 10, later).map((j) => j.id), ["trabajando:5", "trabajando:1"]);
+});
+
+test("cada fuente que no recorre su listado entero tiene cómo revisar si un aviso sigue publicado", () => {
+  const checks = liveChecks();
+  const keys = Object.keys(sources(openDb(":memory:")));
+  assert.ok(keys.length > 5);
+  assert.deepEqual(keys.filter((k) => !checks[k] && !/^(getonboard-[a-z]{2}|empleospublicos)$/.test(k)), []);
 });

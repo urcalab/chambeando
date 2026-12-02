@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchText, sleep } from "./http.ts";
+import { fetchText, probe, sleep } from "./http.ts";
 import { decodeEntities, localNow, modalityOf, normalize, regionKey, stripHtml } from "../text.ts";
 import type { NewJob, Source } from "./types.ts";
 
@@ -198,4 +198,16 @@ export function chiletrabajos({
       (capped ? `; tope de ${maxDetails} detalles, el resto queda para la próxima corrida` : "");
     return { jobs, pages, invalid, note };
   };
+}
+
+/**
+ * Si un aviso sigue publicado. Uno cerrado sigue respondiendo 200, pero dice "Este anuncio ha expirado o ha sido
+ * desactivado por el empleador" y ya no trae el JobPosting.
+ */
+export async function chiletrabajosOpen(url: string, get = probe): Promise<boolean | null> {
+  const r = await get(url);
+  if (r.status === 404 || r.status === 410) return false;
+  if (r.status !== 200) return null;
+  if (/este anuncio ha expirado o ha sido desactivado/i.test(r.body)) return false;
+  return parsePosting(r.body) ? true : null;
 }

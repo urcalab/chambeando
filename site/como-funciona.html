@@ -243,7 +243,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
     <h2 id="h-ingesta">La ingesta: los avisos nuevos de cada portal, cada hora</h2>
     <p>Cada hora el backend le pide a cada portal sus avisos nuevos: en Chile, Computrabajo, Laborum, Trabajando, Chiletrabajos, la Bolsa Nacional de Empleo y Empleos Públicos; en México y Perú, Computrabajo y Bumeran; en Colombia, Computrabajo y Magneto; y en los cuatro, Get on Board para trabajos de tecnología. De cada aviso calcula un <em>embedding</em> (más abajo se explica) con su cargo, empresa, lugar y el comienzo de la descripción.</p>
     <p>Al llegar, un modelo de lenguaje (Gemma 4, de Google) lee una sola vez cada aviso nuevo y anota lo que dice: cuántos años de experiencia pide, si es práctica, junior, senior o jefatura, la modalidad, la comuna, el sueldo, y si hay que atender público, vender, hacer turnos de noche o salir a terreno. Se hace por aviso y no por persona, así que cuesta lo mismo con 10 personas que con 10.000. Con eso, los filtros del paso 2 descartan sin preguntarle a nadie.</p>
-    <p>El mismo aviso suele estar en dos portales, o el mismo portal lo vuelve a publicar. Cuenta como uno si tiene el mismo cargo, empresa y región, y en el mismo lugar: así no te llega dos veces, pero sí la misma vacante en dos sucursales. Si un portal dice la empresa y otro la deja confidencial, se reconoce porque la descripción comparte la mayoría de sus palabras. Cuando un aviso desaparece del portal se deja de ofrecer, y a los 45 días se borra.</p>
+    <p>El mismo aviso suele estar en dos portales, o el mismo portal lo vuelve a publicar. Cuenta como uno si tiene el mismo cargo, empresa y región, y en el mismo lugar: así no te llega dos veces, pero sí la misma vacante en dos sucursales. Si un portal dice la empresa y otro la deja confidencial, se reconoce porque la descripción comparte la mayoría de sus palabras. Cuando un aviso se cierra en el portal se deja de ofrecer: los portales con pocos avisos se leen enteros cada hora, y en los grandes se le pregunta al portal por cada aviso, primero por los que están por mandarse. A los 45 días se borra.</p>
   </section>
 
   <section id="paso-filtros" aria-labelledby="h-filtros">
@@ -346,7 +346,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <li><b>24 h</b>sin que escribas, WhatsApp solo deja mandar una plantilla: te dice cuántos avisos hay y te llegan cuando respondes.</li>
       <li><b>3</b>mensajes seguidos sin respuesta y tu búsqueda queda en pausa, con un mensaje que te lo dice. Vuelve apenas escribes.</li>
     </ol>
-    <p>Antes de mandarlo, cada aviso se revisa otra vez contra tu perfil de ese momento: si cambiaste lo que buscas, no te llega lo que ya no calza.</p>
+    <p>Antes de mandarlo, cada aviso se revisa otra vez contra tu perfil de ese momento: si cambiaste lo que buscas, no te llega lo que ya no calza. Y se le pregunta al portal si lo sigue mostrando: si se cerró, tampoco.</p>
   </section>
 
 <!-- llamado a WhatsApp: el mismo en como-funciona.html y analytics.html (lo revisa landing/landing.test.js) -->

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchJson, sleep } from "./http.ts";
+import { fetchJson, probe, sleep } from "./http.ts";
 import { modalityOf, regionOf, slugify, stripHtml, type Country } from "../text.ts";
 import type { NewJob, Source } from "./types.ts";
 
@@ -98,4 +98,19 @@ export function jobint(siteKey: string): Source {
     }
     return { jobs, pages, invalid };
   };
+}
+
+/**
+ * Si un aviso sigue publicado, según la ficha que pide su página: `estado` "activo", o "vencido" y otros cuando se
+ * cerró; un aviso borrado responde 404. Sin `referer`, Cloudflare la bloquea.
+ */
+export async function jobintOpen(siteKey: string, sourceId: string, get = probe): Promise<boolean | null> {
+  const site = JOBINT_SITES[siteKey]!;
+  const r = await get(`https://${site.domain}/api/candidates/fichaAvisoNormalizada/${sourceId}`, {
+    headers: { accept: "application/json", "x-site-id": site.siteId, referer: `https://${site.domain}/empleos.html` },
+  });
+  if (r.status === 404 || r.status === 410) return false;
+  if (r.status !== 200) return null;
+  const estado = (JSON.parse(r.body) as { aviso?: { estado?: unknown } } | null)?.aviso?.estado;
+  return typeof estado === "string" ? estado === "activo" : null;
 }

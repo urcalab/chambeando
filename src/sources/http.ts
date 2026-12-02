@@ -83,6 +83,40 @@ export async function fetchText(url: string, proxyUrl?: string): Promise<string>
   return withRetries(PROXY_ATTEMPTS, () => fetchOnce(url, proxyUrl), () => rotateProxy(proxyUrl));
 }
 
+/** Lo que respondió un portal sin seguir redirecciones: el código, adónde redirige y el cuerpo (vacío con HEAD). */
+export type Probe = { status: number; location: string | null; body: string };
+
+export type ProbeOptions = { method?: "GET" | "HEAD"; headers?: Record<string, string>; proxyUrl?: string };
+
+async function probeOnce(url: string, opts: ProbeOptions): Promise<Probe> {
+  const init = {
+    method: opts.method ?? "GET",
+    redirect: "manual" as const,
+    headers: { "user-agent": UA, "accept-language": "es", ...opts.headers },
+    signal: AbortSignal.timeout(20_000),
+  };
+  const res = opts.proxyUrl
+    ? await undiciFetch(url, { ...init, dispatcher: proxyDispatcher(opts.proxyUrl) })
+    : await fetch(url, init);
+  // Un bloqueo o un error del servidor no dice nada del aviso: es un error, que por el proxy se reintenta.
+  if (res.status === 403 || res.status === 429 || res.status >= 500) {
+    await res.body?.cancel().catch(() => {});
+    throw new HttpError(url, res.status);
+  }
+  const body = init.method === "HEAD" ? "" : await res.text();
+  return { status: res.status, location: res.headers.get("location"), body };
+}
+
+/**
+ * Pide la página o la API de un aviso para saber si sigue publicado (ver liveness.ts). No sigue redirecciones: varios
+ * portales mandan un aviso cerrado a otra página. Falla con un bloqueo (403, 429) o un error del servidor.
+ */
+export async function probe(url: string, opts: ProbeOptions = {}): Promise<Probe> {
+  if (!opts.proxyUrl) return probeOnce(url, opts);
+  const proxyUrl = opts.proxyUrl;
+  return withRetries(PROXY_ATTEMPTS, () => probeOnce(url, opts), () => rotateProxy(proxyUrl));
+}
+
 /** Pide JSON a un portal. Falla con un mensaje claro si llega otra cosa (por ejemplo la página de Cloudflare). */
 export async function fetchJson(url: string, init: RequestInit = {}): Promise<unknown> {
   const res = await fetch(url, {

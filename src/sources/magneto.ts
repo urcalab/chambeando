@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchText, sleep } from "./http.ts";
+import { fetchText, probe, sleep } from "./http.ts";
 import { COMPUTRABAJO_SITES } from "./computrabajo.ts";
 import { normalize, regionOf, stripHtml } from "../text.ts";
 import type { NewJob, Source } from "./types.ts";
@@ -204,4 +204,14 @@ export function magneto(get: (url: string) => Promise<string> = fetchText): Sour
     }
     return { jobs, pages, invalid, ...(note ? { note } : {}) };
   };
+}
+
+/**
+ * Si un aviso sigue publicado: uno cerrado responde 410 y uno abierto 200. Con HEAD, porque la página de un aviso
+ * pesa casi 1 MB. Una ruta que no existe (otro slug) responde 500, que no dice nada.
+ */
+export async function magnetoOpen(url: string, get = probe): Promise<boolean | null> {
+  const r = await get(url, { method: "HEAD" });
+  if (r.status === 404 || r.status === 410) return false;
+  return r.status === 200 ? true : null;
 }

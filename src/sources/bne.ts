@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchJson, sleep } from "./http.ts";
+import { fetchJson, probe, sleep } from "./http.ts";
 import { modalityOf, regionKey, stripHtml } from "../text.ts";
 import type { NewJob, Source } from "./types.ts";
 
@@ -106,4 +106,18 @@ export function bne(get: (url: string) => Promise<unknown> = post): Source {
     }
     return { jobs, pages, invalid };
   };
+}
+
+/**
+ * Si un aviso sigue publicado, según la ficha pública que pide su página: "Validada" y con `fecPublicacionFin` desde
+ * `today` (fecha de Chile) en adelante. El buscador deja de mostrarlo pasada esa fecha; uno borrado responde 404.
+ */
+export async function bneOpen(sourceId: string, today: string, get = probe): Promise<boolean | null> {
+  const r = await get(`https://www.bne.gob.cl/api/ofertas/publica/${sourceId}`, { headers: { accept: "application/json" } });
+  if (r.status === 404 || r.status === 410) return false;
+  if (r.status !== 200) return null;
+  const o = JSON.parse(r.body) as { estadoOferta?: unknown; fecPublicacionFin?: unknown } | null;
+  if (typeof o?.estadoOferta !== "string") return null;
+  if (o.estadoOferta !== "Validada") return false;
+  return !(typeof o.fecPublicacionFin === "string" && o.fecPublicacionFin.slice(0, 10) < today);
 }

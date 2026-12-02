@@ -85,7 +85,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   dedupe_key TEXT,
   locality TEXT,
   duplicate_of TEXT,
-  facts TEXT
+  facts TEXT,
+  -- Cuándo se le preguntó al portal si seguía publicado (ver liveness.ts). NULL: nunca, desde que llegó.
+  checked_at TEXT
 );
 CREATE INDEX IF NOT EXISTS jobs_dedupe ON jobs(dedupe_key);
 CREATE INDEX IF NOT EXISTS jobs_country_seen ON jobs(country, first_seen_at);
@@ -237,6 +239,7 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ["deliveries", "token", "TEXT"],
   ["deliveries", "clicks", "INTEGER NOT NULL DEFAULT 0"],
   ["deliveries", "first_click_at", "TEXT"],
+  ["jobs", "checked_at", "TEXT"],
 ];
 
 /** Columnas que ya no se usan: se borran de las bases que las tenían. */

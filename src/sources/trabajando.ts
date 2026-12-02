@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchJson, sleep } from "./http.ts";
+import { fetchJson, probe, sleep } from "./http.ts";
 import { modalityOf, regionKey, slugify, stripHtml } from "../text.ts";
 
 // Trabajando.com: solo el portal de Chile responde con esta API.
@@ -100,3 +100,12 @@ export const trabajando: Source = async ({ maxPages, isKnown }) => {
   }
   return { jobs, pages, invalid };
 };
+
+/** Si un aviso sigue publicado: su `estadoOferta` es "PUBLICADA", y "DESACTIVADA" cuando se cerró o venció. */
+export async function trabajandoOpen(sourceId: string, get = probe): Promise<boolean | null> {
+  const r = await get(`https://www.trabajando.cl/api/ofertas/${sourceId}`, { headers: { accept: "application/json" } });
+  if (r.status === 404 || r.status === 410) return false;
+  if (r.status !== 200) return null;
+  const estado = (JSON.parse(r.body) as { estadoOferta?: unknown } | null)?.estadoOferta;
+  return typeof estado === "string" ? estado === "PUBLICADA" : null;
+}

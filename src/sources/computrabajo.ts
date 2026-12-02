@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
 import { config } from "../config.ts";
-import { fetchText, sleep } from "./http.ts";
+import { fetchText, probe, sleep } from "./http.ts";
 import type { User } from "../db.ts";
 import { decodeEntities, modalityOf, regionMatches, regionOf, stripHtml, type Country } from "../text.ts";
 import type { NewJob, Source } from "./types.ts";
@@ -190,4 +190,17 @@ export function computrabajo(siteKey: string, regions?: Region[], get = fetchTex
       (failed.length ? `; fallaron ${failed.length}: ${failed[0]}` : "");
     return { jobs, pages, invalid, note };
   };
+}
+
+/**
+ * Si un aviso sigue publicado. Uno cerrado redirige (301) a la búsqueda de su cargo, con su id en el fragmento
+ * ("/trabajo-de-vendedor-en-chihuahua#57040E…&domv"); uno abierto responde 200. Basta con HEAD, que no trae la página.
+ * Otra redirección (a la misma oferta con otra ruta, por ejemplo) no dice nada.
+ */
+export async function computrabajoOpen(url: string, get = probe): Promise<boolean | null> {
+  const r = await get(url, { method: "HEAD", proxyUrl: config.computrabajoProxyUrl });
+  if (r.status === 200) return true;
+  if (r.status === 404 || r.status === 410) return false;
+  if (r.status >= 300 && r.status < 400) return /\/trabajo-de-|&domv/.test(r.location ?? "") ? false : null;
+  return null;
 }

@@ -4,6 +4,7 @@ import { now, type User } from "./db.ts";
 import type { Embedder } from "./embed.ts";
 import { ingest, type IngestReport } from "./ingest.ts";
 import { extractFacts } from "./facts.ts";
+import { checkLiveness } from "./liveness.ts";
 import { complete, llmJudge } from "./llm.ts";
 import { fillRoleVectors, matchAll } from "./match.ts";
 import { notifyAll, vatioSender } from "./notify.ts";
@@ -91,7 +92,10 @@ export function ingestNewRegions(db: DatabaseSync, embed: Embedder, old: User | 
 
 let running = false;
 
-/** Una corrida completa: traer avisos nuevos, cruzarlos con cada persona y mandar lo que corresponda. */
+/**
+ * Una corrida completa: traer avisos nuevos, cruzarlos con cada persona, revisar que lo que va a salir siga publicado y
+ * mandar lo que corresponda.
+ */
 export async function runCycle(db: DatabaseSync, embed: Embedder) {
   if (running) return { skipped: "ya hay una corrida en curso" };
   running = true;
@@ -113,10 +117,12 @@ async function cycle(db: DatabaseSync, embed: Embedder) {
       : { skipped: "sin LLM_API_KEY" };
     await fillRoleVectors(db, embed);
     const matched = await matchAll(db, config.llm.apiKey ? llmJudge : null);
+    // Antes de mandar, que lo que va a salir siga publicado. Si falla, se manda igual.
+    const checked = await checkLiveness(db).catch((e: Error) => ({ error: e.message }));
     const notified = config.vatio.serverKey
       ? await notifyAll(db, vatioSender)
       : { skipped: "falta VATIO_SERVER_KEY: los avisos quedan pendientes" };
-    const result = { ingested, facts, matched, notified };
+    const result = { ingested, facts, matched, checked, notified };
     db.prepare("UPDATE ingest_runs SET finished_at = ?, result = ? WHERE id = ?").run(now(), JSON.stringify(result), run);
     return result;
   } catch (e) {
