@@ -23,12 +23,16 @@ struct Ficha: View {
                         .font(.headline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
+                    compartir.padding(.top, 14)
+                    Text("¿Conoces a alguien que busca trabajo? Es gratis.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
-            Section { invitacion }
-                .listRowBackground(Color.destacado)
             Section {
                 NavigationLink(value: Ruta.busqueda) {
                     fila("Tu búsqueda", estado.yo?.perfil == nil ? "Cuéntale a Chamba qué buscas" : nil, icono: "magnifyingglass")
@@ -81,24 +85,20 @@ struct Ficha: View {
         }
     }
 
-    /// La invitación a compartir, destacada en el amarillo de la marca.
-    private var invitacion: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("¿Conoces a alguien que busca trabajo?").font(.title3.bold())
-            Text("Compártele Chamba: es gratis y le avisa apenas aparece un aviso que le sirve.")
-            Button { compartirChamba(estado) } label: {
-                Label("Compartir", systemImage: "square.and.arrow.up")
-                    .font(.headline)
-                    .foregroundStyle(Color.white)
-                    .frame(maxWidth: .infinity, minHeight: 34)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Color.sobreDestacado)
-            .controlSize(.large)
-            .padding(.top, 6)
+    /// Compartir Chamba, bajo el nombre como las acciones de un contacto, en el amarillo de la C. Con un estilo con borde,
+    /// en la fila de la lista solo responde el botón, no el resto del encabezado.
+    private var compartir: some View {
+        Button { compartirChamba(estado) } label: {
+            Label("Compartir Chamba", systemImage: "square.and.arrow.up")
+                .font(.headline)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 34)
         }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
+        .tint(Color.destacado)
         .foregroundStyle(Color.sobreDestacado)
-        .padding(.vertical, 10)
+        .controlSize(.large)
     }
 
     private func fila(_ titulo: String, _ detalle: String? = nil, icono: String) -> some View {

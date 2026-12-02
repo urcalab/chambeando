@@ -107,32 +107,25 @@ fun Ficha(estado: Estado) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(24.dp))
-            // La invitación a compartir va en el amarillo de la marca, de día y de noche.
-            Surface(color = Marca.amarillo, contentColor = Marca.tinta, shape = RoundedCornerShape(24.dp)) {
-                Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
-                    Text(
-                        "¿Conoces a alguien que busca trabajo?",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Compártele Chamba: es gratis y le avisa apenas aparece un aviso que le sirve.",
-                        Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Button(
-                        onClick = compartir,
-                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Marca.tinta, contentColor = Color.White),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_share), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Compartir")
-                    }
-                }
+            // Compartir, bajo el nombre como las acciones de un contacto, en el amarillo de la C, de día y de noche.
+            Button(
+                onClick = compartir,
+                modifier = Modifier.padding(top = 18.dp).height(48.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Marca.amarillo, contentColor = Marca.tinta),
+                contentPadding = PaddingValues(horizontal = 24.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_share), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Compartir Chamba", style = MaterialTheme.typography.titleSmall)
             }
-            Spacer(Modifier.height(20.dp))
+            Text(
+                "¿Conoces a alguien que busca trabajo? Es gratis.",
+                Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(24.dp))
             Grupo {
                 Fila(
                     R.drawable.ic_manage_search,

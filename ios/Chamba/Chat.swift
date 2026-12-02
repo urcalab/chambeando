@@ -27,12 +27,9 @@ struct Chat: View {
         .background(Color.fondoChat.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            // A la izquierda como en WhatsApp; en iOS 26, sin la cápsula de vidrio de los botones.
-            if #available(iOS 26, *) {
-                ToolbarItem(placement: .navigationBarLeading) { encabezado }.sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .navigationBarLeading) { encabezado }
-            }
+            // A la izquierda como en WhatsApp. En iOS 26 va en una cápsula de vidrio, como el maletín: sin ella
+            // (sharedBackgroundVisibility(.hidden)) queda un rectángulo detrás del botón de volver de las otras páginas.
+            ToolbarItem(placement: .navigationBarLeading) { encabezado }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Maletin(nuevos: estado.yo?.avisosNuevos ?? 0) { estado.ruta.append(.historial) }
             }
@@ -64,6 +61,8 @@ private struct Encabezado: View {
                     .foregroundStyle(.secondary)
             }
         }
+        // Aire a la derecha, para que el texto no toque el borde de la cápsula.
+        .padding(.trailing, 10)
         // La barra achica lo que va a los lados: el encabezado ocupa lo que necesita.
         .fixedSize()
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
