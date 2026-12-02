@@ -7,9 +7,10 @@ import { chiletrabajosOpen } from "./sources/chiletrabajos.ts";
 import { COMPUTRABAJO_SITES, computrabajoOpen } from "./sources/computrabajo.ts";
 import { HttpError, sleep } from "./sources/http.ts";
 import { JOBINT_SITES, jobintOpen } from "./sources/jobint.ts";
+import { ISO_DATE } from "./match.ts";
 import { magnetoOpen } from "./sources/magneto.ts";
 import { trabajandoOpen } from "./sources/trabajando.ts";
-import { localNow } from "./text.ts";
+import { localNow, MAX_AGE_DAYS } from "./text.ts";
 
 /**
  * Si un aviso sigue publicado. Get on Board y Empleos Públicos recorren su listado entero y cierran lo que deja de
@@ -56,6 +57,8 @@ const keyOf = (id: string) => id.slice(0, id.indexOf(":"));
  * 1. Los que están por mandarse: los `PENDING_PER_USER` pendientes de más puntaje de cada persona activa (el orden de
  *    `pendingJobs`), si no se revisaron en `PENDING_EVERY_HOURS`.
  * 2. Los que se ofrecen en las búsquedas, del que lleva más tiempo sin revisar al que menos, cada `SWEEP_EVERY_DAYS`.
+ *    Solo los que una búsqueda todavía puede mostrar, con la regla de `rank`: los publicados hace más de
+ *    `MAX_AGE_DAYS` no salen, aunque se guarden hasta `jobRetentionDays`, y eran los primeros de la fila.
  * Llegar del portal cuenta como revisión: lo recién traído estaba publicado.
  */
 export function dueJobs(db: DatabaseSync, keys: string[], limit: number, at = new Date()): Due[] {
@@ -78,14 +81,17 @@ export function dueJobs(db: DatabaseSync, keys: string[], limit: number, at = ne
     .all(PENDING_PER_USER, pendingBefore, ...prefixes, limit) as Due[];
   if (pending.length >= limit) return pending;
   const sweepBefore = new Date(at.getTime() - SWEEP_EVERY_DAYS * 86_400_000).toISOString();
+  // Un día más que `rank`, que cuenta en la fecha del país, atrás de la de UTC.
+  const oldest = new Date(at.getTime() - (MAX_AGE_DAYS + 1) * 86_400_000).toISOString().slice(0, 10);
   const taken = new Set(pending.map((j) => j.id));
   const sweep = db
     .prepare(
       `SELECT id, source_id, url FROM jobs
        WHERE embedding IS NOT NULL AND COALESCE(checked_at, first_seen_at) < ? AND (${mine})
+         AND (published_at IS NULL OR published_at NOT GLOB '${ISO_DATE}' OR published_at >= ?)
        ORDER BY COALESCE(checked_at, first_seen_at) LIMIT ?`,
     )
-    .all(sweepBefore, ...prefixes, limit) as Due[];
+    .all(sweepBefore, ...prefixes, oldest, limit) as Due[];
   return [...pending, ...sweep.filter((j) => !taken.has(j.id))].slice(0, limit);
 }
 

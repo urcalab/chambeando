@@ -2321,3 +2321,23 @@ test("cada fuente que no recorre su listado entero tiene cómo revisar si un avi
   assert.ok(keys.length > 5);
   assert.deepEqual(keys.filter((k) => !checks[k] && !/^(getonboard-[a-z]{2}|empleospublicos)$/.test(k)), []);
 });
+
+test("la revisión de lo que se ofrece en las búsquedas no gasta en avisos de más de un mes, que ya no se muestran", async () => {
+  const db = openDb(":memory:");
+  const at = new Date("2026-12-02T15:00:00Z");
+  const ago = (days: number) => new Date(at.getTime() - days * 86_400_000).toISOString();
+  await addJob(db, { id: "trabajando:viejo", title: "Contador A" }, ago(40));
+  await addJob(db, { id: "trabajando:sin-fecha", title: "Contador B" }, ago(40));
+  await addJob(db, { id: "trabajando:reciente", title: "Contador C" }, ago(20));
+  await addJob(db, { id: "trabajando:pendiente", title: "Contador D" }, ago(40));
+  const published = db.prepare("UPDATE jobs SET published_at = ? WHERE id = ?");
+  published.run(ago(40).slice(0, 10), "trabajando:viejo");
+  published.run(ago(40).slice(0, 10), "trabajando:pendiente");
+  published.run(ago(20), "trabajando:reciente");
+  db.prepare("INSERT INTO users (phone, country, summary, active, matched_until, created_at, updated_at) VALUES (?, 'CL', 'x', 1, ?, ?, ?)")
+    .run("+56911110203", ago(0), ago(0), ago(0));
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, ?, 0.9, 'pending', ?)")
+    .run("+56911110203", "trabajando:pendiente", ago(1));
+  // El viejo no sale en ninguna búsqueda; el pendiente, aunque sea viejo, está por mandarse. Sin fecha no se descarta.
+  assert.deepEqual(dueJobs(db, ["trabajando"], 10, at).map((j) => j.id), ["trabajando:pendiente", "trabajando:sin-fecha", "trabajando:reciente"]);
+});

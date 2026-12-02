@@ -117,7 +117,8 @@ const LIGHT_COLUMNS = [
 ].map((c) => `j.${c}`).join(", ");
 
 /** Una fecha que empieza como ISO (2026-12-01…): las demás no se pueden comparar como texto y las revisa `rank`. */
-const ISO_DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*";
+/** Un `published_at` que empieza con una fecha ISO, para GLOB: el corte por antigüedad solo vale para esos. */
+export const ISO_DATE = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*";
 
 /** El vector de un blob de SQLite, sin copiarlo si viene alineado a 4 bytes (casi siempre). */
 function vectorOf(b: Uint8Array): Float32Array {
