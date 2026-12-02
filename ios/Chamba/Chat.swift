@@ -71,16 +71,27 @@ private struct Encabezado: View {
     }
 }
 
-/// El maletín del historial, con los avisos nuevos en el amarillo.
+/// El maletín del historial, con el número de avisos nuevos.
 private struct Maletin: View {
     let nuevos: Int
     let abrir: () -> Void
 
     var body: some View {
+        if #available(iOS 26, *) {
+            // Desde iOS 26 la barra dibuja el número sobre el botón, fuera de la cápsula de vidrio, y el maletín
+            // queda centrado en ella.
+            Button("Historial de avisos", systemImage: "briefcase", action: abrir).badge(nuevos)
+        } else {
+            anterior
+        }
+    }
+
+    /// Antes de iOS 26: el número va dentro del marco del botón, porque la barra recorta lo que se sale. Sin avisos
+    /// nuevos, el maletín va solo, sin el espacio para el número.
+    private var anterior: some View {
         Button(action: abrir) {
-            // El número va dentro del marco del botón: la barra recorta lo que se sale.
             ZStack(alignment: .topTrailing) {
-                Image(systemName: "briefcase").padding(.top, 7).padding(.trailing, 9)
+                Image(systemName: "briefcase").padding(.top, nuevos > 0 ? 7 : 0).padding(.trailing, nuevos > 0 ? 9 : 0)
                 if nuevos > 0 {
                     Text("\(nuevos)")
                         .font(.caption2.bold())
@@ -115,7 +126,7 @@ private struct Conversacion: View {
             ScrollView {
                 LazyVStack(spacing: 6) {
                     if chat.messages.isEmpty && estado.chatCargado { bienvenida }
-                    ForEach(chat.messages) { Burbuja(mensaje: $0) }
+                    ForEach(chat.messages) { Mensaje(mensaje: $0) }
                     if chat.isTyping { Escribiendo() }
                     Color.clear.frame(height: 1).id(Self.fondo)
                 }
@@ -194,27 +205,58 @@ private extension View {
     }
 }
 
-/// Un mensaje: los propios a la derecha en verde, los de Chamba a la izquierda en blanco.
+/// Un mensaje de la conversación. Las respuestas de Chamba se ven como varias burbujas seguidas, una por párrafo, como
+/// cuando alguien escribe varios mensajes en WhatsApp: en la app no cuesta, y por WhatsApp siguen saliendo como uno
+/// solo (lo que se paga es cada mensaje que sale por WhatsApp).
+private struct Mensaje: View {
+    let mensaje: VatioMessage
+
+    var body: some View {
+        let partes = Self.partes(mensaje)
+        VStack(spacing: 3) {
+            ForEach(partes.indices, id: \.self) { i in
+                Burbuja(mensaje: mensaje, texto: partes[i], primera: i == 0, ultima: i == partes.count - 1)
+            }
+        }
+    }
+
+    /// Con adjuntos, el contenido puede ser solo un rótulo ("Image", "Audio"): se dibuja el adjunto en su lugar. Una nota
+    /// de voz pasa a tener su transcripción, que se muestra debajo. Los links que vienen como botones van abajo.
+    static func partes(_ mensaje: VatioMessage) -> [String] {
+        let texto = mensaje.isMediaLabel ? "" : mensaje.buttons.isEmpty ? mensaje.content : mensaje.textWithoutButtons
+        if mensaje.isFromVisitor { return [texto] }
+        let partes = texto.split(separator: #/\n\s*\n/#).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        return partes.isEmpty ? [texto] : partes
+    }
+}
+
+/// Una burbuja: las propias a la derecha en verde, las de Chamba a la izquierda en blanco. Si un mensaje se ve en varias,
+/// los adjuntos van en la primera y los botones de links en la última.
 private struct Burbuja: View {
     let mio: Bool
     let texto: String
     var mensaje: VatioMessage?
+    var primera = true
+    var ultima = true
 
     init(texto: String) {
         mio = false
         self.texto = texto
     }
 
-    init(mensaje: VatioMessage) {
+    init(mensaje: VatioMessage, texto: String, primera: Bool, ultima: Bool) {
         self.mensaje = mensaje
         mio = mensaje.isFromVisitor
-        // Con adjuntos, el contenido puede ser solo un rótulo ("Image", "Audio"): se dibuja el adjunto en su lugar. Una
-        // nota de voz pasa a tener su transcripción, que se muestra debajo. Los links que vienen como botones van abajo.
-        texto = mensaje.isMediaLabel ? "" : mensaje.buttons.isEmpty ? mensaje.content : mensaje.textWithoutButtons
+        self.texto = texto
+        self.primera = primera
+        self.ultima = ultima
     }
 
+    private var adjuntos: [VatioAttachment] { primera ? mensaje?.attachments ?? [] : [] }
+
     private var botones: [(titulo: String, url: URL)] {
-        (mensaje?.buttons ?? []).compactMap { boton in boton.url.map { (boton.title, $0) } }
+        guard ultima else { return [] }
+        return (mensaje?.buttons ?? []).compactMap { boton in boton.url.map { (boton.title, $0) } }
     }
 
     var body: some View {
@@ -222,13 +264,13 @@ private struct Burbuja: View {
         HStack {
             if mio { Spacer(minLength: 48) }
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(mensaje?.attachments ?? []) { Adjunto(adjunto: $0) }
+                ForEach(adjuntos) { Adjunto(adjunto: $0) }
                 if !texto.isEmpty {
                     Text(textoChamba(texto))
                         .tint(.enlace)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                } else if mensaje?.attachments.isEmpty == true {
+                } else if adjuntos.isEmpty {
                     Text("Archivo").foregroundStyle(.secondary).padding(.horizontal, 12).padding(.vertical, 8)
                 }
                 ForEach(botones, id: \.url) { boton in
