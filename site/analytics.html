@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hola Chamba en cifras</title>
-<meta name="description" content="Cuántas personas buscan trabajo con Hola Chamba y cuántos avisos nuevos aparecen cada día en los portales de Chile, México, Perú y Colombia. Se actualiza solo.">
+<meta name="description" content="Cuántas personas buscan trabajo con Hola Chamba, cuántos avisos nuevos aparecen cada día en los portales de Chile, México, Perú y Colombia y cómo son los de cada portal. Se actualiza solo.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://holachamba.com/analytics">
 <meta property="og:type" content="website">
@@ -12,7 +12,7 @@
 <meta property="og:locale" content="es_419">
 <meta property="og:url" content="https://holachamba.com/analytics">
 <meta property="og:title" content="Hola Chamba en cifras">
-<meta property="og:description" content="Personas buscando trabajo con Hola Chamba y avisos nuevos por día en Chile, México, Perú y Colombia.">
+<meta property="og:description" content="Personas buscando trabajo con Hola Chamba, avisos nuevos por día y las cifras de cada portal en Chile, México, Perú y Colombia.">
 <meta property="og:image" content="https://holachamba.com/og.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -100,6 +100,15 @@ th, td { padding: 4px 10px; text-align: right; border-bottom: 1px solid var(--gr
 th:first-child, td:first-child { text-align: left; }
 td { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 th { font-weight: 600; color: var(--muted); }
+/* Por portal: los encabezados se parten en dos líneas, el nombre va en letra normal y cada país abre su grupo. En un
+   teléfono la tabla se corre de lado y el nombre del portal queda fijo. */
+.portals-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.portals thead th { white-space: normal; vertical-align: bottom; min-width: 9ch; padding-block: 10px 6px; }
+.portals td:first-child { font-family: var(--body); }
+.portals td:first-child, .portals thead th:first-child { position: sticky; left: 0; background: var(--surface); }
+.portals tbody th span { position: sticky; left: 10px; }
+.portals tbody th { text-align: left; color: var(--ink); font: 600 1rem/1.2 var(--display); padding-top: 18px; border-bottom-color: var(--line); }
+.notes { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 75ch; }
 
 @media (max-width: 720px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
@@ -169,7 +178,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section>
     <p class="live" id="live"><i aria-hidden="true"></i><span id="live-text">En vivo</span></p>
     <h1>Hola Chamba en cifras</h1>
-    <p class="lede">Cuánta gente busca trabajo con Hola Chamba y cuántos avisos nuevos aparecen cada día en los portales que revisa. La página se actualiza sola.</p>
+    <p class="lede">Cuánta gente busca trabajo con Hola Chamba, cuántos avisos nuevos aparecen cada día en los portales que revisa y cómo son los de cada portal. La página se actualiza sola.</p>
   </section>
 
   <section aria-label="Ahora">
@@ -187,6 +196,18 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <summary>Ver como tabla</summary>
       <div class="table-wrap"><table id="table"></table></div>
     </details>
+  </section>
+
+  <section id="portals-section" hidden>
+    <h2>Por portal</h2>
+    <p class="muted">Cuánto trae cada portal y cómo son sus avisos. Un aviso que está en dos portales cuenta solo en el primero donde apareció.</p>
+    <div class="table-wrap portals-wrap"><table id="portals" class="portals"></table></div>
+    <ul class="muted small notes">
+      <li><strong>Nuevos al día:</strong> el promedio de los últimos 7 días completos.</li>
+      <li><strong>Dicen el sueldo</strong> y <strong>no piden experiencia:</strong> de los avisos vigentes. Un modelo de lenguaje lee cada aviso una vez y anota cuánta experiencia pide y, si el portal no lo trae aparte, el sueldo.</li>
+      <li><strong>Cerrados al revisar:</strong> antes de mandarte un aviso, Chamba le pregunta al portal si sigue publicado, y cada pocos días revisa también los demás, empezando por los que llevan más tiempo sin revisar. Es la parte de los revisados en los últimos 7 días que ya se había cerrado. Get on Board y Empleos Públicos no se revisan así: se leen enteros cada hora, y lo que sacan deja de ofrecerse en la hora siguiente.</li>
+      <li><strong>—</strong> quiere decir que hay menos de 20 avisos para calcularlo, o que el portal se lee entero.</li>
+    </ul>
   </section>
 
   <section>
@@ -374,6 +395,24 @@ function render(full) {
   const head = `<thead><tr><th>Día</th>${data.countries.map((c) => `<th>${c.name}</th>`).join("")}</tr></thead>`;
   const rows = data.days.map((d, i) => `<tr><td>${dayFmt.format(dateOf(d))}</td>${data.countries.map((c) => `<td>${c.new_jobs[i] === null ? "—" : nf.format(c.new_jobs[i])}</td>`).join("")}</tr>`).reverse();
   $("table").innerHTML = head + `<tbody>${rows.join("")}</tbody>`;
+  renderPortals(full);
+}
+
+/** La tabla por portal: un grupo por país, con los portales de más avisos vigentes a menos. */
+function renderPortals(data) {
+  const portals = data.portals ?? [];
+  $("portals-section").hidden = !portals.length;
+  const pct = (x) => (x === null ? "—" : `${Math.round(x * 100)}%`);
+  const num = (x) => (x === null ? "—" : nf.format(x));
+  const cols = ["Portal", "Vigentes", "Nuevos al día", "Dicen el sueldo", "No piden experiencia", "Cerrados al revisar"];
+  const groups = data.countries.map((c) => {
+    const rows = portals.filter((p) => p.country === c.country);
+    if (!rows.length) return "";
+    return `<tr><th colspan="${cols.length}" scope="colgroup"><span>${c.name}</span></th></tr>` + rows.map((p) =>
+      `<tr><td>${p.name}</td><td>${num(p.open_jobs)}</td><td>${num(p.new_per_day)}</td><td>${pct(p.with_salary)}</td><td>${pct(p.no_experience)}</td><td>${pct(p.closed)}</td></tr>`,
+    ).join("");
+  }).join("");
+  $("portals").innerHTML = `<thead><tr>${cols.map((c) => `<th scope="col">${c}</th>`).join("")}</tr></thead><tbody>${groups}</tbody>`;
 }
 
 async function refresh() {

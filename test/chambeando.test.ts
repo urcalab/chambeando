@@ -404,6 +404,23 @@ test("lo que sale al buscar guarda por qué: el motivo del modelo, o que salió 
   assert.equal(reasonOf("+56911110003").reason, "sin revisión: no hay modelo");
 });
 
+test("con la persona esperando, el juez tiene lo que le queda a la herramienta, y guardar el perfil también cuenta", async () => {
+  const db = openDb(":memory:");
+  await addJob(db, { id: "a", title: "Contador general" });
+  let budget = 0;
+  const judge: Judge = async (_u, _p, jobs, opts) => {
+    budget = opts?.budgetMs ?? 0;
+    return jobs.map(() => ({ ok: true, reason: "calza" }));
+  };
+  // El modelo de embeddings, ocupado con la corrida de la hora: guardar el perfil espera su turno.
+  const busyEmbed: Embedder = async (texts, kind) => {
+    await new Promise((r) => setTimeout(r, 200));
+    return fakeEmbed(texts, kind);
+  };
+  await createTools(db, busyEmbed, judge).guardar_preferencias({ phone: "+56911110004", resumen: "busco de contador" });
+  assert.ok(budget <= config.llm.interactiveBudgetMs - 200 && budget > config.llm.interactiveBudgetMs - 2_000, `le quedaban ${budget} ms`);
+});
+
 test("flujo completo: registro, match de avisos nuevos, envío, opinión y borrado", async () => {
   const db = openDb(":memory:");
   await addJob(db, { id: "a", title: "Contador general" });
@@ -1786,6 +1803,43 @@ test("analytics: cifras públicas por país, por día de publicación, sin dupli
     server.close();
   }
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM api_log WHERE path LIKE '/analytics%'").get() as { n: number }).n, 0);
+});
+
+test("analytics: por portal, los vigentes, los nuevos al día, cuántos dicen el sueldo o no piden experiencia y cuántos estaban cerrados al revisar", async () => {
+  const db = openDb(":memory:");
+  const at = new Date("2026-11-30T15:00:00Z");
+  type Opts = { country?: "CL" | "MX" | "AR"; seen?: string; salary?: number; facts?: object | string; checked?: string; closed?: boolean };
+  const job = async (id: string, source: string, o: Opts = {}) => {
+    await addJob(db, { id, title: `Aviso ${id}`, country: o.country ?? "CL" }, o.seen ?? "2026-11-25T12:00:00Z");
+    const facts = o.facts === undefined ? null : typeof o.facts === "string" ? o.facts : JSON.stringify(o.facts);
+    db.prepare("UPDATE jobs SET source = ?, salary = ?, facts = ?, checked_at = ? WHERE id = ?").run(source, o.salary ?? null, facts, o.checked ?? null, id);
+    if (o.closed) db.prepare("UPDATE jobs SET embedding = NULL WHERE id = ?").run(id);
+  };
+  // Trabajando, leído desde el 25: 40 avisos ese día, 5 días contados de los últimos 7.
+  for (let i = 0; i < 40; i++) {
+    await job(`t${i}`, "trabajando", {
+      salary: i < 10 ? 500_000 : undefined, // 10 con sueldo del portal
+      // 20 leídos por el modelo: 5 sin experiencia, y 5 con un sueldo que solo dice la descripción
+      facts: i >= 10 && i < 30 ? { experience: i < 15 ? 0 : 2, salary: i < 15 ? 600_000 : null } : i === 30 ? "{roto" : undefined,
+      checked: i < 20 || (i >= 35 && i < 38) ? "2026-11-29T10:00:00Z" : i === 38 ? "2026-11-01T10:00:00Z" : undefined,
+      closed: i >= 35 && i < 38, // 3 cerrados de 23 revisados en la semana; el revisado hace un mes no cuenta
+    });
+  }
+  for (const id of ["g1", "g2", "g3"]) await job(id, "getonboard", { seen: "2026-11-10T12:00:00Z" });
+  await job("b1", "bne");
+  await job("c1", "computrabajo", { country: "MX", seen: "2026-11-30T09:00:00Z" }); // empezó hoy
+  await job("a1", "bumeran", { country: "AR" }); // un país donde Hola Chamba no está
+
+  const s = publicStats(db, at);
+  assert.deepEqual(s.portals.map((p) => `${p.name} ${p.country}`), ["Trabajando CL", "Get on Board CL", "Bolsa Nacional de Empleo CL", "Computrabajo MX"]);
+  const [t, g, , c] = s.portals;
+  assert.deepEqual({ ...t }, {
+    source: "trabajando", name: "Trabajando", country: "CL", open_jobs: 37, new_per_day: 8,
+    with_salary: 15 / 37, no_experience: 5 / 20, checked: 23, closed: 3 / 23,
+  });
+  // Pocos avisos: sin proporciones. Get on Board se lee entero y no se le pregunta.
+  assert.deepEqual([g!.open_jobs, g!.new_per_day, g!.with_salary, g!.no_experience, g!.checked, g!.closed], [3, 0, null, null, 0, null]);
+  assert.equal(c!.new_per_day, null);
 });
 
 test("app: entra con el link de Chamba, ve sus avisos, opina, y borrar cierra la sesión", async () => {

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { now } from "./db.ts";
+import { PORTALS } from "./notify.ts";
 
 /**
  * Las cifras públicas de chambeando.app/analytics (GET /analytics.json, sin clave): solo agregados. Las personas van
@@ -7,6 +8,10 @@ import { now } from "./db.ts";
  */
 
 export const ANALYTICS_DAYS = 30;
+/** Los días que miran las cifras de cada portal: los avisos nuevos al día y las revisiones de si siguen publicados. */
+export const PORTAL_DAYS = 7;
+/** Con menos avisos que estos, una proporción de un portal sería ruido: va null. */
+export const PORTAL_MIN_SAMPLE = 20;
 const DAY = 86_400_000;
 const COUNTRIES: Record<string, string> = { CL: "Chile", MX: "México", PE: "Perú", CO: "Colombia" };
 
@@ -25,6 +30,28 @@ export type PublicStats = {
   days: string[];
   /** null: Chambeando todavía no leía ningún portal del país ese día. */
   countries: Array<{ country: string; name: string; open_jobs: number; new_jobs: Array<number | null> }>;
+  /** Cada portal en cada país, en el orden de `countries` y de más avisos vigentes a menos. */
+  portals: PortalStats[];
+};
+
+/** Las proporciones van de 0 a 1, y en null si hay menos de `PORTAL_MIN_SAMPLE` avisos para calcularlas. */
+export type PortalStats = {
+  source: string;
+  name: string;
+  country: string;
+  open_jobs: number;
+  /** Avisos nuevos al día, en promedio, en los últimos `PORTAL_DAYS` días completos; null si todavía no se leía. */
+  new_per_day: number | null;
+  /** De los vigentes, los que dicen el sueldo: el portal aparte, o el modelo que lee cada aviso en la descripción. */
+  with_salary: number | null;
+  /** De los vigentes que el modelo ya leyó, los que dicen que no piden experiencia. */
+  no_experience: number | null;
+  /**
+   * Avisos que se le preguntaron al portal en los últimos `PORTAL_DAYS` días (liveness.ts), y de esos los que ya se
+   * habían cerrado. Get on Board y Empleos Públicos no se preguntan: se leen enteros cada hora.
+   */
+  checked: number;
+  closed: number | null;
 };
 
 export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
@@ -45,10 +72,10 @@ export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
     if (!starts.has(r.country) || r.since < starts.get(r.country)!) starts.set(r.country, r.since);
   }
   const daily = db.prepare(
-    `SELECT j.country, j.day, COUNT(*) AS n
+    `SELECT j.source, j.country, j.day, COUNT(*) AS n
      FROM (SELECT source, country, ${JOB_DAY} AS day FROM jobs WHERE duplicate_of IS NULL) j JOIN (${since}) s USING (source, country)
-     WHERE j.day >= s.since AND j.day >= ? AND j.day <= ? GROUP BY 1, 2`,
-  ).all(days[0]!, days.at(-1)!) as Array<{ country: string; day: string; n: number }>;
+     WHERE j.day >= s.since AND j.day >= ? AND j.day <= ? GROUP BY 1, 2, 3`,
+  ).all(days[0]!, days.at(-1)!) as Array<{ source: string; country: string; day: string; n: number }>;
   const index = new Map(days.map((d, i) => [d, i]));
   const countries = Object.entries(COUNTRIES).map(([country, name]) => {
     const start = starts.get(country);
@@ -57,7 +84,7 @@ export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
   for (const r of daily) {
     const c = countries.find((x) => x.country === r.country);
     const i = index.get(r.day);
-    if (c && i !== undefined) c.new_jobs[i] = r.n;
+    if (c && i !== undefined) c.new_jobs[i] = (c.new_jobs[i] ?? 0) + r.n;
   }
   return {
     updated_at: now(),
@@ -65,5 +92,57 @@ export function publicStats(db: DatabaseSync, at = new Date()): PublicStats {
     open_jobs: countries.reduce((s, c) => s + c.open_jobs, 0),
     days,
     countries,
+    portals: portalStats(db, at, days, daily, since),
   };
+}
+
+const key = (r: { source: string; country: string }) => `${r.source}|${r.country}`;
+
+function portalStats(
+  db: DatabaseSync,
+  at: Date,
+  days: string[],
+  daily: Array<{ source: string; country: string; day: string; n: number }>,
+  since: string,
+): PortalStats[] {
+  const share = (part: number, whole: number) => (whole >= PORTAL_MIN_SAMPLE ? part / whole : null);
+  // Lo que el modelo anotó de cada aviso (facts.ts). Un JSON roto no tira abajo la página: cuenta como no leído.
+  const fact = (path: string) => `CASE WHEN json_valid(facts) THEN json_extract(facts, '${path}') END`;
+  const open = new Map(
+    (db.prepare(
+      `SELECT source, country, COUNT(*) AS open, SUM(salary > 0 OR ${fact("$.salary")} > 0) AS salary,
+              SUM(json_valid(facts)) AS read, SUM(${fact("$.experience")} = 0) AS no_experience
+       FROM jobs WHERE embedding IS NOT NULL GROUP BY 1, 2`,
+    ).all() as Array<{ source: string; country: string; open: number; salary: number; read: number; no_experience: number }>)
+      .map((r) => [key(r), r]),
+  );
+  // Revisado y sin vector: el portal dijo que se cerró (un aviso se revisa solo mientras se ofrece).
+  const checks = new Map(
+    (db.prepare(
+      "SELECT source, country, COUNT(*) AS checked, SUM(embedding IS NULL) AS closed FROM jobs WHERE checked_at >= ? GROUP BY 1, 2",
+    ).all(new Date(at.getTime() - PORTAL_DAYS * DAY).toISOString()) as Array<{ source: string; country: string; checked: number; closed: number }>)
+      .map((r) => [key(r), r]),
+  );
+  const recent = days.slice(-PORTAL_DAYS);
+  const order = Object.keys(COUNTRIES);
+  return (db.prepare(since).all() as Array<{ source: string; country: string; since: string }>)
+    .filter((p) => order.includes(p.country))
+    .map((p) => {
+      const o = open.get(key(p));
+      const c = checks.get(key(p));
+      const counted = recent.filter((d) => d >= p.since);
+      const added = daily.filter((r) => r.source === p.source && r.country === p.country && recent.includes(r.day)).reduce((s, r) => s + r.n, 0);
+      return {
+        source: p.source,
+        name: (PORTALS[p.source] ?? p.source).replace(/^la /, ""),
+        country: p.country,
+        open_jobs: o?.open ?? 0,
+        new_per_day: counted.length ? Math.round(added / counted.length) : null,
+        with_salary: share(o?.salary ?? 0, o?.open ?? 0),
+        no_experience: share(o?.no_experience ?? 0, o?.read ?? 0),
+        checked: c?.checked ?? 0,
+        closed: share(c?.closed ?? 0, c?.checked ?? 0),
+      };
+    })
+    .sort((a, b) => order.indexOf(a.country) - order.indexOf(b.country) || b.open_jobs - a.open_jobs);
 }
