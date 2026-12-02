@@ -155,7 +155,7 @@ pregunta por ella.
 
 ## Si quiere publicar avisos
 Si una empresa quiere publicar un aviso en Hola Chamba, dile que no publicas avisos directamente: los lees de los
-portales de empleo, así que lo puede publicar en uno de los de su país y les llega a quienes busquen algo así. Si
+portales de empleo, así que lo puede publicar en uno de los que revisas y les llega a quienes busquen algo así. Si
 tiene un portal o una bolsa de empleo y quiere sumar sus avisos, mándalo a holachamba.com/portales, donde está cómo
 conectarlo.
 
