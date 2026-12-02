@@ -22,15 +22,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -68,8 +65,9 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * La ficha de Chamba, como la info de un contacto en WhatsApp: compartirla, tu búsqueda, las notificaciones, pausar la
- * búsqueda, cómo funciona y la cuenta (cerrar sesión y borrar los datos). Se abre tocando el encabezado del chat.
+ * La ficha de Chamba, como la info de un contacto en WhatsApp: tu búsqueda, las notificaciones, compartirla con un
+ * amigo, pausar la búsqueda, cómo funciona y la cuenta (cerrar sesión y borrar los datos). Se abre tocando el
+ * encabezado del chat.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,24 +105,6 @@ fun Ficha(estado: Estado) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            // Compartir, bajo el nombre como las acciones de un contacto, en el amarillo de la C, de día y de noche.
-            Button(
-                onClick = compartir,
-                modifier = Modifier.padding(top = 18.dp).height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Marca.amarillo, contentColor = Marca.tinta),
-                contentPadding = PaddingValues(horizontal = 24.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_share), null, Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Compartir Chamba", style = MaterialTheme.typography.titleSmall)
-            }
-            Text(
-                "¿Conoces a alguien que busca trabajo? Es gratis.",
-                Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
             Spacer(Modifier.height(24.dp))
             Grupo {
                 Fila(
@@ -134,6 +114,7 @@ fun Ficha(estado: Estado) {
                     flecha = true,
                 ) { estado.abrir(Pantalla.Busqueda) }
                 Notificaciones(estado)
+                Fila(R.drawable.ic_share, "Compartir con un amigo", alTocar = compartir)
                 yo?.avisosActivos?.let { BusquedaActiva(estado, it) }
             }
             Spacer(Modifier.height(16.dp))

@@ -2,8 +2,8 @@ import LinkPresentation
 import SwiftUI
 import UserNotifications
 
-/// La ficha de Chamba, como la de un contacto: compartirla, la búsqueda guardada, las notificaciones, pausar la
-/// búsqueda, cómo funciona y la cuenta (salir y borrar los datos). Se abre tocando el encabezado del chat.
+/// La ficha de Chamba, como la de un contacto: la búsqueda guardada, las notificaciones, compartirla con un amigo,
+/// pausar la búsqueda, cómo funciona y la cuenta (salir y borrar los datos). Se abre tocando el encabezado del chat.
 struct Ficha: View {
     @EnvironmentObject private var estado: Estado
     @Environment(\.openURL) private var abrir
@@ -23,12 +23,6 @@ struct Ficha: View {
                         .font(.headline)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    compartir.padding(.top, 14)
-                    Text("¿Conoces a alguien que busca trabajo? Es gratis.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
@@ -38,6 +32,9 @@ struct Ficha: View {
                     fila("Tu búsqueda", estado.yo?.perfil == nil ? "Cuéntale a Chamba qué buscas" : nil, icono: "magnifyingglass")
                 }
                 FilaNotificaciones()
+                Button { compartirChamba(estado) } label: {
+                    fila("Compartir con un amigo", icono: "square.and.arrow.up")
+                }
                 if let activos = activa ?? estado.yo?.avisosActivos {
                     Toggle(isOn: Binding(get: { activos }, set: { nuevo in Task { await pausar(!nuevo) } })) {
                         fila(
@@ -83,22 +80,6 @@ struct Ficha: View {
         .alert(problema ?? "", isPresented: Binding(get: { problema != nil }, set: { if !$0 { problema = nil } })) {
             Button("OK", role: .cancel) {}
         }
-    }
-
-    /// Compartir Chamba, bajo el nombre como las acciones de un contacto, en el amarillo de la C. Con un estilo con borde,
-    /// en la fila de la lista solo responde el botón, no el resto del encabezado.
-    private var compartir: some View {
-        Button { compartirChamba(estado) } label: {
-            Label("Compartir Chamba", systemImage: "square.and.arrow.up")
-                .font(.headline)
-                .padding(.horizontal, 10)
-                .frame(minHeight: 34)
-        }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.capsule)
-        .tint(Color.destacado)
-        .foregroundStyle(Color.sobreDestacado)
-        .controlSize(.large)
     }
 
     private func fila(_ titulo: String, _ detalle: String? = nil, icono: String) -> some View {
