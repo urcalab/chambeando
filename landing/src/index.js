@@ -80,7 +80,9 @@ export function invitation(pathname) {
 export const IOS_APP_ID = "37AKWW8NZ2.com.holachamba.app";
 export const ANDROID_PACKAGE = "com.holachamba.app";
 export const ANDROID_CERTS = [
-  // La llave de subida de Urcalab (urcalab-upload.jks).
+  // La que usa Google Play para firmar lo que distribuye (Play Console → Firma de apps).
+  "04:BC:66:3B:05:ED:F8:63:56:60:C9:80:12:3E:1C:72:8F:AB:21:7D:74:20:D9:67:8C:E0:0F:A1:14:74:19:F7",
+  // La llave de subida de Urcalab (urcalab-upload.jks): la de las builds que se instalan sin pasar por Play.
   "94:AE:90:58:57:3E:C2:A5:A9:EA:E0:DB:7E:72:4D:E9:58:80:ED:E6:86:0E:50:71:06:7A:AD:B6:02:6F:0C:B7",
 ];
 
