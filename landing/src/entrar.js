@@ -7,7 +7,7 @@ export const ENTRAR_HTML = String.raw`<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Entra a Chamba · Hola Chamba</title>
+<title>Entra a Chamba</title>
 <!-- El link lleva un token para entrar a la cuenta de alguien: que no lo indexen, no lo mande el Referer a las
      tiendas y no lo registre la analítica (esta página no carga Umami). -->
 <meta name="robots" content="noindex, nofollow">
@@ -29,13 +29,12 @@ export const ENTRAR_HTML = String.raw`<!doctype html>
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 400 1.0625rem/1.55 var(--body); -webkit-font-smoothing: antialiased; }
 main { max-width: 26rem; margin-inline: auto; padding: 48px max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px)); }
-.logo { display: inline-block; background: var(--marker); color: #12241f; font: 800 1.35rem/1 var(--display); padding: 10px 14px; border-radius: 10px; letter-spacing: -0.02em; text-decoration: none; }
+.logo { display: inline-grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; background: var(--marker); color: #12241f; font: 800 2.4rem/1 var(--display); text-decoration: none; }
 h1 { font: 800 clamp(2rem, 8vw, 2.5rem)/1.05 var(--display); letter-spacing: -0.02em; margin: 32px 0 12px; text-wrap: balance; }
 p { margin: 0 0 16px; color: var(--muted); }
 .stores { display: grid; gap: 12px; margin: 28px 0; }
 .btn { display: flex; align-items: center; justify-content: center; min-height: 52px; border-radius: 14px; font: 600 1.0625rem/1 var(--body); text-decoration: none; border: 0; cursor: pointer; width: 100%; }
 .primary { background: var(--ink); color: var(--paper); }
-.secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
 ol { margin: 0 0 24px; padding-left: 1.25rem; color: var(--muted); }
 li { margin-bottom: 8px; }
 [hidden] { display: none !important; }
@@ -44,7 +43,7 @@ li { margin-bottom: 8px; }
 </head>
 <body>
 <main>
-  <a class="logo" href="/">HolaChamba.com</a>
+  <a class="logo" href="/" aria-label="Chamba">C</a>
   <h1>Entra a Chamba en la app</h1>
   <p>Este link te deja entrar sin escribir tu número. Sirve una vez.</p>
 
@@ -54,20 +53,18 @@ li { margin-bottom: 8px; }
   </div>
 
   <ol id="pasos-ios" hidden>
-    <li>Baja Chamba del App Store. Al tocar el botón, tu link queda copiado.</li>
-    <li>Abre Chamba y pega el link: entras con tu búsqueda, sin escribir nada.</li>
-    <li>¿No lo tienes copiado? Vuelve a WhatsApp y toca otra vez el link que te mandó Chamba.</li>
+    <li>Baja Chamba del App Store.</li>
+    <li>Vuelve a WhatsApp y toca otra vez el link que te mandó Chamba: se abre la app y entras con tu búsqueda, sin
+      escribir nada.</li>
   </ol>
   <ol id="pasos-android" hidden>
     <li>Baja Chamba de Google Play.</li>
     <li>Ábrela: entras sola, sin escribir nada.</li>
   </ol>
-  <button class="btn secondary" id="copiar" type="button">Copiar el link</button>
 </main>
 <script>
   // Android: el token viaja por la tienda (Install Referrer) y la app entra sola al abrirse por primera vez.
-  // iPhone no tiene eso: el botón del App Store copia el link antes de ir a la tienda, y en la app se pega (o se
-  // vuelve a tocar el link).
+  // iPhone no tiene eso: con la app ya instalada, se vuelve a tocar el link, que la abre.
   const token = location.pathname.split("/a/")[1]?.replace(/\/$/, "") ?? "";
   const ua = navigator.userAgent;
   const isAndroid = /Android/i.test(ua);
@@ -77,21 +74,6 @@ li { margin-bottom: 8px; }
   if (isAndroid) document.getElementById("ios").hidden = true;
   if (isIos) play.hidden = true;
   document.getElementById(isAndroid ? "pasos-android" : "pasos-ios").hidden = false;
-  const appStore = document.getElementById("ios");
-  appStore.addEventListener("click", async (event) => {
-    event.preventDefault();
-    try { await navigator.clipboard.writeText(location.href); } catch {}
-    location.href = appStore.href;
-  });
-  const copiar = document.getElementById("copiar");
-  copiar.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(location.href);
-      copiar.textContent = "Link copiado";
-    } catch {
-      copiar.textContent = location.href;
-    }
-  });
 </script>
 </body>
 </html>

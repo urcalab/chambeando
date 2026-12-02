@@ -98,7 +98,7 @@ private fun Cargando() {
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Logo()
+        AvatarChamba(72.dp)
         CircularProgressIndicator()
     }
 }

@@ -264,7 +264,7 @@ fun Redactor(chat: VatioChat, estado: Estado) {
                 opcion { fotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             }
             Opcion(R.drawable.ic_photo_camera, "Cámara") { opcion(::abrirCamara) }
-            Opcion(R.drawable.ic_description, "Documento", "Tu CV en PDF, por ejemplo") {
+            Opcion(R.drawable.ic_description, "Documento") {
                 opcion { documentos.launch(arrayOf("application/pdf", "image/*", "text/plain")) }
             }
             Spacer(Modifier.height(16.dp))
@@ -281,10 +281,9 @@ fun Redactor(chat: VatioChat, estado: Estado) {
 }
 
 @Composable
-private fun Opcion(icono: Int, titulo: String, detalle: String? = null, alTocar: () -> Unit) {
+private fun Opcion(icono: Int, titulo: String, alTocar: () -> Unit) {
     ListItem(
         headlineContent = { Text(titulo) },
-        supportingContent = detalle?.let { { Text(it) } },
         leadingContent = { Icon(painterResource(icono), null) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = alTocar),

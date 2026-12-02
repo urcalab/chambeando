@@ -69,8 +69,8 @@ export const config = {
      */
     vatioWebhookSecret: env.VATIO_WEBHOOK_SECRET ?? "",
     /**
-     * La cuenta de revisión de Apple y Google: su número y un código fijo que sirve como su link para entrar (se pega en
-     * la bienvenida), sin WhatsApp. Vacíos: no hay.
+     * La cuenta de revisión de Apple y Google: su número y un código fijo que sirve como su link para entrar
+     * (holachamba.com/a/<código>), sin WhatsApp. Desde la 1.1 la revisión no la necesita: basta Empezar. Vacíos: no hay.
      */
     demoPhone: env.APP_DEMO_PHONE ?? "",
     demoCode: env.APP_DEMO_CODE ?? "",

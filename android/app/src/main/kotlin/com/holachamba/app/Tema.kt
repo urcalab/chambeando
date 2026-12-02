@@ -3,15 +3,12 @@ package com.holachamba.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -23,13 +20,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /** Los colores de holachamba.com (site/index.html). La marca entra por color: el amarillo y la tinta. */
 object Marca {
@@ -106,24 +99,10 @@ val ColorScheme.tarjeta get() = surfaceContainerLowest
 fun ChambaTema(contenido: @Composable () -> Unit) =
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) oscuro else claro, content = contenido)
 
-/** El logo de la página: HolaChamba.com en el amarillo, con el .com más liviano. */
-@Composable
-fun Logo(modifier: Modifier = Modifier) {
-    Surface(modifier, color = Marca.amarillo, contentColor = Marca.tinta, shape = RoundedCornerShape(6.dp)) {
-        Text(
-            buildAnnotatedString {
-                append("HolaChamba")
-                withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(".com") }
-            },
-            Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            fontSize = 28.sp,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.5).sp,
-        )
-    }
-}
-
-/** El círculo amarillo con la C de Chamba. La letra sigue al círculo, no al tamaño de letra del teléfono. */
+/**
+ * El círculo amarillo con la C de Chamba, como la foto de un contacto: es la marca de la app. La letra sigue al círculo,
+ * no al tamaño de letra del teléfono.
+ */
 @Composable
 fun AvatarChamba(tamano: Dp, modifier: Modifier = Modifier) {
     Box(

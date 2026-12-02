@@ -29,20 +29,7 @@ extension View {
     }
 }
 
-/// El logo de la página: HolaChamba.com en el amarillo, con el .com más liviano.
-struct Logo: View {
-    var body: some View {
-        (Text("HolaChamba").fontWeight(.heavy) + Text(".com").fontWeight(.medium))
-            .font(.title2)
-            .foregroundStyle(Color.sobreDestacado)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(Color.destacado, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .accessibilityLabel("Hola Chamba")
-    }
-}
-
-/// El círculo amarillo con la C de Chamba.
+/// El círculo amarillo con la C de Chamba, como la foto de un contacto: es la marca de la app.
 struct Avatar: View {
     var tamaño: CGFloat
 

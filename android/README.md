@@ -11,8 +11,8 @@ Material Symbols copiados como vectores en `res/drawable`.
 ## Pantallas (`app/src/main/kotlin/com/holachamba/app/`)
 
 - `Bienvenida.kt`: sin sesión. "Empezar" abre el chat con Chamba sin escribir nada (`POST /app/empezar`: una clave
-  propia, sin número, con el país de la SIM o del teléfono). Quien ya habla con Chamba por WhatsApp entra con su
-  búsqueda con el link que le manda; "Tengo un link" deja pegarlo. Sin número no hay cerrar sesión: salir es borrar.
+  propia, sin número, con el país de la SIM o del teléfono). Quien ya habla con Chamba por WhatsApp no pasa por aquí:
+  toca el link que le manda y entra con su búsqueda. Sin número no hay cerrar sesión: salir es borrar.
 - `MainActivity.kt`: abre el link `https://holachamba.com/a/<token>` (App Link) y las notificaciones; el
   chat queda abajo y la ficha, el historial y tu búsqueda se abren encima.
 - `Chat.kt` y `Redactor.kt`: la conversación con Chamba (Vatio). El + manda fotos (selector de fotos de Android, sin

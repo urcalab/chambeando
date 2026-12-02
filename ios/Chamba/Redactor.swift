@@ -78,10 +78,7 @@ struct Redactor: View {
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button { usandoCamara = true } label: { Label("Cámara", systemImage: "camera") }
             }
-            Button { eligiendoDocumento = true } label: {
-                Label("Documento", systemImage: "doc")
-                Text("Tu CV en PDF, por ejemplo")
-            }
+            Button { eligiendoDocumento = true } label: { Label("Documento", systemImage: "doc") }
         } label: {
             Image(systemName: "plus")
                 .font(.title2.weight(.medium))
