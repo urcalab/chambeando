@@ -8,11 +8,13 @@ import { signJwt } from "./jwt.ts";
 import { passesFilters } from "./match.ts";
 import { markSent, pendingJobs } from "./notify.ts";
 import { COUNTRIES, ENABLED_COUNTRIES, countryOfPhone, normalizePhone, regionLabel } from "./text.ts";
+import { redeemAppLink } from "./links.ts";
 import { ToolError, preferencesOf, present, type Tools } from "./tools.ts";
 
 /**
- * La API de la app de iOS y Android (/app/*). La persona entra con su número y un código que le llega por WhatsApp;
- * la sesión es un token por dispositivo. Con ella la app lee su perfil y sus avisos, opina, pausa y borra, y recibe
+ * La API de la app de iOS y Android (/app/*). La app nativa entra con el link de un solo uso que Chamba manda por
+ * WhatsApp (/app/canjear); la de Flutter (1.0), con su número y un código que le llega por WhatsApp (/app/entrar y
+ * /app/verificar). La sesión es un token por dispositivo. Con ella la app lee su perfil y sus avisos, opina, pausa y borra, y recibe
  * el token firmado con el que el chat de Chamba (el SDK de Vatio) sabe quién es: lleva su número en `phone_number`,
  * así que las herramientas del agente funcionan igual que en WhatsApp.
  */
@@ -39,6 +41,8 @@ const CODE_ATTEMPTS = 5;
 const CODE_EVERY_SECONDS = 60;
 const CODES_PER_DAY = 5;
 const CODES_PER_IP_HOUR = 10;
+/** Links canjeados (bien o mal) por IP y hora: adivinar un token de 24 caracteres no es posible, pero se acota igual. */
+const LINKS_PER_IP_HOUR = 30;
 /** Cuánto vale el token del chat; la app pide otro cada vez que se abre. */
 const CHAT_TOKEN_HOURS = 12;
 
@@ -71,6 +75,7 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
   const demo = deps.demo ?? { phone: normalizePhone(config.app.demoPhone), code: config.app.demoCode };
   const isDemo = (phone: string) => Boolean(demo.phone && demo.code && phone === demo.phone);
   const byIp = new Map<string, number[]>();
+  const linksByIp = new Map<string, number[]>();
 
   function phoneOf(raw: string): string {
     const phone = normalizePhone(raw);
@@ -129,6 +134,28 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       // Usado: vence ya, y la fila se queda para contar los códigos del día.
       db.prepare("UPDATE login_codes SET expires_at = ? WHERE phone = ?").run(now(), phone);
     }
+    return openSession(phone);
+  }
+
+  /**
+   * Canjea el link que Chamba mandó por WhatsApp (holachamba.com/a/<token>) por una sesión: la forma de entrar de la app
+   * nativa, sin número ni código. Acepta el link entero, que es lo que se pega. El código fijo de la revisión de las
+   * tiendas sirve como link de la cuenta de revisión.
+   */
+  function redeem(input: unknown, ip: string) {
+    const raw = z.object({ token: z.string().trim().min(4).max(500) }).parse(input).token;
+    const token = raw.match(/\/a\/([\w-]+)/)?.[1] ?? raw;
+    const t = Date.now();
+    const recent = (linksByIp.get(ip) ?? []).filter((at) => t - at < 3_600_000);
+    if (recent.length >= LINKS_PER_IP_HOUR) throw new ToolError(429, "Demasiados intentos. Inténtalo de nuevo en un rato.");
+    linksByIp.set(ip, [...recent, t]);
+    if (linksByIp.size > 10_000) linksByIp.clear();
+    const phone = demo.phone && demo.code && same(token, demo.code) ? demo.phone : redeemAppLink(db, token, t);
+    if (!phone) throw new ToolError(410, "Ese link ya no sirve. Pídele uno nuevo a Chamba por WhatsApp.");
+    return openSession(phone);
+  }
+
+  function openSession(phone: string) {
     const token = randomBytes(32).toString("base64url");
     const t = now();
     db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES (?, ?, ?, ?)").run(tokenHash(token), phone, t, t);
@@ -139,7 +166,7 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     const token = auth?.match(/^Bearer (\S+)$/)?.[1];
     const hash = token ? tokenHash(token) : "";
     const row = hash ? (db.prepare("SELECT phone FROM app_sessions WHERE token_hash = ?").get(hash) as { phone: string } | undefined) : undefined;
-    if (!row) throw new ToolError(401, "Tu sesión se cerró. Vuelve a entrar con tu número.");
+    if (!row) throw new ToolError(401, "Tu sesión se cerró. Vuelve a entrar.");
     db.prepare("UPDATE app_sessions SET seen_at = ? WHERE token_hash = ?").run(now(), hash);
     return { phone: row.phone, hash };
   }
@@ -210,6 +237,10 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       const r = verify(await readBody());
       return { status: 200, body: r.body, phone: r.phone };
     }
+    if (method === "POST" && path === "/app/canjear") {
+      const r = redeem(await readBody(), ip);
+      return { status: 200, body: r.body, phone: r.phone };
+    }
     const s = session(auth);
     const ok = (body: unknown): AppReply => ({ status: 200, body, phone: s.phone });
     if (method === "GET" && path === "/app/yo") return ok(me(s.phone));
@@ -222,7 +253,8 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       return ok(await tools.pausar_avisos({ ...object(await readBody()), phone: s.phone }));
     }
     if (method === "POST" && path === "/app/push") {
-      const p = z.object({ token: z.string().min(10).max(4096), plataforma: z.enum(["ios", "android"]) }).parse(await readBody());
+      // "ios-sandbox": una build de desarrollo, cuyo token es del ambiente de pruebas de APNs.
+      const p = z.object({ token: z.string().min(10).max(4096), plataforma: z.enum(["ios", "ios-sandbox", "android"]) }).parse(await readBody());
       // Un dispositivo recibe las notificaciones de una sola sesión: la última que entró en él.
       db.prepare("UPDATE app_sessions SET push_token = NULL, platform = NULL WHERE push_token = ? AND token_hash != ?").run(p.token, s.hash);
       db.prepare("UPDATE app_sessions SET push_token = ?, platform = ? WHERE token_hash = ?").run(p.token, p.plataforma, s.hash);
@@ -248,3 +280,29 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
 }
 
 export type AppApi = ReturnType<typeof createAppApi>;
+
+/**
+ * El identify_url de Vatio: cuando alguien escribe por WhatsApp, Vatio pregunta quién es ese número, firmado con el
+ * secreto del webhook (`Vatio-Signature: t=…,v1=…`, HMAC-SHA256 de "t.cuerpo"). Se contesta con la misma identidad
+ * que lleva el chat de la app (sub = phoneId del número): para Chamba, la persona de WhatsApp y la de la app son una.
+ * Sin secreto o sin llave contesta 404 y la conversación de WhatsApp sigue anónima, como hasta ahora.
+ */
+export function vatioIdentify(
+  raw: string,
+  signature: string | undefined,
+  opts: { secret?: string; identityKey?: string; at?: number } = {},
+): { status: number; body: unknown } {
+  const secret = opts.secret ?? config.app.vatioWebhookSecret;
+  const key = opts.identityKey ?? config.app.identityKey;
+  const at = opts.at ?? Date.now();
+  if (!secret || !key) return { status: 404, body: { error: "No existe" } };
+  const parts = (signature ?? "").split(",").map((p) => p.trim().split("="));
+  const t = Number(parts.find(([k]) => k === "t")?.[1]);
+  const expected = createHmac("sha256", secret).update(`${t}.${raw}`).digest("hex");
+  const signed = parts.some(([k, v]) => k === "v1" && v !== undefined && same(v, expected));
+  if (!signed || !Number.isFinite(t) || Math.abs(at / 1000 - t) > 300) return { status: 401, body: { error: "Firma inválida" } };
+  const event = JSON.parse(raw) as { event?: string; channel?: string; phone?: string };
+  const phone = normalizePhone(event.phone ?? "");
+  if (event.event !== "contact.identify" || event.channel !== "whatsapp" || phone.length < 10) return { status: 404, body: { error: "No existe" } };
+  return { status: 200, body: { identity: chatToken(phone, null, key, at).token } };
+}

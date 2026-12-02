@@ -9,7 +9,7 @@ import { openDb } from "./db.ts";
 import { llmJudge, type Judge } from "./llm.ts";
 import { localEmbedder, type Embedder } from "./embed.ts";
 import { createAdmin, logCall } from "./admin.ts";
-import { createAppApi, type AppDeps } from "./app.ts";
+import { createAppApi, vatioIdentify, type AppDeps } from "./app.ts";
 import { publicStats } from "./analytics.ts";
 import { recordClick, stats } from "./feedback.ts";
 import { normalizePhone } from "./text.ts";
@@ -21,12 +21,17 @@ function authorized(req: IncomingMessage, key: string): boolean {
   return key.length > 0 && given.length === expected.length && timingSafeEqual(given, expected);
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readText(req: IncomingMessage): Promise<string> {
   let body = "";
   for await (const chunk of req) {
     body += chunk;
     if (body.length > 100_000) throw new ToolError(413, "Cuerpo demasiado grande");
   }
+  return body;
+}
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const body = await readText(req);
   try {
     return body ? JSON.parse(body) : {};
   } catch {
@@ -158,6 +163,12 @@ export function createApp(
         audit.caller = "app";
         const out = await appApi(req.method ?? "GET", path, req.headers.authorization, () => readJson(req), clientIp(req) ?? "?");
         if (out.phone) audit.phone = out.phone;
+        return send(res, out.status, out.body);
+      }
+      // Vatio pregunta quién es un número de WhatsApp; la firma del webhook es la autorización (app.ts).
+      if (req.method === "POST" && path === "/vatio/identify") {
+        audit.caller = "vatio";
+        const out = vatioIdentify(await readText(req), req.headers["vatio-signature"] as string | undefined);
         return send(res, out.status, out.body);
       }
       if (!authorized(req, apiKey)) return send(res, 401, { error: "No autorizado" });

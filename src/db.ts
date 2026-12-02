@@ -193,6 +193,16 @@ CREATE TABLE IF NOT EXISTS app_sessions (
 );
 CREATE INDEX IF NOT EXISTS app_sessions_phone ON app_sessions(phone);
 
+-- Los links de un solo uso para entrar a la app que Chamba manda por WhatsApp (links.ts), con el token como hash.
+CREATE TABLE IF NOT EXISTS app_links (
+  token_hash TEXT PRIMARY KEY,
+  phone TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT
+);
+CREATE INDEX IF NOT EXISTS app_links_phone ON app_links(phone);
+
 -- Una fila por corrida horaria, con lo que trajo cada fuente, el match y los envíos.
 CREATE TABLE IF NOT EXISTS ingest_runs (
   id INTEGER PRIMARY KEY AUTOINCREMENT,

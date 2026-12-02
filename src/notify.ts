@@ -157,7 +157,8 @@ export async function notifyAll(
     .all() as Array<{ phone: string }>;
   for (const { phone } of phones) {
     const user = rowToUser(db.prepare("SELECT * FROM users WHERE phone = ?").get(phone) as any);
-    const devices = push ? devicesOf(db, phone) : [];
+    // Un dispositivo de una plataforma sin push configurado cuenta como si no tuviera la app.
+    const devices = push ? devicesOf(db, phone).filter((d) => !push.platforms || push.platforms.has(d.platform ?? "")) : [];
     if (push && devices.length) {
       // Por push no se sabe si "respondió": otro el mismo día, no.
       if (!opts.ignoreSchedule && canMessageNow(user, opts.at) !== true) {

@@ -38,8 +38,25 @@ export const config = {
     identityKey: pem(env.VATIO_IDENTITY_PRIVATE_KEY ?? ""),
     /** La plantilla de autenticación de WhatsApp que lleva el código para entrar. */
     codeTemplate: env.VATIO_CODE_TEMPLATE ?? "codigo_ingreso",
-    /** La cuenta de servicio de Firebase, en JSON, para las notificaciones push. Vacía: sin push. */
+    /** La cuenta de servicio de Firebase, en JSON, para las notificaciones push en Android. Vacía: sin push en Android. */
     fcmServiceAccount: env.FCM_SERVICE_ACCOUNT ?? "",
+    /**
+     * Apple Push directo para iOS (sin Firebase en la app), con la llave .p8 del equipo de Apple, la misma de las otras
+     * apps de Urcalab. Sin la llave: sin push en iOS.
+     */
+    apns: {
+      keyId: env.APNS_KEY_ID ?? "",
+      teamId: env.APNS_TEAM_ID ?? "37AKWW8NZ2",
+      key: pem(env.APNS_KEY ?? ""),
+      topic: env.APNS_TOPIC ?? "com.holachamba.app",
+    },
+    /** Dónde viven los links para entrar a la app (holachamba.com/a/<token>, que abre la app). */
+    linkBase: env.APP_LINK_BASE ?? "https://holachamba.com",
+    /**
+     * El secreto (whsec_) del webhook de Vatio, que firma la pregunta de identify_url: quién es cada número que escribe
+     * por WhatsApp. Vacío: no se contesta y la conversación de WhatsApp queda separada de la de la app.
+     */
+    vatioWebhookSecret: env.VATIO_WEBHOOK_SECRET ?? "",
     /** Un número y un código fijos, sin WhatsApp, para que Apple y Google revisen la app. Vacíos: no hay. */
     demoPhone: env.APP_DEMO_PHONE ?? "",
     demoCode: env.APP_DEMO_CODE ?? "",

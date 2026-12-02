@@ -6,6 +6,7 @@ import type { Embedder } from "./embed.ts";
 import type { Judge } from "./llm.ts";
 import { pastFeedback, queriesOf, rank, userText } from "./match.ts";
 import { jobLink } from "./feedback.ts";
+import { newAppLink } from "./links.ts";
 import { PORTALS, markSent, pendingJobs, salaryLine } from "./notify.ts";
 import { COUNTRIES, ENABLED_COUNTRIES, JOB_KINDS, publishedAgo, countryOf, countryOfPhone, normalize, normalizePhone, regionOf, type Country, type JobKind, type Modality, type ModalityRegions } from "./text.ts";
 
@@ -332,8 +333,18 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       // Las sesiones de la app y su código: borrar los datos también la cierra en todos sus dispositivos.
       db.prepare("DELETE FROM app_sessions WHERE phone = ?").run(p.phone);
       db.prepare("DELETE FROM login_codes WHERE phone = ?").run(p.phone);
+      db.prepare("DELETE FROM app_links WHERE phone = ?").run(p.phone);
       const res = db.prepare("DELETE FROM users WHERE phone = ?").run(p.phone);
       return { borrado: res.changes > 0 };
+    },
+
+    /**
+     * El link para entrar a la app como esta persona, sin escribir su número: Chamba lo manda por WhatsApp. Sirve una
+     * vez y por una semana; si no tiene la app, la página del link la lleva a la tienda.
+     */
+    async link_app(input: unknown) {
+      const p = z.object({ phone: Phone }).parse(input);
+      return newAppLink(db, p.phone);
     },
   };
 }

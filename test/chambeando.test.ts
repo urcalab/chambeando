@@ -30,6 +30,8 @@ import { empleospublicos, fichaUrl, isClosed, jornadaOf, salaryOf as epSalary, s
 import type { NewJob } from "../src/sources/types.ts";
 import type { JobKind, Modality } from "../src/text.ts";
 import { createTools } from "../src/tools.ts";
+import { vatioIdentify } from "../src/app.ts";
+import { apnsSender, routedPush } from "../src/push.ts";
 import { countryOfPhone, decodeEntities, jobKind, localNow, modalityOf, normalizePhone, publishedAgo, regionKey, regionOf } from "../src/text.ts";
 
 test("regionKey reconoce los formatos de los dos portales", () => {
@@ -1946,4 +1948,146 @@ test("avisos por push a quien tiene la app; sin la app, WhatsApp, o nada si What
   assert.equal(tomorrow.push, 1);
   assert.equal(pushed.at(-1)!.titulo, "Encontré un aviso nuevo para ti");
   assert.equal(pushed.at(-1)!.texto, "Contador e");
+});
+
+test("app: entra con el link de un solo uso que Chamba manda por WhatsApp", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const db = openDb(":memory:");
+  const identityKey = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const server = createApp(db, fakeEmbed, "k", null, "", {}, { identityKey, demo: { phone: "+56900000001", code: "424242" } }).listen(0);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+  try {
+    const phone = "+56911223344";
+    // La herramienta de Chamba (con la clave del backend) da el link; la app lo canjea, pegado entero o solo el token.
+    const made = await post("/tools/link_app", { phone: "+56 9 1122 3344" }, { authorization: "Bearer k" });
+    assert.equal(made.status, 200);
+    const { link, vence } = await made.json();
+    assert.match(link, /^https:\/\/holachamba\.com\/a\/[\w-]{24}$/);
+    assert.ok(Date.parse(vence) > Date.now() + 6 * 86_400_000);
+    assert.equal(db.prepare("SELECT 1 FROM app_links WHERE token_hash = ?").get(link.split("/a/")[1]), undefined); // guarda el hash
+    const ok = await post("/app/canjear", { token: ` ${link} ` });
+    assert.equal(ok.status, 200);
+    const me = await ok.json();
+    assert.equal(me.telefono, phone);
+    assert.equal(typeof me.sesion, "string");
+    assert.equal(me.chat.workspace, config.vatio.workspace);
+    const yo = await fetch(`${base}/app/yo`, { headers: { authorization: `Bearer ${me.sesion}` } });
+    assert.equal((await yo.json()).telefono, phone);
+    // Sirve una vez.
+    const again = await post("/app/canjear", { token: link.split("/a/")[1] });
+    assert.equal(again.status, 410);
+    assert.match((await again.json()).error, /Pídele uno nuevo a Chamba/);
+    // Uno vencido o inventado, tampoco.
+    const old = await post("/tools/link_app", { phone }, { authorization: "Bearer k" }).then((r) => r.json());
+    db.prepare("UPDATE app_links SET expires_at = ? WHERE used_at IS NULL").run(new Date(Date.now() - 1000).toISOString());
+    assert.equal((await post("/app/canjear", { token: old.link })).status, 410);
+    assert.equal((await post("/app/canjear", { token: "inventado-123456789012" })).status, 410);
+    // Sin la clave del backend, nadie saca un link para otro número.
+    assert.equal((await post("/tools/link_app", { phone })).status, 401);
+    // El código fijo de la revisión de las tiendas entra como la cuenta de revisión.
+    const review = await post("/app/canjear", { token: "https://holachamba.com/a/424242" });
+    assert.equal((await review.json()).telefono, "+56900000001");
+    // Borrar los datos borra también sus links.
+    await post("/tools/link_app", { phone }, { authorization: "Bearer k" });
+    await post("/tools/borrar_mis_datos", { phone }, { authorization: "Bearer k" });
+    assert.equal(db.prepare("SELECT 1 FROM app_links WHERE phone = ?").get(phone), undefined);
+  } finally {
+    server.close();
+  }
+});
+
+test("Vatio pregunta quién es un número de WhatsApp: la misma identidad que la app, solo con la firma del webhook", async () => {
+  const { createHmac, generateKeyPairSync } = await import("node:crypto");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const identityKey = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const secret = "whsec_prueba";
+  const at = Date.parse("2026-12-01T12:00:00Z");
+  const t = Math.floor(at / 1000);
+  const raw = JSON.stringify({ event: "contact.identify", channel: "whatsapp", phone: "+56911223344", workspace: "chambeando", environment: "live" });
+  const sig = (s: string, ts = t, body = raw) => `t=${ts},v1=${createHmac("sha256", s).update(`${ts}.${body}`).digest("hex")}`;
+
+  const ok = vatioIdentify(raw, `${sig("otro")},${sig(secret)}`, { secret, identityKey, at });
+  assert.equal(ok.status, 200);
+  const claims = JSON.parse(Buffer.from((ok.body as { identity: string }).identity.split(".")[1]!, "base64url").toString());
+  assert.equal(claims.sub, phoneId("+56911223344"));
+  assert.equal(claims.phone_number, "+56911223344");
+  assert.equal(claims.aud, config.vatio.workspace);
+  // Firma mala, vieja, o sin secreto configurado: no se contesta quién es.
+  assert.equal(vatioIdentify(raw, sig("otro"), { secret, identityKey, at }).status, 401);
+  assert.equal(vatioIdentify(raw, sig(secret, t - 600), { secret, identityKey, at }).status, 401);
+  assert.equal(vatioIdentify(raw, undefined, { secret, identityKey, at }).status, 401);
+  assert.equal(vatioIdentify(raw, sig(secret), { secret: "", identityKey, at }).status, 404);
+  const ig = JSON.stringify({ event: "contact.identify", channel: "instagram", phone: "" });
+  assert.equal(vatioIdentify(ig, sig(secret, t, ig), { secret, identityKey, at }).status, 404);
+});
+
+test("push a iOS directo por APNs, y cada dispositivo por el canal de su plataforma", async () => {
+  const { createServer } = await import("node:http2");
+  const { generateKeyPairSync, verify } = await import("node:crypto");
+  const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const seen: Array<{ path: string; topic: string; auth: string; body: string }> = [];
+  const apple = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      seen.push({ path: req.headers[":path"] as string, topic: req.headers["apns-topic"] as string, auth: req.headers.authorization as string, body });
+      const token = (req.headers[":path"] as string).split("/").pop();
+      if (token === "bueno") return res.writeHead(200).end();
+      if (token === "viejo") return res.writeHead(410, { "content-type": "application/json" }).end('{"reason":"Unregistered"}');
+      res.writeHead(500).end("{}");
+    });
+  }).listen(0);
+  const origin = `http://127.0.0.1:${(apple.address() as AddressInfo).port}`;
+  try {
+    const send = apnsSender({
+      keyId: "KEY123",
+      teamId: "37AKWW8NZ2",
+      key: privateKey.export({ type: "pkcs8", format: "pem" }) as string,
+      topic: "com.holachamba.app",
+      hosts: { production: origin, sandbox: origin },
+    });
+    const msg = { titulo: "Encontré un aviso nuevo para ti", texto: "Contador", datos: { pantalla: "avisos" } };
+    assert.equal(await send({ token: "bueno", platform: "ios" }, msg), "ok");
+    assert.equal(await send({ token: "viejo", platform: "ios-sandbox" }, msg), "invalid");
+    await assert.rejects(send({ token: "falla", platform: "ios" }, msg), /APNs 500/);
+    assert.equal(seen[0]!.path, "/3/device/bueno");
+    assert.equal(seen[0]!.topic, "com.holachamba.app");
+    assert.deepEqual(JSON.parse(seen[0]!.body), { aps: { alert: { title: msg.titulo, body: "Contador" }, sound: "default" }, pantalla: "avisos" });
+    // El JWT ES256 del equipo, firmado con la llave .p8, y el mismo en los envíos siguientes.
+    const jwt = seen[0]!.auth.replace(/^bearer /, "");
+    const [h, p, s] = jwt.split(".");
+    assert.deepEqual(JSON.parse(Buffer.from(h!, "base64url").toString()), { alg: "ES256", kid: "KEY123" });
+    assert.equal(JSON.parse(Buffer.from(p!, "base64url").toString()).iss, "37AKWW8NZ2");
+    assert.ok(verify("sha256", Buffer.from(`${h}.${p}`), { key: publicKey, dsaEncoding: "ieee-p1363" }, Buffer.from(s!, "base64url")));
+    assert.equal(seen[1]!.auth, seen[0]!.auth);
+  } finally {
+    apple.close();
+  }
+
+  // Solo con Firebase, un iPhone cuenta como sin app (le llega por WhatsApp) en vez de fallar cada hora.
+  const sent: string[] = [];
+  const android = routedPush({ android: async (d) => (sent.push(d.token), "ok") })!;
+  assert.deepEqual([...android.platforms!], ["android"]);
+  const both = routedPush({ android: async () => "ok", ios: async (d) => (sent.push(`ios:${d.token}`), "ok") })!;
+  assert.equal(await both({ token: "x", platform: "ios-sandbox" }, { titulo: "", texto: "", datos: {} }), "ok");
+  assert.deepEqual(sent, ["ios:x"]);
+  assert.equal(routedPush({}), null);
+
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56933330000";
+  await tools.guardar_preferencias({ phone, resumen: "contador" });
+  await addJob(db, { id: "z", title: "Contador z" });
+  db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'z', 1, 'pending', ?) ON CONFLICT DO NOTHING").run(phone, now());
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at, push_token, platform) VALUES ('h', ?, ?, ?, 'tok-ios', 'ios')").run(phone, now(), now());
+  const texts: string[] = [];
+  const r = await notifyAll(db, async (m) => (texts.push(m.to), { status: 202, mode: "text", id: 1 }), {
+    at: new Date("2026-11-23T15:00:00Z"), push: android, whatsapp: true, replied: async () => false,
+  });
+  assert.equal(r.push, 0);
+  assert.equal(r.failed, 0);
+  assert.deepEqual(texts, [phone]);
 });

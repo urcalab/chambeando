@@ -1,3 +1,5 @@
+import { ENTRAR_HTML } from "./entrar.js";
+
 // Sirve site/ y, en la portada, adapta lo que depende del país del visitante (request.cf.country,
 // que Cloudflare resuelve por IP): el país primero en la tabla de fuentes, la ciudad del chat de ejemplo
 // y el precio de Chamba Pro. La URL es la misma para todos.
@@ -69,6 +71,30 @@ export function invitation(pathname) {
   return `${HOME}/?${utm}`;
 }
 
+/**
+ * Los links para entrar a la app (holachamba.com/a/<token>, que Chamba manda por WhatsApp) abren la app si está
+ * instalada: iOS lo comprueba en apple-app-site-association y Android en assetlinks.json. Android verifica el
+ * certificado con que está firmada la app instalada: la llave de subida de Urcalab y la que Google Play usa para
+ * firmar lo que distribuye.
+ */
+export const IOS_APP_ID = "37AKWW8NZ2.com.holachamba.app";
+export const ANDROID_PACKAGE = "com.holachamba.app";
+export const ANDROID_CERTS = [
+  // La llave de subida de Urcalab (urcalab-upload.jks).
+  "94:AE:90:58:57:3E:C2:A5:A9:EA:E0:DB:7E:72:4D:E9:58:80:ED:E6:86:0E:50:71:06:7A:AD:B6:02:6F:0C:B7",
+];
+
+/** Los archivos de /.well-known que piden iOS y Android para abrir los links en la app; null si es otra ruta. */
+export function wellKnown(pathname) {
+  if (pathname === "/.well-known/apple-app-site-association") {
+    return { applinks: { details: [{ appIDs: [IOS_APP_ID], components: [{ "/": "/a/*", comment: "Entrar a la app con el link de Chamba" }] }] } };
+  }
+  if (pathname === "/.well-known/assetlinks.json") {
+    return [{ relation: ["delegate_permission/common.handle_all_urls"], target: { namespace: "android_app", package_name: ANDROID_PACKAGE, sha256_cert_fingerprints: ANDROID_CERTS } }];
+  }
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -77,6 +103,13 @@ export default {
     const invite = invitation(pathname);
     if (invite) return Response.redirect(invite, 302);
     if (url.origin !== HOME) return Response.redirect(HOME + pathname + url.search, 301);
+    const known = wellKnown(pathname);
+    if (known) return Response.json(known, { headers: { "cache-control": "public, max-age=3600" } });
+    // Sin la app instalada, el link de entrar muestra cómo bajarla (entrar.js). El token va en la ruta: que no quede
+    // en ningún caché.
+    if (/^\/a\/[\w-]{4,64}\/?$/.test(pathname)) {
+      return new Response(ENTRAR_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
     const res = await env.ASSETS.fetch(request);
     const type = res.headers.get("content-type") ?? "";
     if (pathname !== "/" || !res.ok || !type.includes("text/html")) return res;

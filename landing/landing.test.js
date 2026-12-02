@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import worker, { invitation, personalize } from "./src/index.js";
+import worker, { ANDROID_PACKAGE, IOS_APP_ID, invitation, personalize } from "./src/index.js";
 
 const html = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const order = (h) => [...h.matchAll(/<tr data-country="(\w+)">/g)].map((m) => m[1]);
@@ -179,4 +179,28 @@ test("las invitaciones de la app llevan a la portada con UTM y el ref de quien c
   const res = await worker.fetch(new Request("https://holachamba.com/i/ab12cd34"), { ASSETS: { fetch: () => assert.fail("no va a los archivos") } });
   assert.equal(res.status, 302);
   assert.equal(res.headers.get("location"), target);
+});
+
+test("el link para entrar a la app: la abre si está instalada, y si no, muestra cómo bajarla sin guardar el token", async () => {
+  const assets = { ASSETS: { fetch: () => assert.fail("no va a los archivos") } };
+  const aasa = await worker.fetch(new Request("https://holachamba.com/.well-known/apple-app-site-association"), assets);
+  assert.equal(aasa.headers.get("content-type"), "application/json");
+  const details = (await aasa.json()).applinks.details;
+  assert.deepEqual(details[0].appIDs, [IOS_APP_ID]);
+  assert.equal(details[0].components[0]["/"], "/a/*");
+  const links = await (await worker.fetch(new Request("https://holachamba.com/.well-known/assetlinks.json"), assets)).json();
+  assert.equal(links[0].target.package_name, ANDROID_PACKAGE);
+  for (const cert of links[0].target.sha256_cert_fingerprints) assert.match(cert, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
+
+  const page = await worker.fetch(new Request("https://holachamba.com/a/AbC123_-xyz"), assets);
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.get("cache-control"), "no-store");
+  const html = await page.text();
+  assert.match(html, /apps\.apple\.com\/app\/id6841686265/);
+  assert.match(html, /details\?id=com\.holachamba\.app/);
+  assert.match(html, /<meta name="referrer" content="no-referrer">/);
+  assert.doesNotMatch(html, /umami/); // la analítica no ve el token
+  // Otra ruta bajo /a/ no es un link.
+  const other = await worker.fetch(new Request("https://holachamba.com/a/<script>"), { ASSETS: { fetch: async () => new Response("no está", { status: 404 }) } });
+  assert.equal(other.status, 404);
 });
