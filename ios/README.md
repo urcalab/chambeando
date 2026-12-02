@@ -4,10 +4,13 @@ La app nativa de Hola Chamba en SwiftUI (iOS 16+). Reemplaza a la de Flutter (`a
 `com.holachamba.app`, "Chamba", equipo Wolf Technology Spa (`37AKWW8NZ2`). La única dependencia es el
 [SDK de Vatio para iOS](https://github.com/vatio-ai/ios) (0.5.0, por Swift Package Manager).
 
-Se entra solo con el link que Chamba manda por WhatsApp (`https://holachamba.com/a/<token>`), que abre la app como
-Universal Link y se canjea en `POST /app/canjear`. "Tengo un link" en la bienvenida acepta el link o el token pegado a
-mano (para quien instaló después de recibirlo, y para la revisión de Apple). Las notificaciones llegan por APNs directo,
-sin Firebase: el token va a `POST /app/push` como `ios` (Release) o `ios-sandbox` (Debug).
+Quien es nuevo toca Empezar y habla con Chamba sin escribir nada: `POST /app/empezar` le da una clave propia, sin
+número, con el país del teléfono (`Locale.current.region`). Quien ya habla con Chamba por WhatsApp entra con su
+búsqueda con el link que le manda (`https://holachamba.com/a/<token>`), que abre la app como Universal Link y se canjea
+en `POST /app/canjear`; si instaló después de recibirlo, la página del link lo copia antes de ir al App Store y en la
+bienvenida se pega con el botón de pegar del sistema, que no pide permiso. Cerrar sesión solo aparece con número: sin
+él, salir es borrar. Las notificaciones llegan por APNs directo, sin Firebase: el token va a `POST /app/push` como `ios`
+(Release) o `ios-sandbox` (Debug).
 
 | Archivo | Qué es |
 |---|---|

@@ -150,7 +150,8 @@ fun Ficha(estado: Estado) {
             }
             Spacer(Modifier.height(16.dp))
             Grupo {
-                Fila(R.drawable.ic_logout, "Cerrar sesión", yo?.telefono) { estado.enFondo { estado.salir() } }
+                // Sin número no hay cómo volver a entrar: solo queda borrar los datos.
+                yo?.telefono?.let { Fila(R.drawable.ic_logout, "Cerrar sesión", it) { estado.enFondo { estado.salir() } } }
                 Fila(R.drawable.ic_delete, "Borrar mis datos", color = MaterialTheme.colorScheme.error) { borrar = true }
             }
         }

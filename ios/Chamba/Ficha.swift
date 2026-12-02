@@ -53,8 +53,11 @@ struct Ficha: View {
                 }
             }
             Section {
-                Button { saliendo = true } label: {
-                    fila("Cerrar sesión", estado.yo?.telefono, icono: "rectangle.portrait.and.arrow.right")
+                // Sin número no hay cómo volver a entrar: solo queda borrar los datos.
+                if let telefono = estado.yo?.telefono {
+                    Button { saliendo = true } label: {
+                        fila("Cerrar sesión", telefono, icono: "rectangle.portrait.and.arrow.right")
+                    }
                 }
                 Button(role: .destructive) { borrando = true } label: {
                     Label("Borrar mis datos", systemImage: "trash")

@@ -52,14 +52,25 @@ final class Estado: ObservableObject {
         refresco = nil
     }
 
-    /// Entra con el token del link que Chamba manda por WhatsApp. Si había otra sesión, la reemplaza.
+    /// Alguien nuevo empieza a hablar con Chamba sin escribir nada: una sesión sin número, con el país que dice su
+    /// teléfono (si no es uno de Latinoamérica, Chamba le pregunta dónde busca).
+    func empezar() async {
+        await entrar("/app/empezar", ["pais": Locale.current.region?.identifier ?? ""])
+    }
+
+    /// Entra con el token del link que Chamba manda por WhatsApp, con la búsqueda que ya tenía. Si había otra sesión, la
+    /// reemplaza; si era una sin número, el backend la borra.
     func canjear(_ token: String) async {
+        await entrar("/app/canjear", ["token": token])
+    }
+
+    private func entrar(_ ruta: String, _ cuerpo: [String: Any]) async {
         guard !entrando else { return }
         entrando = true
         defer { entrando = false }
         do {
             struct Entrada: Decodable { let sesion: String }
-            let datos = try await Api().enviar("POST", "/app/canjear", ["token": token])
+            let datos = try await Api(sesion: sesion).enviar("POST", ruta, cuerpo)
             let sesion = try Api.decodificar(Entrada.self, datos).sesion
             let yo = try Api.decodificar(Yo.self, datos)
             olvidar()

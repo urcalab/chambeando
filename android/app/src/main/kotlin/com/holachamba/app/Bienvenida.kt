@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -53,22 +52,36 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** Chamba contesta este mensaje con el link para entrar a la app. */
-private const val WHATSAPP = "https://wa.me/56945765514?text=Hola%20Chamba%2C%20quiero%20entrar%20a%20la%20app"
-
 /**
- * Sin sesión. Se entra solo con el link que manda Chamba por WhatsApp: el botón abre WhatsApp con el mensaje escrito,
- * y "Tengo un link" sirve para quien instaló desde la tienda después de recibirlo (y para los revisores de las tiendas).
+ * Sin sesión. Quien es nuevo toca Empezar y habla con Chamba de inmediato, sin escribir nada. Quien ya le habla por
+ * WhatsApp toca el link que Chamba le mandó: abre la app, o la tienda, que lo trae de vuelta (Install Referrer), y entra
+ * con su búsqueda. "Tengo un link" es para pegarlo si no.
  */
 @Composable
 fun Bienvenida(estado: Estado) {
-    val abrir = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var conLink by rememberSaveable { mutableStateOf(false) }
     var link by rememberSaveable { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var ocupado by remember { mutableStateOf(false) }
     val campo = remember { FocusRequester() }
+
+    var empezando by remember { mutableStateOf(false) }
+    var errorInicio by remember { mutableStateOf<String?>(null) }
+
+    fun empezar() {
+        scope.launch {
+            empezando = true
+            errorInicio = null
+            try {
+                estado.empezar()
+            } catch (e: ApiError) {
+                errorInicio = e.message
+            } finally {
+                empezando = false
+            }
+        }
+    }
 
     fun canjear() {
         val token = tokenDe(link)
@@ -116,14 +129,23 @@ fun Bienvenida(estado: Estado) {
                     )
                     Spacer(Modifier.height(32.dp))
                     Button(
-                        onClick = { abrir.openUri(WHATSAPP) },
+                        onClick = ::empezar,
+                        enabled = !empezando && !ocupado && !estado.entrando,
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                     ) {
-                        Text("Entrar con WhatsApp", style = MaterialTheme.typography.titleMedium)
+                        if (empezando) {
+                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                        } else {
+                            Text("Empezar", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+                    errorInicio?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Chamba te manda un link por WhatsApp. Tócalo y entras.",
+                        "¿Ya hablas con Chamba por WhatsApp? Toca el link que te mandó y entras con tu búsqueda.",
                         Modifier.fillMaxWidth(),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -180,11 +202,11 @@ private fun Terminos(modifier: Modifier = Modifier) {
     val link = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
     Text(
         buildAnnotatedString {
-            append("Al entrar aceptas los ")
+            append("Al empezar aceptas los ")
             withLink(LinkAnnotation.Url("https://holachamba.com/terminos", link)) {
                 append("términos y la política de privacidad")
             }
-            append(". Solo guardamos tu número y lo que le cuentas a Chamba sobre el trabajo que buscas.")
+            append(". Guardamos lo que le cuentas a Chamba sobre el trabajo que buscas, y tu número si entras con tu link de WhatsApp.")
         },
         modifier,
         style = MaterialTheme.typography.bodySmall,

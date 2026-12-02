@@ -5,6 +5,7 @@ import ai.vatio.VatioChat
 import ai.vatio.VatioException
 import android.content.Context
 import android.os.SystemClock
+import android.telephony.TelephonyManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import okhttp3.OkHttpClient
 import org.json.JSONObject
 import java.time.Duration
 import java.time.Instant
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
@@ -35,7 +37,8 @@ fun JSONObject.texto(clave: String): String? = if (isNull(clave)) null else optS
 
 /** La persona según GET /app/yo: su perfil (null si todavía no le cuenta a Chamba qué busca) y el token del chat. */
 class Yo(val json: JSONObject) {
-    val telefono get() = json.texto("telefono").orEmpty()
+    /** Null para quien empezó en la app sin número. */
+    val telefono get() = json.texto("telefono")
     val perfil: JSONObject? get() = json.optJSONObject("perfil")
     /** Null sin perfil: no hay búsqueda que pausar. */
     val avisosActivos: Boolean? get() = if (json.isNull("avisos_activos")) null else json.optBoolean("avisos_activos")
@@ -165,9 +168,29 @@ class Estado(private val app: Context) {
         registrarPush()
     }
 
-    /** Entra con el token del link que manda Chamba por WhatsApp. Si había otra sesión, la reemplaza. */
+    /**
+     * Alguien nuevo empieza a hablar con Chamba sin escribir nada: una sesión sin número, con el país de su SIM (o de la
+     * red, o del idioma del teléfono). Si no es uno de Latinoamérica, Chamba le pregunta dónde busca.
+     */
+    suspend fun empezar() {
+        abrirSesion(api.post("/app/empezar", JSONObject().put("pais", pais()), conSesion = false))
+    }
+
+    /**
+     * Entra con el token del link que manda Chamba por WhatsApp, con la búsqueda que ya tenía. Si había otra sesión, la
+     * reemplaza; si era una sin número, el backend la borra.
+     */
     suspend fun canjear(token: String) {
-        val r = api.post("/app/canjear", JSONObject().put("token", token), conSesion = false)
+        abrirSesion(api.post("/app/canjear", JSONObject().put("token", token)))
+    }
+
+    private fun pais(): String {
+        val tel = app.getSystemService(TelephonyManager::class.java)
+        return listOf(tel?.simCountryIso, tel?.networkCountryIso, Locale.getDefault().country)
+            .firstOrNull { !it.isNullOrBlank() }.orEmpty().uppercase()
+    }
+
+    private fun abrirSesion(r: JSONObject) {
         val nueva = r.texto("sesion") ?: throw ApiError(500, "Algo falló. Inténtalo de nuevo en un rato.")
         cerrarChat()
         pila.clear()

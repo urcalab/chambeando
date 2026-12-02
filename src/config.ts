@@ -70,7 +70,7 @@ export const config = {
     vatioWebhookSecret: env.VATIO_WEBHOOK_SECRET ?? "",
     /**
      * La cuenta de revisión de Apple y Google: su número y un código fijo que sirve como su link para entrar (se pega en
-     * "Tengo un link"), sin WhatsApp. Vacíos: no hay.
+     * la bienvenida), sin WhatsApp. Vacíos: no hay.
      */
     demoPhone: env.APP_DEMO_PHONE ?? "",
     demoCode: env.APP_DEMO_CODE ?? "",

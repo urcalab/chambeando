@@ -1,7 +1,7 @@
 # Chamba para Android
 
 La app nativa de Hola Chamba en Android: Kotlin, Jetpack Compose y Material 3, con la letra del sistema. Reemplaza a
-la de Flutter (`app/`) con la misma identidad: `com.holachamba.app`, "Chamba", versión 1.0 (versionCode 3).
+la de Flutter (`app/`) con la misma identidad: `com.holachamba.app`, "Chamba", versión 1.1 (versionCode 5).
 
 Dependencias, nada más: el [SDK de Vatio para Android](https://github.com/vatio-ai/android) (JitPack), Compose
 (material3, activity-compose, lifecycle-runtime-compose), `firebase-messaging` (sin el plugin de google-services) y
@@ -10,8 +10,9 @@ Material Symbols copiados como vectores en `res/drawable`.
 
 ## Pantallas (`app/src/main/kotlin/com/holachamba/app/`)
 
-- `Bienvenida.kt`: sin sesión. "Entrar con WhatsApp" abre WhatsApp con un mensaje para Chamba, que contesta con el link
-  para entrar. "Tengo un link" deja pegarlo (para quien instaló desde la tienda y para los revisores).
+- `Bienvenida.kt`: sin sesión. "Empezar" abre el chat con Chamba sin escribir nada (`POST /app/empezar`: una clave
+  propia, sin número, con el país de la SIM o del teléfono). Quien ya habla con Chamba por WhatsApp entra con su
+  búsqueda con el link que le manda; "Tengo un link" deja pegarlo. Sin número no hay cerrar sesión: salir es borrar.
 - `MainActivity.kt`: abre el link `https://holachamba.com/a/<token>` (App Link) y las notificaciones; el
   chat queda abajo y la ficha, el historial y tu búsqueda se abren encima.
 - `Chat.kt` y `Redactor.kt`: la conversación con Chamba (Vatio). El + manda fotos (selector de fotos de Android, sin

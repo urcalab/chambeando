@@ -1,14 +1,10 @@
 import SwiftUI
 
-/// La bienvenida, sin sesión. Para entrar se le escribe a Chamba por WhatsApp y Chamba contesta con un link que abre la
-/// app. "Tengo un link" sirve para quien instaló la app después de recibirlo, y para la revisión de las tiendas.
+/// La bienvenida, sin sesión. Quien es nuevo toca Empezar y habla con Chamba de inmediato, sin escribir nada. Quien ya le
+/// habla por WhatsApp toca el link que Chamba le mandó (abre la app y entra con su búsqueda) o lo pega aquí: la página
+/// del link lo copia antes de llevarlo al App Store, y el botón de pegar del sistema no pide permiso.
 struct Bienvenida: View {
     @EnvironmentObject private var estado: Estado
-    @Environment(\.openURL) private var abrir
-    @State private var pegando = false
-    @State private var link = ""
-
-    private static let whatsapp = URL(string: "https://wa.me/56945765514?text=Hola%20Chamba%2C%20quiero%20entrar%20a%20la%20app")!
 
     var body: some View {
         ScrollView {
@@ -27,15 +23,6 @@ struct Bienvenida: View {
         }
         .safeAreaInset(edge: .bottom) { entrar }
         .background(Color.papel.ignoresSafeArea())
-        .alert("Pega tu link", isPresented: $pegando) {
-            TextField("holachamba.com/a/…", text: $link)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Cancelar", role: .cancel) {}
-            Button("Entrar") { canjear() }
-        } message: {
-            Text("El link para entrar que te mandó Chamba por WhatsApp.")
-        }
     }
 
     private var entrar: some View {
@@ -43,25 +30,25 @@ struct Bienvenida: View {
             if estado.entrando {
                 ProgressView("Entrando…").frame(minHeight: 50)
             } else {
-                Button { abrir(Self.whatsapp) } label: {
-                    Label("Entrar con WhatsApp", systemImage: "message.fill")
+                Button { Task { await estado.empezar() } } label: {
+                    Text("Empezar")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .botonPrincipal()
                 .controlSize(.large)
             }
-            Text("Chamba te manda un link por WhatsApp. Tócalo y entras.")
+            Text("¿Ya hablas con Chamba por WhatsApp? Toca el link que te mandó, o pégalo aquí, y entras con tu búsqueda.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Tengo un link") {
-                link = ""
-                pegando = true
+            PasteButton(payloadType: String.self) { textos in
+                Task { @MainActor in pegar(textos.first ?? "") }
             }
-            .font(.subheadline.weight(.semibold))
+            .buttonBorderShape(.capsule)
+            .labelStyle(.titleAndIcon)
             .disabled(estado.entrando)
-            Text("Al entrar aceptas los [términos y la política de privacidad](https://holachamba.com/terminos). Solo guardamos tu número y lo que le cuentas a Chamba sobre el trabajo que buscas.")
+            Text("Al empezar aceptas los [términos y la política de privacidad](https://holachamba.com/terminos). Guardamos lo que le cuentas a Chamba sobre el trabajo que buscas, y tu número si entras con tu link de WhatsApp.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -72,9 +59,9 @@ struct Bienvenida: View {
         .background(Color.papel)
     }
 
-    private func canjear() {
-        guard let token = tokenDeEntrada(link) else {
-            estado.errorEntrada = "Ese no parece un link de Chamba. Pégalo tal como te llegó por WhatsApp."
+    private func pegar(_ texto: String) {
+        guard let token = tokenDeEntrada(texto) else {
+            estado.errorEntrada = "Lo que copiaste no es un link de Chamba. Copia el link que te mandó por WhatsApp y vuelve a pegarlo."
             return
         }
         Task { await estado.canjear(token) }

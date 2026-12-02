@@ -66,7 +66,8 @@ struct Api {
 struct Yo: Decodable {
     struct Chat: Decodable { let token: String }
 
-    let telefono: String
+    /// nil para quien empezó en la app sin número.
+    let telefono: String?
     let perfil: Perfil?
     let avisosActivos: Bool?
     /// Los avisos que Chamba encontró y la persona todavía no ve en el historial: los marca el maletín.

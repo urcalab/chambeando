@@ -54,9 +54,9 @@ li { margin-bottom: 8px; }
   </div>
 
   <ol id="pasos-ios" hidden>
-    <li>Baja Chamba del App Store.</li>
-    <li>Vuelve a WhatsApp y toca otra vez el link que te mandó Chamba. Se abre la app y entras.</li>
-    <li>¿No se abre? Copia el link, abre Chamba, toca <strong>Tengo un link</strong> y pégalo.</li>
+    <li>Baja Chamba del App Store. Al tocar el botón, tu link queda copiado.</li>
+    <li>Abre Chamba y pega el link: entras con tu búsqueda, sin escribir nada.</li>
+    <li>¿No lo tienes copiado? Vuelve a WhatsApp y toca otra vez el link que te mandó Chamba.</li>
   </ol>
   <ol id="pasos-android" hidden>
     <li>Baja Chamba de Google Play.</li>
@@ -66,7 +66,8 @@ li { margin-bottom: 8px; }
 </main>
 <script>
   // Android: el token viaja por la tienda (Install Referrer) y la app entra sola al abrirse por primera vez.
-  // iPhone no tiene eso: se vuelve a tocar el link, o se pega en la app.
+  // iPhone no tiene eso: el botón del App Store copia el link antes de ir a la tienda, y en la app se pega (o se
+  // vuelve a tocar el link).
   const token = location.pathname.split("/a/")[1]?.replace(/\/$/, "") ?? "";
   const ua = navigator.userAgent;
   const isAndroid = /Android/i.test(ua);
@@ -76,6 +77,12 @@ li { margin-bottom: 8px; }
   if (isAndroid) document.getElementById("ios").hidden = true;
   if (isIos) play.hidden = true;
   document.getElementById(isAndroid ? "pasos-android" : "pasos-ios").hidden = false;
+  const appStore = document.getElementById("ios");
+  appStore.addEventListener("click", async (event) => {
+    event.preventDefault();
+    try { await navigator.clipboard.writeText(location.href); } catch {}
+    location.href = appStore.href;
+  });
   const copiar = document.getElementById("copiar");
   copiar.addEventListener("click", async () => {
     try {
