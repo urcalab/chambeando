@@ -231,15 +231,24 @@ private fun Saludo(chat: VatioChat, estado: Estado, relleno: PaddingValues) {
     }
 }
 
-/** Una burbuja: las propias a la derecha, las de Chamba a la izquierda, con la punta hacia quien habla. */
+/**
+ * Una burbuja: las propias a la derecha, las de Chamba a la izquierda, con la punta hacia quien habla. Si un mensaje se
+ * ve en varias burbujas, solo la última lleva la punta.
+ */
 @Composable
-private fun Burbuja(mia: Boolean, pendiente: Boolean = false, conFoto: Boolean = false, contenido: @Composable ColumnScope.() -> Unit) {
+private fun Burbuja(
+    mia: Boolean,
+    pendiente: Boolean = false,
+    conFoto: Boolean = false,
+    punta: Boolean = true,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
     val colores = MaterialTheme.colorScheme
     val forma = RoundedCornerShape(
         topStart = 16.dp,
         topEnd = 16.dp,
-        bottomStart = if (mia) 16.dp else 4.dp,
-        bottomEnd = if (mia) 4.dp else 16.dp,
+        bottomStart = if (mia || !punta) 16.dp else 4.dp,
+        bottomEnd = if (mia && punta) 4.dp else 16.dp,
     )
     Box(Modifier.fillMaxWidth(), contentAlignment = if (mia) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
@@ -267,6 +276,10 @@ private fun TextoBurbuja(texto: String) {
 /**
  * Un mensaje. Con adjuntos, el contenido puede ser solo un rótulo ("Image", "Audio"): se dibuja el adjunto en su lugar.
  * Una nota de voz pasa a tener su transcripción, que va debajo. Los links que Chamba manda como botones van al pie.
+ *
+ * Las respuestas de Chamba se ven como varias burbujas seguidas, una por párrafo, como cuando alguien escribe varios
+ * mensajes en WhatsApp: en la app no cuesta, y por WhatsApp siguen saliendo como uno solo (lo que se paga es cada
+ * mensaje que sale por WhatsApp). Los adjuntos van en la primera burbuja y los botones en la última.
  */
 @Composable
 private fun Mensaje(m: VatioMessage) {
@@ -277,19 +290,34 @@ private fun Mensaje(m: VatioMessage) {
         botones.isNotEmpty() -> m.textWithoutButtons
         else -> m.content
     }
-    Burbuja(m.isFromVisitor, m.isPending, m.attachments.any { it.kind == VatioAttachment.Kind.IMAGE }) {
-        for (a in m.attachments) Adjunto(a)
-        if (texto.isNotBlank()) {
-            TextoBurbuja(texto)
-        } else if (m.attachments.isEmpty()) {
-            Text("Archivo", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        for (b in botones) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            TextButton(onClick = { abrir.openUri(b.url) }, Modifier.fillMaxWidth()) { Text(b.title) }
+    val partes = remember(texto, m.isFromVisitor) { if (m.isFromVisitor) listOf(texto) else parrafos(texto) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        partes.forEachIndexed { i, parte ->
+            val adjuntos = if (i == 0) m.attachments else emptyList()
+            val ultima = i == partes.lastIndex
+            Burbuja(m.isFromVisitor, m.isPending, adjuntos.any { it.kind == VatioAttachment.Kind.IMAGE }, punta = ultima) {
+                for (a in adjuntos) Adjunto(a)
+                if (parte.isNotBlank()) {
+                    TextoBurbuja(parte)
+                } else if (adjuntos.isEmpty()) {
+                    Text("Archivo", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (ultima) {
+                    for (b in botones) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        TextButton(onClick = { abrir.openUri(b.url) }, Modifier.fillMaxWidth()) { Text(b.title) }
+                    }
+                }
+            }
         }
     }
 }
+
+private val lineaEnBlanco = Regex("""\n\s*\n""")
+
+/** Los párrafos de un texto, separados por una línea en blanco. Sin ninguno, el texto tal cual. */
+private fun parrafos(texto: String): List<String> =
+    texto.split(lineaEnBlanco).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(texto) }
 
 /** Una foto, una nota de voz o un documento dentro de una burbuja. */
 @Composable
