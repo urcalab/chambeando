@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
-  Carrusel de Instagram "Cómo funciona" (diciembre de 2026), para la gente que busca trabajo: 9 láminas de 1080x1350,
+  Carrusel de Instagram "Cómo funciona" (diciembre de 2026), para la gente que busca trabajo: 9 láminas de 1080x1350
+  en fondo claro, con el amarillo solo para destacar (de fondo es muy chillón),
   el 4:5 que es lo más alto que acepta el feed. La grilla del perfil muestra la portada recortada al centro en 3:4, así
   que nada importante va pegado a los costados.
   Abierto en el navegador muestra todas las láminas una debajo de otra; con #3 al final de la URL muestra solo la
@@ -23,18 +24,13 @@ body.una .slide { display: none; margin: 0; }
 body.una .slide.on { display: flex; }
 
 .slide { width: 1080px; height: 1350px; margin: 0 auto 40px; position: relative; overflow: hidden; display: flex; flex-direction: column;
-         padding: 76px 88px 70px; background: var(--paper); color: var(--ink); --sub: var(--muted); }
-.slide.amarilla { background: var(--marker); --sub: #4d4a2a; }
-.portada .chat { margin: auto 10px 0; transform: rotate(-1.6deg); box-shadow: 0 40px 70px -36px rgb(18 36 31 / 0.55); }
+         padding: 88px 88px 70px; background: var(--paper); color: var(--ink); --sub: var(--muted); }
+.portada .chat { margin: 72px 10px 0; transform: rotate(-1.6deg); box-shadow: 0 40px 70px -36px rgb(18 36 31 / 0.55); }
 .slide.oscura { background: var(--ink); color: #edf3ee; --sub: #a3b3ab; }
 
-/* Arriba la marca y el número de lámina; abajo el sitio y "Desliza". */
-.top { display: flex; justify-content: space-between; align-items: center; }
-.marca { display: flex; align-items: center; gap: 18px; font: 800 36px/1 var(--display); letter-spacing: -0.02em; }
+/* Abajo el sitio y "Desliza". */
 .c { width: 64px; height: 64px; border-radius: 50%; background: var(--marker); color: var(--ink); display: grid; place-items: center;
      font: 800 42px/1 var(--display); padding-bottom: 4px; flex: none; }
-.amarilla .c { background: var(--ink); color: var(--marker); }
-.n { font: 600 28px/1 var(--body); color: var(--sub); }
 .pie { margin-top: auto; padding-top: 40px; display: flex; justify-content: space-between; align-items: baseline; font: 600 30px/1 var(--body); color: var(--sub); }
 .pie b { font: 800 34px/1 var(--display); color: var(--ink); letter-spacing: -0.01em; }
 .pie b span { font-weight: 500; }
@@ -42,19 +38,18 @@ body.una .slide.on { display: flex; }
 .pie .sigue { color: inherit; }
 .pie .sigue::after { content: " →"; }
 
-.cuerpo { margin-top: 56px; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cuerpo { display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }
 .paso { align-self: flex-start; background: var(--ink); color: var(--marker); font: 700 28px/1 var(--body); letter-spacing: 0.06em;
         text-transform: uppercase; padding: 13px 22px 12px; border-radius: 999px; margin-bottom: 26px; }
 h1 { font: 800 128px/0.94 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
 h2 { font: 800 94px/0.97 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
 mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--marker) 94%, transparent 94%); color: var(--ink);
        padding: 0 0.08em; margin: 0 -0.04em; }
-.amarilla mark { background: linear-gradient(transparent 10%, #fff 10%, #fff 94%, transparent 94%); }
 .lede { margin-top: 26px; font: 500 37px/1.36 var(--body); color: var(--sub); text-wrap: pretty; }
 .lede b { color: var(--ink); font-weight: 600; }
 
 /* El chat, como el de la landing. */
-.chat { margin-top: auto; flex: none; background: var(--chat); border: 2px solid var(--line); border-radius: 44px; padding: 26px 28px 32px;
+.chat { margin-top: 64px; flex: none; background: var(--chat); border: 2px solid var(--line); border-radius: 44px; padding: 26px 28px 32px;
         display: flex; flex-direction: column; gap: 14px; box-shadow: 0 34px 60px -34px rgb(18 36 31 / 0.45); }
 .chat-top { display: flex; align-items: center; gap: 16px; padding: 0 6px 20px; margin-bottom: 8px; border-bottom: 2px solid var(--line); }
 .chat-top .c { width: 58px; height: 58px; font-size: 36px; }
@@ -77,10 +72,10 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 .dolor li:last-child { border-bottom: 2px solid #2f4a40; }
 .dolor li::before { content: "✕"; width: 60px; height: 60px; border-radius: 50%; border: 3px solid #4a6b5f; color: #a3b3ab;
                     display: grid; place-items: center; font: 700 30px/1 var(--body); margin-top: -5px; }
-.remate { margin-top: auto; padding: 36px 0 18px; font: 800 88px/0.98 var(--display); letter-spacing: -0.03em; color: var(--marker); text-wrap: balance; }
+.remate { margin-top: 64px; font: 800 88px/0.98 var(--display); letter-spacing: -0.03em; color: var(--marker); text-wrap: balance; }
 
 /* Lámina 4 */
-.filtro { list-style: none; margin-top: auto; display: flex; flex-direction: column; gap: 14px; }
+.filtro { list-style: none; margin-top: 56px; display: flex; flex-direction: column; gap: 14px; }
 .filtro li { display: grid; grid-template-columns: 60px 1fr; gap: 24px; align-items: center; background: #fff; border: 2px solid var(--line);
              border-radius: 28px; padding: 18px 26px; }
 .filtro li b { display: block; font: 700 33px/1.2 var(--body); }
@@ -112,15 +107,14 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 /* Lámina 9 */
 .grande { width: 168px; height: 168px; font-size: 112px; padding-bottom: 10px; }
 .cierre .chat { margin-top: 0; }
-.comparte { margin-top: auto; padding-top: 32px; font: 600 34px/1.35 var(--body); color: var(--sub); text-wrap: balance; }
+.comparte { margin-top: 56px; font: 600 34px/1.35 var(--body); color: var(--sub); text-wrap: balance; }
 </style>
 </head>
 <body>
 
-<section class="slide amarilla portada">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
+<section class="slide portada">
   <div class="cuerpo">
-    <h1>Buscar trabajo no debería ser otro trabajo.</h1>
+    <h1>Buscar trabajo no debería ser <mark>otro trabajo.</mark></h1>
     <p class="lede"><b>Hola Chamba</b> es un agente de IA que revisa los portales de empleo por ti y te avisa por WhatsApp. Gratis.</p>
     <div class="chat">
       <div class="msg out">Busco mi primer trabajo, algo part-time</div>
@@ -131,7 +125,6 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 </section>
 
 <section class="slide oscura">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
   <div class="cuerpo">
     <h2>Buscar trabajo hoy es…</h2>
     <ul class="dolor">
@@ -146,7 +139,6 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 </section>
 
 <section class="slide">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
   <div class="cuerpo">
     <span class="paso">Paso 1</span>
     <h2>Le cuentas qué buscas</h2>
@@ -162,7 +154,6 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 </section>
 
 <section class="slide">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
   <div class="cuerpo">
     <span class="paso">Paso 2</span>
     <h2>Revisa los portales cada hora</h2>
@@ -178,7 +169,6 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 </section>
 
 <section class="slide">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
   <div class="cuerpo">
     <span class="paso">Paso 3</span>
     <h2>Te escribe cuando aparece algo para ti</h2>
@@ -195,7 +185,6 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 </section>
 
 <section class="slide">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
   <div class="cuerpo">
     <span class="paso">Paso 4</span>
     <h2>Si no te sirve, le dices por qué</h2>
@@ -210,13 +199,12 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
   <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
 </section>
 
-<section class="slide amarilla">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
+<section class="slide">
   <div class="cuerpo">
     <p class="pregunta">¿Y si nunca he trabajado?</p>
-    <h2>Para eso está.</h2>
+    <h2><mark>Para eso está.</mark></h2>
     <p class="lede">Le dices que es tu primer trabajo y descarta los avisos que piden años de experiencia. Te manda <b>prácticas, cargos junior y avisos “sin experiencia”.</b></p>
-    <p class="etiqueta" style="margin-top: 52px">Le puedes pedir</p>
+    <p class="etiqueta" style="margin-top: 48px">Le puedes pedir</p>
     <ul class="chips"><li>Primer trabajo</li><li>Práctica</li><li>Part-time</li><li>Jornada completa</li><li>Remoto</li></ul>
     <div class="chat">
       <div class="msg out">Nunca he trabajado, ¿igual me sirve?</div>
@@ -227,7 +215,6 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 </section>
 
 <section class="slide">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
   <div class="cuerpo">
     <h2>Sin letra chica</h2>
     <ul class="reglas">
@@ -241,11 +228,10 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
   <footer class="pie"><b>HolaChamba<span>.com</span></b><span class="sigue">Desliza</span></footer>
 </section>
 
-<section class="slide amarilla cierre">
-  <header class="top"><span class="marca"><span class="c">C</span>Hola Chamba</span><span class="n"></span></header>
+<section class="slide cierre">
   <div class="cuerpo">
     <span class="c grande">C</span>
-    <h1 style="margin-top: 44px">Escríbele a Chamba</h1>
+    <h1 style="margin-top: 44px">Escríbele a <mark>Chamba</mark></h1>
     <p class="lede">Toca el link de la bio y cuéntale qué buscas. Es gratis.</p>
     <div class="chat" style="margin-top: 48px">
       <div class="msg out">Hola Chamba, busco trabajo</div>
@@ -258,7 +244,6 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 
 <script>
 const slides = [...document.querySelectorAll('.slide')];
-slides.forEach((s, i) => { s.querySelector('.n').textContent = `${i + 1}/${slides.length}`; });
 const n = parseInt(location.hash.slice(1), 10);
 if (n) { document.body.classList.add('una'); slides[n - 1].classList.add('on'); }
 </script>
