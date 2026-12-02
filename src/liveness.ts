@@ -110,7 +110,7 @@ export async function checkLiveness(
   const pause = opts.pause ?? sleep;
   const lanes = new Map<string, string[]>();
   for (const key of Object.keys(checks)) lanes.set(operatorOf(key), [...(lanes.get(operatorOf(key)) ?? []), key]);
-  const mark = db.prepare("UPDATE jobs SET checked_at = ? WHERE id = ?");
+  const mark = db.prepare("UPDATE jobs SET checked_at = ?, checked_open = ? WHERE id = ?");
   const report: LivenessReport = {};
   await Promise.all([...lanes].map(async ([lane, keys]) => {
     const due = dueJobs(db, keys, perOperator, at);
@@ -133,7 +133,7 @@ export async function checkLiveness(
         closeJob(db, job.id);
         r.closed++;
       } else if (open === null) r.unknown++;
-      mark.run(at.toISOString(), job.id);
+      mark.run(at.toISOString(), open === null ? null : open ? 1 : 0, job.id);
       r.checked++;
     }
   }));

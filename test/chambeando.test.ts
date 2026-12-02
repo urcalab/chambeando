@@ -1808,11 +1808,12 @@ test("analytics: cifras públicas por país, por día de publicación, sin dupli
 test("analytics: por portal, los vigentes, los nuevos al día, cuántos dicen el sueldo o no piden experiencia y cuántos estaban cerrados al revisar", async () => {
   const db = openDb(":memory:");
   const at = new Date("2026-11-30T15:00:00Z");
-  type Opts = { country?: "CL" | "MX" | "AR"; seen?: string; salary?: number; facts?: object | string; checked?: string; closed?: boolean };
+  type Opts = { country?: "CL" | "MX" | "AR"; seen?: string; salary?: number; facts?: object | string; checked?: string; closed?: boolean; unknown?: boolean };
   const job = async (id: string, source: string, o: Opts = {}) => {
     await addJob(db, { id, title: `Aviso ${id}`, country: o.country ?? "CL" }, o.seen ?? "2026-11-25T12:00:00Z");
     const facts = o.facts === undefined ? null : typeof o.facts === "string" ? o.facts : JSON.stringify(o.facts);
-    db.prepare("UPDATE jobs SET source = ?, salary = ?, facts = ?, checked_at = ? WHERE id = ?").run(source, o.salary ?? null, facts, o.checked ?? null, id);
+    const answer = !o.checked || o.unknown ? null : o.closed ? 0 : 1;
+    db.prepare("UPDATE jobs SET source = ?, salary = ?, facts = ?, checked_at = ?, checked_open = ? WHERE id = ?").run(source, o.salary ?? null, facts, o.checked ?? null, answer, id);
     if (o.closed) db.prepare("UPDATE jobs SET embedding = NULL WHERE id = ?").run(id);
   };
   // Trabajando, leído desde el 25: 40 avisos ese día, 5 días contados de los últimos 7.
@@ -1821,8 +1822,10 @@ test("analytics: por portal, los vigentes, los nuevos al día, cuántos dicen el
       salary: i < 10 ? 500_000 : undefined, // 10 con sueldo del portal
       // 20 leídos por el modelo: 5 sin experiencia, y 5 con un sueldo que solo dice la descripción
       facts: i >= 10 && i < 30 ? { experience: i < 15 ? 0 : 2, salary: i < 15 ? 600_000 : null } : i === 30 ? "{roto" : undefined,
-      checked: i < 20 || (i >= 35 && i < 38) ? "2026-11-29T10:00:00Z" : i === 38 ? "2026-11-01T10:00:00Z" : undefined,
-      closed: i >= 35 && i < 38, // 3 cerrados de 23 revisados en la semana; el revisado hace un mes no cuenta
+      checked: i < 20 || (i >= 35 && i < 38) || i === 39 ? "2026-11-29T10:00:00Z" : i === 38 ? "2026-11-01T10:00:00Z" : undefined,
+      // 3 cerrados de 23 revisados en la semana. No cuentan el revisado hace un mes ni uno del que el portal no respondió claro.
+      closed: i >= 35 && i < 38,
+      unknown: i === 39,
     });
   }
   for (const id of ["g1", "g2", "g3"]) await job(id, "getonboard", { seen: "2026-11-10T12:00:00Z" });
@@ -2393,6 +2396,8 @@ test("la corrida revisa primero lo que está por mandarse, cierra lo que se cerr
   assert.equal(db.prepare("SELECT 1 FROM deliveries WHERE job_id = 'trabajando:2'").get(), undefined);
   const checkedAt = (id: string) => (db.prepare("SELECT checked_at FROM jobs WHERE id = ?").get(id) as { checked_at: string | null }).checked_at;
   assert.equal(checkedAt("trabajando:1"), at.toISOString());
+  const answer = (id: string) => (db.prepare("SELECT checked_open FROM jobs WHERE id = ?").get(id) as { checked_open: number | null }).checked_open;
+  assert.deepEqual(["trabajando:1", "trabajando:2", "trabajando:3"].map(answer), [1, 0, null]);
   assert.equal(checkedAt("computrabajo-cl:A"), null);
 
   // Revisado, no se vuelve a preguntar hasta que pasan las horas de un pendiente (o los días de uno que no lo es). Para

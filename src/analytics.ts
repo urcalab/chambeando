@@ -47,8 +47,9 @@ export type PortalStats = {
   /** De los vigentes que el modelo ya leyó, los que dicen que no piden experiencia. */
   no_experience: number | null;
   /**
-   * Avisos que se le preguntaron al portal en los últimos `PORTAL_DAYS` días (liveness.ts), y de esos los que ya se
-   * habían cerrado. Get on Board y Empleos Públicos no se preguntan: se leen enteros cada hora.
+   * Avisos que se le preguntaron al portal en los últimos `PORTAL_DAYS` días (liveness.ts) y respondió si seguían
+   * publicados, y de esos los que ya se habían cerrado. Get on Board y Empleos Públicos no se preguntan: se leen
+   * enteros cada hora.
    */
   checked: number;
   closed: number | null;
@@ -116,10 +117,12 @@ function portalStats(
     ).all() as Array<{ source: string; country: string; open: number; salary: number; read: number; no_experience: number }>)
       .map((r) => [key(r), r]),
   );
-  // Revisado y sin vector: el portal dijo que se cerró (un aviso se revisa solo mientras se ofrece).
+  // Solo las revisiones en que el portal respondió claro: si una revisión que no supo contara como abierta, un portal
+  // que cambió su página saldría con 0% de cerrados.
   const checks = new Map(
     (db.prepare(
-      "SELECT source, country, COUNT(*) AS checked, SUM(embedding IS NULL) AS closed FROM jobs WHERE checked_at >= ? GROUP BY 1, 2",
+      `SELECT source, country, COUNT(*) AS checked, SUM(checked_open = 0) AS closed FROM jobs
+       WHERE checked_at >= ? AND checked_open IS NOT NULL GROUP BY 1, 2`,
     ).all(new Date(at.getTime() - PORTAL_DAYS * DAY).toISOString()) as Array<{ source: string; country: string; checked: number; closed: number }>)
       .map((r) => [key(r), r]),
   );
