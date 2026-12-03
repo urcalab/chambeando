@@ -20,6 +20,8 @@ export const config = {
     template: env.VATIO_TEMPLATE ?? "nuevos_avisos_v2",
     /** La plantilla que invita a bajar la app con el link para entrar (`APP_INVITES`): un parámetro y un botón con el link. */
     inviteTemplate: env.VATIO_INVITE_TEMPLATE ?? "avisos_en_la_app",
+    /** La que avisa una vez a todos que Chamba ahora está solo en la app (`APP_ONLY`): sin parámetros y un botón con el link. */
+    moveTemplate: env.VATIO_MOVE_TEMPLATE ?? "chamba_en_la_app",
     /** La plantilla que avisa que la búsqueda quedó en pausa porque no respondía. Sin parámetros. */
     pauseTemplate: env.VATIO_PAUSE_TEMPLATE ?? "busqueda_en_pausa",
     /** La que avisa que la búsqueda quedó en la lista de espera porque su país se cerró. Un parámetro: el país. */
@@ -85,7 +87,15 @@ export const config = {
    * le manda el link para bajarla y entrar con su búsqueda ya cargada, y sus avisos lo esperan en la app (ver inviteTo
    * en notify.ts). Manda sobre WHATSAPP_ALERTS.
    */
-  appInvites: env.APP_INVITES === "true",
+  appInvites: env.APP_INVITES === "true" || env.APP_ONLY === "true",
+  /**
+   * Chamba solo en la app (APP_ONLY=true), desde que las dos apps están en las tiendas: por WhatsApp ya no busca, no
+   * guarda nada ni manda avisos. Cada herramienta que el agente usa en una conversación de WhatsApp responde
+   * `solo_app` con el link para entrar a la app con la búsqueda cargada, y el agente le manda solo eso (ver
+   * `appOnlyReply` en tools.ts). Borrar los datos sigue funcionando. Incluye APP_INVITES. A quienes ya hablaban por
+   * WhatsApp se les avisa una vez con `node src/cli.ts mudanza` (ver `moveToApp` en notify.ts).
+   */
+  appOnly: env.APP_ONLY === "true",
   /** Intervalo de ingesta y recomendaciones automáticas. */
   ingestEveryMinutes: int(env.INGEST_EVERY_MINUTES, 60),
   /** Sitios Jobint a recorrer (claves de JOBINT_SITES). */

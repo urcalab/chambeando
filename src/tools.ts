@@ -439,3 +439,19 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
 }
 
 export type Tools = ReturnType<typeof createTools>;
+
+/** Lo único que Chamba hace por WhatsApp con `APP_ONLY`: borrar los datos de quien lo pida. */
+const WHATSAPP_TOOLS_APP_ONLY = new Set(["borrar_mis_datos"]);
+
+/**
+ * Con Chamba solo en la app (`APP_ONLY`), una herramienta usada en una conversación de WhatsApp no hace lo suyo:
+ * responde `solo_app` con un link nuevo para entrar a la app con la búsqueda cargada, que el agente le manda (también
+ * a quien todavía no tiene perfil: entra y empieza ahí). Vatio dice el canal en `canal` (`$chat.channel`), que en
+ * WhatsApp viene de Meta y no se puede falsificar. null si la herramienta sigue de largo.
+ */
+export function appOnlyReply(db: DatabaseSync, tool: string, input: unknown, appOnly = config.appOnly): { solo_app: true; link: string; vence: string } | null {
+  if (!appOnly || WHATSAPP_TOOLS_APP_ONLY.has(tool)) return null;
+  const p = z.object({ phone: Phone, canal: z.string().optional() }).safeParse(input);
+  if (!p.success || p.data.canal !== "whatsapp" || isAppKey(p.data.phone)) return null;
+  return { solo_app: true, ...newAppLink(db, p.data.phone) };
+}

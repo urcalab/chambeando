@@ -17,6 +17,7 @@ request:
   requires: ["contact.phone_number || auth.subject"]
   body:
     phone: "$contact.phone_number || $auth.subject"
+    canal: "$chat.channel"
     aviso_id:
     util:
     postulo:
@@ -26,4 +27,6 @@ respond:
   data:
     registrado: "$.registrado"
     aviso: "$.aviso"
+    solo_app: "$.solo_app"
+    link: "$.link"
   message: Opinión registrada.

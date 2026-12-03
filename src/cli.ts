@@ -8,7 +8,12 @@ const db = openDb(config.dbPath);
 const cmd = process.argv[2];
 if (cmd === "ingest") console.log(JSON.stringify(await ingest(db, localEmbedder, sources(db)), null, 2));
 else if (cmd === "run") console.log(JSON.stringify(await runCycle(db, localEmbedder), null, 2));
-else if (cmd === "stats") {
+else if (cmd === "mudanza") {
+  // El aviso de una vez a quienes hablaban por WhatsApp de que Chamba ahora está solo en la app (APP_ONLY). Sin
+  // --enviar solo dice a cuántos les llegaría.
+  const { moveToApp, vatioSender } = await import("./notify.ts");
+  console.log(JSON.stringify(await moveToApp(db, vatioSender, { dryRun: !process.argv.includes("--enviar") }), null, 2));
+} else if (cmd === "stats") {
   const { stats } = await import("./feedback.ts");
   console.log(JSON.stringify(stats(db, Number(process.argv[3]) || 7), null, 2));
 } else if (cmd === "counts") {

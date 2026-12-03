@@ -17,7 +17,10 @@ This repository holds the backend and both apps:
   which is their chat's `sub` in Vatio and what the tools get as `$auth.subject`. Someone who already talks to Chamba
   on WhatsApp signs in with a one-time link Chamba sends there (`holachamba.com/a/<token>`, `src/links.ts`) and arrives
   with their profile; with `APP_INVITES=true` (once the stores approve the apps) Chamba sends that link instead of
-  avisos to everyone without the app. Avisos reach app users as a message
+  avisos to everyone without the app. Once both apps are out Chamba works only in the app: with `APP_ONLY=true`
+  every tool used in a WhatsApp conversation (Vatio's `$chat.channel`) answers `solo_app` with that link instead of
+  doing its job (`appOnlyReply`, `src/tools.ts`), and `node src/cli.ts mudanza` tells everyone who used WhatsApp,
+  once (template `chamba_en_la_app`). Avisos reach app users as a message
   from Chamba in the app's conversation (Vatio's `POST /messages` with `channel: "app"`, `src/notify.ts`) plus a push
   that opens the chat (APNs directly on iOS, Firebase on Android), never WhatsApp.
 - `landing/` and `site/`: holachamba.com, including the link page and the files that open links in the apps.

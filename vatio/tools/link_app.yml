@@ -11,8 +11,10 @@ request:
   requires: ["contact.phone_number || auth.subject"]
   body:
     phone: "$contact.phone_number || $auth.subject"
+    canal: "$chat.channel"
 respond:
   data:
     link: "$.link"
     vence: "$.vence"
+    solo_app: "$.solo_app"
   message: Manda el link tal cual. Al tocarlo entra a la app sin escribir su número. Sirve una vez y por una semana.

@@ -11,6 +11,7 @@ request:
   requires: ["contact.phone_number || auth.subject"]
   body:
     phone: "$contact.phone_number || $auth.subject"
+    canal: "$chat.channel"
 respond:
   data:
     preferencias: "$.preferencias"
@@ -19,4 +20,6 @@ respond:
     lista_de_espera: "$.lista_de_espera"
     pais: "$.pais"
     paises_abiertos: "$.paises_abiertos"
+    solo_app: "$.solo_app"
+    link: "$.link"
   message: Este es el perfil guardado.

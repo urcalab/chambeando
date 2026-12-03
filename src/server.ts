@@ -13,7 +13,7 @@ import { createAppApi, vatioIdentify, type AppDeps } from "./app.ts";
 import { publicStats } from "./analytics.ts";
 import { recordClick, stats } from "./feedback.ts";
 import { userKey } from "./text.ts";
-import { ToolError, createProfileSaver, createTools, preferencesOf, type ToolHooks } from "./tools.ts";
+import { ToolError, appOnlyReply, createProfileSaver, createTools, preferencesOf, type ToolHooks } from "./tools.ts";
 
 function authorized(req: IncomingMessage, key: string): boolean {
   const given = Buffer.from(req.headers.authorization ?? "");
@@ -185,7 +185,7 @@ export function createApp(
         const body = await readJson(req);
         const phone = (body as { phone?: unknown })?.phone;
         if (typeof phone === "string") audit.phone = userKey(phone);
-        return send(res, 200, await tools[name as keyof typeof tools](body));
+        return send(res, 200, appOnlyReply(db, name, body) ?? (await tools[name as keyof typeof tools](body)));
       }
       if (req.method === "POST" && path === "/run") return send(res, 200, await runCycle(db, embed));
       send(res, 404, { error: "No existe" });

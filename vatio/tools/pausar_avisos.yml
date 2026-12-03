@@ -13,6 +13,7 @@ request:
   requires: ["contact.phone_number || auth.subject"]
   body:
     phone: "$contact.phone_number || $auth.subject"
+    canal: "$chat.channel"
     pausar:
 respond:
   data:
@@ -20,4 +21,6 @@ respond:
     lista_de_espera: "$.lista_de_espera"
     pais: "$.pais"
     paises_abiertos: "$.paises_abiertos"
+    solo_app: "$.solo_app"
+    link: "$.link"
   message: "Listo. activo dice si los avisos automáticos quedaron encendidos. Si lista_de_espera es true, su país todavía no está abierto: quedó en la lista de espera."

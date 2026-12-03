@@ -43,6 +43,7 @@ request:
   timeout: 30
   body:
     phone: "$contact.phone_number || $auth.subject"
+    canal: "$chat.channel"
     pais:
     nombre:
     resumen:
@@ -64,6 +65,8 @@ respond:
     lista_de_espera: "$.lista_de_espera"
     pais: "$.pais"
     paises_abiertos: "$.paises_abiertos"
+    solo_app: "$.solo_app"
+    link: "$.link"
   message:
     when_empty: "Perfil guardado. Por ahora no hay avisos que le sirvan. Si lista_de_espera es true, su país todavía no está abierto: quedó en la lista de espera y no se buscó."
     default: "Perfil guardado. Hay {{count}} avisos para mostrarle."

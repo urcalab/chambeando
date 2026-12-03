@@ -17,7 +17,7 @@ import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, modelJudge, parseVerdicts, type Judge } from "../src/llm.ts";
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
-import { canMessageNow, countryPauseText, formatMessage, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
+import { canMessageNow, countryPauseText, formatMessage, moveToApp, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, computrabajoOpen, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries, type Probe, type ProbeOptions } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
@@ -30,7 +30,7 @@ import { empleospublicos, fichaUrl, isClosed, jornadaOf, salaryOf as epSalary, s
 import type { NewJob } from "../src/sources/types.ts";
 import { decodeFeed, feed, FEEDS, feedDate, feedSalary, parseFeed, toJob as feedJob, withUtm } from "../src/sources/feed.ts";
 import type { JobKind, Modality } from "../src/text.ts";
-import { createTools } from "../src/tools.ts";
+import { appOnlyReply, createTools } from "../src/tools.ts";
 import { checkLiveness, dueJobs, liveChecks, PENDING_EVERY_HOURS, PENDING_PER_USER, type Check } from "../src/liveness.ts";
 import { vatioIdentify } from "../src/app.ts";
 import { redeemAppLink } from "../src/links.ts";
@@ -2306,6 +2306,63 @@ test("con las apps en las tiendas, a quien no tiene la app Chamba le manda el li
   assert.equal((await run("2026-12-08")).held, 1);
   assert.equal(msgs.length, sent);
   assert.equal(getUser(db, phone)!.unanswered, 0);
+});
+
+test("solo en la app: por WhatsApp las herramientas responden con el link para entrar, salvo borrar los datos", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56944440000";
+  await tools.guardar_preferencias({ phone, resumen: "garzón" });
+  // Apagado, desde la app o sin canal, la herramienta sigue de largo.
+  assert.equal(appOnlyReply(db, "buscar_avisos", { phone, canal: "whatsapp" }, false), null);
+  assert.equal(appOnlyReply(db, "buscar_avisos", { phone, canal: "ios" }, true), null);
+  assert.equal(appOnlyReply(db, "buscar_avisos", { phone }, true), null);
+  // Borrar los datos sigue funcionando por WhatsApp.
+  assert.equal(appOnlyReply(db, "borrar_mis_datos", { phone, canal: "whatsapp" }, true), null);
+  // Por WhatsApp: un link de un solo uso para entrar como esa persona.
+  const reply = appOnlyReply(db, "ver_perfil", { phone, canal: "whatsapp" }, true)!;
+  assert.equal(reply.solo_app, true);
+  assert.match(reply.link, /^https:\/\/holachamba\.com\/a\/[\w-]{24}$/);
+  assert.equal(redeemAppLink(db, reply.link.slice(-24)), phone);
+  // También a alguien nuevo: entra y empieza en la app. No se guarda nada por WhatsApp.
+  const nuevo = appOnlyReply(db, "guardar_preferencias", { phone: "+56955550000", canal: "whatsapp", resumen: "cajero" }, true)!;
+  assert.equal(redeemAppLink(db, nuevo.link.slice(-24)), "+56955550000");
+  assert.equal(getUser(db, "+56955550000"), null);
+});
+
+test("la mudanza: a quien hablaba por WhatsApp, una vez, el link para entrar a la app; nunca a quien ya la tiene o se dio de baja", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const [whatsapp, inApp, baja, invited, paused] = ["+56911110001", "+56911110002", "+56911110003", "+56911110004", "+56911110005"];
+  for (const phone of [whatsapp, inApp, baja, invited, paused]) await tools.guardar_preferencias({ phone, resumen: "vendedor" });
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES ('h', ?, ?, ?)").run(inApp, now(), now());
+  pauseUser(db, baja, "baja");
+  pauseUser(db, paused, "pedido");
+  db.prepare("UPDATE users SET app_invites = 1 WHERE phone = ?").run(invited);
+  const msgs: Array<Parameters<Sender>[0]> = [];
+  const send: Sender = async (m) => {
+    msgs.push(m);
+    return m.to === paused || m.template ? { status: 202, id: msgs.length } : { status: 422, code: "outside_window" };
+  };
+  const at = new Date("2026-12-10T15:00:00Z");
+
+  // Sin --enviar solo cuenta; sin APP_ONLY no sale nada, para que nadie siga conversando por WhatsApp.
+  assert.deepEqual(await moveToApp(db, send, { dryRun: true, at }), { to: 2, sent: 0, failed: 0, errors: [] });
+  await assert.rejects(moveToApp(db, send, { at, appOnly: false }), /APP_ONLY/);
+  assert.equal(msgs.length, 0);
+
+  const out = await moveToApp(db, send, { at, appOnly: true });
+  assert.deepEqual(out, { to: 2, sent: 2, failed: 0, errors: [] });
+  assert.deepEqual([...new Set(msgs.map((m) => m.to))].sort(), [whatsapp, paused]);
+  // Con la ventana cerrada, la plantilla con el link en el botón; con la ventana abierta, el texto con el link.
+  const template = msgs.find((m) => m.template)!.template!;
+  assert.equal(template.name, config.vatio.moveTemplate);
+  assert.deepEqual(template.params, []);
+  assert.equal(redeemAppLink(db, template.buttons![0]!.params[0]!, at.getTime()), whatsapp);
+  assert.match(msgs.find((m) => m.to === paused)!.text, /^Ahora Chamba es una app para iPhone y Android[\s\S]*\n\nhttps:\/\/holachamba\.com\/a\/[\w-]{24}\n\nSirve una vez y por una semana\.$/);
+  // Cuenta como su primera invitación, y no se repite.
+  assert.equal((db.prepare("SELECT app_invites AS n FROM users WHERE phone = ?").get(whatsapp) as { n: number }).n, 1);
+  assert.equal((await moveToApp(db, send, { dryRun: true, at })).to, 0);
 });
 
 test("Vatio pregunta quién es un número de WhatsApp: la misma identidad que la app, solo con la firma del webhook", async () => {

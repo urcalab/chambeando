@@ -341,6 +341,77 @@ async function inviteTo(db: DatabaseSync, user: User, send: Sender, at = new Dat
   return "invited";
 }
 
+/** El aviso de la mudanza con la ventana de 24 h abierta, como texto: lo que dice la plantilla, con el link a la vista. */
+export function moveText(link: string): string {
+  return (
+    "Ahora Chamba es una app para iPhone y Android, y por WhatsApp ya no te busco avisos. En la app conversamos " +
+    "igual que aquí y te aviso apenas aparece algo para ti. Entra con este link: tu búsqueda ya está cargada.\n\n" +
+    `${link}\n\nSirve una vez y por una semana.`
+  );
+}
+
+/**
+ * La mudanza a la app (`APP_ONLY`): el aviso, una sola vez, a quienes hablaban con Chamba por WhatsApp, de que ahora
+ * está solo en la app, con su link para entrar con la búsqueda cargada. Les llega a todos los que no tienen la app y
+ * no recibieron ya una invitación (`app_invites`), activos o en pausa, salvo a quien se dio de baja en WhatsApp. Cuenta
+ * como su primera invitación: si después le esperan avisos, a la semana le llega la segunda y última (`inviteTo`). Con
+ * `dryRun` solo dice a cuántos les llegaría. Se corre a mano (`node src/cli.ts mudanza`) el día que las dos apps están
+ * en las tiendas.
+ */
+export async function moveToApp(
+  db: DatabaseSync,
+  send: Sender,
+  opts: { dryRun?: boolean; at?: Date; appOnly?: boolean } = {},
+): Promise<{ to: number; sent: number; failed: number; errors: string[] }> {
+  const at = opts.at ?? new Date();
+  const demo = normalizePhone(config.app.demoPhone);
+  const users = (
+    db
+      .prepare(
+        `SELECT * FROM users u WHERE u.app_invites = 0 AND (u.paused_reason IS NULL OR u.paused_reason != 'baja')
+         AND NOT EXISTS (SELECT 1 FROM app_sessions s WHERE s.phone = u.phone)`,
+      )
+      .all() as any[]
+  )
+    .map(rowToUser)
+    .filter((u) => !isAppKey(u.phone) && u.phone !== demo);
+  const out = { to: users.length, sent: 0, failed: 0, errors: [] as string[] };
+  if (opts.dryRun) return out;
+  if (!(opts.appOnly ?? config.appOnly)) throw new Error("Primero APP_ONLY=true: si no, quien responda por WhatsApp sigue conversando ahí.");
+  for (const user of users) {
+    const { link } = newAppLink(db, user.phone, at.getTime());
+    const token = link.slice(link.lastIndexOf("/a/") + 3);
+    // Una clave por persona: si se corre de nuevo, Vatio no le manda el aviso dos veces.
+    const key = createHash("sha256").update(`${user.phone}|mudanza`).digest("hex").slice(0, 32);
+    try {
+      let res = await send({ to: user.phone, text: moveText(link), key });
+      if (res.code === "outside_window") {
+        res = await send({
+          to: user.phone,
+          text: moveText(link),
+          key: `${key}-t`,
+          template: { name: config.vatio.moveTemplate, language: "es", params: [], buttons: [{ index: 0, params: [token] }] },
+        });
+      }
+      if (res.status !== 200 && res.status !== 202) {
+        if (res.code === "opted_out") pauseUser(db, user.phone, "baja");
+        throw new Error(`Vatio ${res.status} ${res.code ?? ""} al avisar la mudanza: ${res.message ?? ""}`);
+      }
+      db.prepare("UPDATE users SET app_invites = app_invites + 1, app_invited_at = ?, last_notified_at = ?, last_message_id = ? WHERE phone = ?").run(
+        at.toISOString(),
+        at.toISOString(),
+        res.id ?? null,
+        user.phone,
+      );
+      out.sent++;
+    } catch (e) {
+      out.failed++;
+      out.errors.push((e as Error).message);
+    }
+  }
+  return out;
+}
+
 /**
  * Reanuda a quien quedó en pausa por no responder y después escribió: Vatio marca la respuesta en el aviso de la pausa.
  * Solo por `resumeCheckDays` días; después la reanudan el agente o cualquier herramienta que use (ver `engaged`). Si su
