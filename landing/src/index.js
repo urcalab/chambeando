@@ -84,6 +84,19 @@ export const ANDROID_CERTS = [
   "94:AE:90:58:57:3E:C2:A5:A9:EA:E0:DB:7E:72:4D:E9:58:80:ED:E6:86:0E:50:71:06:7A:AD:B6:02:6F:0C:B7",
 ];
 
+export const APP_STORE = "https://apps.apple.com/app/id6841686265";
+export const GOOGLE_PLAY = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
+
+/**
+ * holachamba.com/app, el link para bajar Chamba (el botón del navbar, la bio de Instagram): lleva a la tienda del
+ * teléfono. Desde un computador, o un teléfono que no se reconoce, a los botones de las dos tiendas de la portada.
+ */
+export function storeFor(userAgent) {
+  if (/Android/i.test(userAgent)) return GOOGLE_PLAY;
+  if (/iPhone|iPad|iPod/i.test(userAgent)) return APP_STORE;
+  return `${HOME}/#bajar`;
+}
+
 /** Los archivos de /.well-known que piden iOS y Android para abrir los links en la app; null si es otra ruta. */
 export function wellKnown(pathname) {
   if (pathname === "/.well-known/apple-app-site-association") {
@@ -103,6 +116,7 @@ export default {
     const invite = invitation(pathname);
     if (invite) return Response.redirect(invite, 302);
     if (url.origin !== HOME) return Response.redirect(HOME + pathname + url.search, 301);
+    if (pathname === "/app" || pathname === "/app/") return Response.redirect(storeFor(request.headers.get("user-agent") ?? ""), 302);
     const known = wellKnown(pathname);
     if (known) return Response.json(known, { headers: { "cache-control": "public, max-age=3600" } });
     // Sin la app instalada, el link de entrar muestra cómo bajarla (entrar.js). El token va en la ruta: que no quede
