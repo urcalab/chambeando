@@ -5,9 +5,10 @@ the full product and architecture.
 
 ## What this is
 
-Hola Chamba (https://holachamba.com) is an always-on WhatsApp agent, named Chamba, that finds jobs for young people in
-Chile, Mexico, Peru and Colombia. It used to be called Chambeando: the repository, the Vatio workspace and internal
-names (`chambeando`) keep that name, but everything people see (the landing, links, the agent) says Hola Chamba.
+Chamba (https://holachamba.com) is an always-on agent, in its own iPhone and Android apps, that finds jobs for young
+people in Chile, Mexico, Peru and Colombia. It started on WhatsApp. It used to be called Chambeando and then Hola
+Chamba: the repository, the Vatio workspace and internal names (`chambeando`) keep the first name and the domain keeps
+the second, but everything people see (the landing, the apps, the agent) says Chamba.
 This repository holds the backend and both apps:
 - `src/`: hourly ingestion from job portals (`src/sources/`), matching with local embeddings and an LLM judge
   (`src/match.ts`, `src/llm.ts`), the HTTP tools the agent calls (`src/tools.ts`) and the apps' API (`src/app.ts`).
@@ -23,7 +24,8 @@ This repository holds the backend and both apps:
   once (template `chamba_en_la_app`). Avisos reach app users as a message
   from Chamba in the app's conversation (Vatio's `POST /messages` with `channel: "app"`, `src/notify.ts`) plus a push
   that opens the chat (APNs directly on iOS, Firebase on Android), never WhatsApp.
-- `landing/` and `site/`: holachamba.com, including the link page and the files that open links in the apps.
+- `landing/` and `site/`: holachamba.com, including the link page, the files that open links in the apps and `/app`,
+  which sends each phone to its store.
 
 The agent itself (conversation, memory, WhatsApp delivery, tests) runs on [Vatio](https://vatio.ai); the apps embed it
 with Vatio's native SDKs.

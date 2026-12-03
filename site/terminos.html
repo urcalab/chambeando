@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Términos y privacidad · Hola Chamba</title>
-<meta name="description" content="Qué es Hola Chamba, qué datos guarda y cómo borrarlos.">
+<title>Términos y privacidad · Chamba</title>
+<meta name="description" content="Qué es Chamba, qué datos guarda y cómo borrarlos.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://holachamba.com/terminos">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
@@ -12,7 +12,7 @@
 <script defer src="https://umami.urcalab.com/script.js" data-website-id="18c03b51-2f6a-4f2e-9209-ab8ba3002ddd"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600&display=swap">
 <style>
-/* Layout: una columna de lectura con el chat de WhatsApp como pieza central; el amarillo de
+/* Layout: una columna de lectura con el chat de la app como pieza central; el amarillo de
    destacador marca lo que importa, como quien marca avisos en los clasificados del diario. */
 :root {
   --paper: #f2f5f1;
@@ -76,30 +76,43 @@ article ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
 article strong { color: var(--ink); font-weight: 600; }
 .updated { font-size: 0.875rem; }
 article a { text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; text-underline-offset: 4px; }
-/* navbar: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
-.brand { font: 800 1.5rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; color: var(--ink); }
-.brand span { background: var(--marker); color: var(--marker-ink); padding: 0.1em 0.3em; border-radius: 3px; }
-.brand .tld { background: none; padding: 0; font-weight: 500; } /* el .com, más liviano y dentro del destacado */
+/* navbar: el mismo en todas las páginas de site/, con los botones de las tiendas (lo revisa landing/landing.test.js) */
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 800 1.5rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; color: var(--ink); }
+.brand .logo { width: 1.85rem; height: 1.85rem; border-radius: 0.5rem; background: var(--marker); color: var(--marker-ink); display: grid; place-items: center; font-size: 1.2rem; letter-spacing: 0; }
 .nav-in { max-width: 68rem; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem;
   padding-left: max(var(--gutter, 20px), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter, 20px), env(safe-area-inset-right, 0px)); }
 header.site nav { display: flex; align-items: center; gap: 1.25rem; }
-header.site nav > a:not(.wa) { font: 600 0.875rem/1 var(--body); color: var(--ink); text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; text-underline-offset: 4px; }
-.wa { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--ink); color: var(--paper); font: 600 0.9375rem/1 var(--body);
+header.site nav > a:not(.get) { font: 600 0.875rem/1 var(--body); color: var(--ink); text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.get { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; background: var(--ink); color: var(--paper); font: 600 0.9375rem/1 var(--body);
   padding: 0.7rem 1.05rem; border-radius: 999px; text-decoration: none; white-space: nowrap; transition: transform 0.15s ease; }
-.wa:hover { transform: translateY(-2px); }
-.wa svg { width: 1.15rem; height: 1.15rem; fill: currentColor; flex: none; }
+.get:hover { transform: translateY(-2px); }
+.get svg { width: 1.1rem; height: 1.1rem; fill: currentColor; flex: none; }
 @media (max-width: 30rem) {
-  header.site nav > a:not(.wa) { display: none; }
-  header.site .wa-more { display: none; }
+  header.site nav > a:not(.get) { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .wa { transition: none; } }
+/* Los botones de las tiendas, donde la página invita a bajar la app. */
+.stores { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.store { display: inline-flex; align-items: center; gap: 0.65rem; min-width: 10.5rem; padding: 0.65rem 1.2rem 0.65rem 0.95rem; border-radius: 0.85rem;
+  background: var(--ink); color: var(--paper); text-decoration: none; transition: transform 0.15s ease; }
+.store:hover { transform: translateY(-2px); }
+.store svg { width: 1.55rem; height: 1.55rem; fill: currentColor; flex: none; }
+.store span { display: grid; font: 600 1.1875rem/1.1 var(--body); letter-spacing: -0.01em; }
+.store small { font: 500 0.75rem/1.25 var(--body); letter-spacing: 0; opacity: 0.85; }
+@media (max-width: 30rem) {
+  .stores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0.6rem; }
+  .store { min-width: 0; justify-content: center; gap: 0.5rem; padding: 0.6rem 0.65rem; }
+  .store svg { width: 1.35rem; height: 1.35rem; }
+  .store span { font-size: 1rem; }
+  .store small { font-size: 0.6875rem; }
+}
+@media (prefers-reduced-motion: reduce) { .get, .store { transition: none; } }
 /* navbar: fin */
 /* footer: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
 footer.site { border-top: 1px solid var(--line); padding-block: 2.5rem 2rem; color: var(--muted); font: 400 0.875rem/1.55 var(--body); }
 .site-in { max-width: 68rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2rem;
   padding-left: max(var(--gutter, 20px), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter, 20px), env(safe-area-inset-right, 0px)); }
 footer.site p { margin: 0; max-width: 34ch; }
-footer.site .brand { font-size: 1.25rem; display: inline-block; margin-bottom: 0.75rem; }
+footer.site .brand { font-size: 1.25rem; margin-bottom: 0.75rem; }
 footer.site h2 { font: 600 0.75rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.9rem; }
 footer.site ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 footer.site a { color: var(--ink); text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 4px; }
@@ -118,10 +131,10 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
 <!-- navbar: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) -->
 <header class="site">
   <div class="nav-in">
-    <a class="brand" href="/" aria-label="Hola Chamba, inicio"><span>HolaChamba<span class="tld">.com</span></span></a>
+    <a class="brand" href="/" aria-label="Chamba, inicio"><span class="logo" aria-hidden="true">C</span>Chamba</a>
     <nav aria-label="Principal">
       <a href="/analytics" data-umami-event="header-cifras">En cifras</a>
-      <a class="wa" href="https://wa.me/56945765514?text=Hola%20Chamba%2C%20busco%20trabajo" target="_blank" rel="noopener" aria-label="Háblale por WhatsApp" data-umami-event="whatsapp" data-umami-event-lugar="navbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.2-.4.7-1.300.1-.2 0-.3 0-.5l-.8-1.800c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.900.900-1 2.200-.4 3.400a11 11 0 0 0 4.600 4.600c1.700.7 2.400.800 3.300.6.5-.1 1.500-.6 1.700-1.200.2-.600.2-1.100.100-1.200Z"/></svg><span>Háblale<span class="wa-more"> por WhatsApp</span></span></a>
+      <a class="get" href="/app" data-umami-event="baja-la-app" data-umami-event-lugar="navbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1ZM5 18a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/></svg>Baja la app</a>
     </nav>
   </div>
 </header>
@@ -133,8 +146,8 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   </div>
 
   <section>
-    <h2>Qué es Hola Chamba</h2>
-    <p>Chamba, un agente de WhatsApp que revisa avisos de trabajo publicados en portales de empleo y te escribe cuando aparece uno que corresponde a lo que buscas. Es gratis. Es un proyecto de código abierto de Urcalab, en Chile.</p>
+    <h2>Qué es Chamba</h2>
+    <p>Una app para iPhone y Android con un agente de IA que revisa avisos de trabajo publicados en portales de empleo y te avisa cuando aparece uno que corresponde a lo que buscas. Es gratis. Es un proyecto de código abierto de Urcalab, en Chile. Antes Chamba funcionaba por WhatsApp; hoy por WhatsApp solo te manda el link para entrar a la app.</p>
   </section>
 
   <section>
@@ -150,49 +163,50 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section>
     <h2>Qué datos guardamos</h2>
     <ul>
-      <li><strong>Tu número de teléfono</strong>, para escribirte por WhatsApp y para que entres a la app con el link que te manda Chamba. Si empiezas en la app sin WhatsApp, no lo pedimos: solo guardamos el país de tu teléfono, para buscar avisos ahí.</li>
+      <li><strong>El país de tu teléfono</strong>, para buscar avisos ahí. Si empiezas en la app no te pedimos tu número.</li>
+      <li><strong>Tu número de teléfono, si le escribiste a Chamba por WhatsApp</strong>: con él te mandamos el link para entrar a la app con tu búsqueda.</li>
       <li><strong>Tu perfil</strong>: lo que le cuentas al agente sobre lo que buscas (estudios, tipo de trabajo, dónde, lo que no quieres) y tu nombre si se lo dices. Si le mandas tu CV, lo lee para armar tu perfil y guarda solo lo que sirve para buscar.</li>
       <li><strong>Qué avisos te mandamos</strong>, si abriste el link y lo que nos dijiste de cada uno, para mejorar lo que te llega.</li>
       <li><strong>La conversación</strong>, con las fotos, documentos y notas de voz que le mandes, que guarda la plataforma del agente. Las notas de voz se transcriben para que el agente las entienda.</li>
-      <li><strong>Si usas la app</strong>, el identificador de tu teléfono para mandarte notificaciones, y cuándo compartes Chamba.</li>
+      <li><strong>El identificador de tu teléfono para mandarte notificaciones</strong>, y cuándo compartes Chamba.</li>
     </ul>
     <p>No te pedimos correo, documento de identidad, currículum ni contraseña. No vendemos tus datos ni los usamos para publicidad.</p>
   </section>
 
   <section>
     <h2>Con quién se comparten</h2>
-    <p>Solo con los servicios que hacen funcionar el agente: WhatsApp (Meta) para los mensajes, Vatio para la conversación, Apple y Google para las notificaciones de la app, un proveedor de modelos de IA que lee tu perfil para elegir avisos, y los servidores donde corre (DigitalOcean y Cloudflare). Cuando abres un aviso, el portal recibe tu visita como cualquier otra.</p>
+    <p>Solo con los servicios que hacen funcionar el agente: Vatio para la conversación, Apple y Google para las notificaciones de la app, WhatsApp (Meta) si le escribiste por ahí, un proveedor de modelos de IA que lee tu perfil para elegir avisos, y los servidores donde corre (DigitalOcean y Cloudflare). Cuando abres un aviso, el portal recibe tu visita como cualquier otra.</p>
   </section>
 
   <section id="borrar">
     <h2>Cómo pausar o borrar</h2>
     <ul>
-      <li>Escríbele <strong>"pausa"</strong> al agente y deja de escribirte. En la app, también desde la ficha de Chamba (Búsqueda activa).</li>
-      <li>Escríbele <strong>"borra mis datos"</strong>, o en la app toca Borrar mis datos, y borramos tu perfil y tu historial de avisos. La conversación se puede borrar escribiéndonos por el mismo WhatsApp.</li>
+      <li>Escríbele <strong>"pausa"</strong> al agente, o apaga Búsqueda activa en la ficha de Chamba, y deja de mandarte avisos.</li>
+      <li>Escríbele <strong>"borra mis datos"</strong>, o toca Borrar mis datos en la ficha de Chamba, y borramos tu perfil y tu historial de avisos. Para borrar también la conversación, escríbenos a <a href="mailto:ivan@urcalab.com">ivan@urcalab.com</a>.</li>
       <li>Los avisos se borran solos a los 45 días.</li>
     </ul>
   </section>
 
   <section>
     <h2>Contacto</h2>
-    <p>Escríbeme a <a href="mailto:ivan@urcalab.com">ivan@urcalab.com</a>, o pide hablar con una persona en el mismo WhatsApp del agente.</p>
+    <p>Escríbeme a <a href="mailto:ivan@urcalab.com">ivan@urcalab.com</a>.</p>
   </section>
 
-  <p><a href="/">Volver a Hola Chamba</a></p>
+  <p><a href="/">Volver a Chamba</a></p>
 </article>
 </main>
 
 <footer class="site">
   <div class="site-in">
     <div>
-      <a class="brand" href="/" aria-label="Hola Chamba, inicio"><span>HolaChamba<span class="tld">.com</span></span></a>
-      <p>Un agente que busca chamba por ti en Chile. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
+      <a class="brand" href="/" aria-label="Chamba, inicio"><span class="logo" aria-hidden="true">C</span>Chamba</a>
+      <p>Un agente que busca chamba por ti en Chile. Le cuentas en la app qué buscas y te avisa cuando aparece un aviso para ti.</p>
     </div>
-    <nav aria-label="Más de Hola Chamba">
+    <nav aria-label="Más de Chamba">
       <h2>Conoce más</h2>
       <ul>
         <li><a href="/como-funciona">Cómo elige tus avisos</a></li>
-        <li><a href="/analytics">Hola Chamba en cifras</a></li>
+        <li><a href="/analytics">Chamba en cifras</a></li>
         <li><a href="/portales">Para portales de empleo</a></li>
         <li><a href="/terminos">Términos y privacidad</a></li>
       </ul>
@@ -201,12 +215,12 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <h2>Contacto</h2>
       <p>¿Quieres un agente así para tu negocio? Escríbeme a <a href="mailto:ivan@urcalab.com" data-umami-event="email">ivan@urcalab.com</a></p>
     </div>
-    <p class="legal">Hola Chamba es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>.</p>
+    <p class="legal">Chamba es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>.</p>
   </div>
   <script>
   // Para quien abra la consola: el repositorio, y con qué está hecho el agente.
   console.log(
-    "%cHola Chamba%c es de código abierto: https://github.com/urcalab/chambeando\n\n" +
+    "%cChamba%c es de código abierto: https://github.com/urcalab/chambeando\n\n" +
       "El agente corre sobre Vatio, la plataforma para agentes siempre encendidos (WhatsApp, web y apps).\n" +
       "Para construir uno desde tu coding agent: claude mcp add --transport http vatio https://vatio.ai/mcp\n" +
       "Más en https://vatio.ai",

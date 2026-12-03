@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>¿Cómo elige Chamba tus avisos?</title>
-<meta name="description" content="Los cinco pasos entre los avisos de los portales y tu WhatsApp: ingesta, filtros, parecido, el juez y el envío. El paso del parecido lo puedes mover con las manos.">
+<meta name="description" content="Los cinco pasos entre los avisos de los portales y tu teléfono: ingesta, filtros, parecido, el juez y el envío. El paso del parecido lo puedes mover con las manos.">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://holachamba.com/como-funciona">
 <meta property="og:type" content="article">
-<meta property="og:site_name" content="Hola Chamba">
+<meta property="og:site_name" content="Chamba">
 <meta property="og:locale" content="es_419">
 <meta property="og:url" content="https://holachamba.com/como-funciona">
 <meta property="og:title" content="¿Cómo elige Chamba tus avisos?">
-<meta property="og:description" content="Los cinco pasos entre los avisos de los portales y tu WhatsApp.">
+<meta property="og:description" content="Los cinco pasos entre los avisos de los portales y tu teléfono.">
 <meta property="og:image" content="https://holachamba.com/og.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -162,39 +162,51 @@ blockquote cite { display: block; font-style: normal; color: var(--muted); font-
 .send li { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-size: 0.9rem; display: grid; gap: 4px; align-content: start; }
 .send b { font: 600 1.15rem/1.1 var(--mono); }
 @media (prefers-reduced-motion: no-preference) { .ranks .bar b { transition: width 0.25s ease; } }
-/* navbar: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
-.brand { font: 800 1.5rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; color: var(--ink); }
-.brand span { background: var(--marker); color: var(--marker-ink); padding: 0.1em 0.3em; border-radius: 3px; }
-.brand .tld { background: none; padding: 0; font-weight: 500; } /* el .com, más liviano y dentro del destacado */
+/* navbar: el mismo en todas las páginas de site/, con los botones de las tiendas (lo revisa landing/landing.test.js) */
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font: 800 1.5rem/1 var(--display); letter-spacing: -0.03em; text-decoration: none; color: var(--ink); }
+.brand .logo { width: 1.85rem; height: 1.85rem; border-radius: 0.5rem; background: var(--marker); color: var(--marker-ink); display: grid; place-items: center; font-size: 1.2rem; letter-spacing: 0; }
 .nav-in { max-width: 68rem; margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1rem;
   padding-left: max(var(--gutter, 20px), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter, 20px), env(safe-area-inset-right, 0px)); }
 header.site nav { display: flex; align-items: center; gap: 1.25rem; }
-header.site nav > a:not(.wa) { font: 600 0.875rem/1 var(--body); color: var(--ink); text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; text-underline-offset: 4px; }
-.wa { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; background: var(--ink); color: var(--paper); font: 600 0.9375rem/1 var(--body);
+header.site nav > a:not(.get) { font: 600 0.875rem/1 var(--body); color: var(--ink); text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.get { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; background: var(--ink); color: var(--paper); font: 600 0.9375rem/1 var(--body);
   padding: 0.7rem 1.05rem; border-radius: 999px; text-decoration: none; white-space: nowrap; transition: transform 0.15s ease; }
-.wa:hover { transform: translateY(-2px); }
-.wa svg { width: 1.15rem; height: 1.15rem; fill: currentColor; flex: none; }
+.get:hover { transform: translateY(-2px); }
+.get svg { width: 1.1rem; height: 1.1rem; fill: currentColor; flex: none; }
 @media (max-width: 30rem) {
-  header.site nav > a:not(.wa) { display: none; }
-  header.site .wa-more { display: none; }
+  header.site nav > a:not(.get) { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .wa { transition: none; } }
+/* Los botones de las tiendas, donde la página invita a bajar la app. */
+.stores { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.store { display: inline-flex; align-items: center; gap: 0.65rem; min-width: 10.5rem; padding: 0.65rem 1.2rem 0.65rem 0.95rem; border-radius: 0.85rem;
+  background: var(--ink); color: var(--paper); text-decoration: none; transition: transform 0.15s ease; }
+.store:hover { transform: translateY(-2px); }
+.store svg { width: 1.55rem; height: 1.55rem; fill: currentColor; flex: none; }
+.store span { display: grid; font: 600 1.1875rem/1.1 var(--body); letter-spacing: -0.01em; }
+.store small { font: 500 0.75rem/1.25 var(--body); letter-spacing: 0; opacity: 0.85; }
+@media (max-width: 30rem) {
+  .stores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 0.6rem; }
+  .store { min-width: 0; justify-content: center; gap: 0.5rem; padding: 0.6rem 0.65rem; }
+  .store svg { width: 1.35rem; height: 1.35rem; }
+  .store span { font-size: 1rem; }
+  .store small { font-size: 0.6875rem; }
+}
+@media (prefers-reduced-motion: reduce) { .get, .store { transition: none; } }
 /* navbar: fin */
-/* llamado a WhatsApp: el mismo en como-funciona.html y analytics.html (lo revisa landing/landing.test.js) */
+/* llamado a bajar la app: el mismo en como-funciona.html y analytics.html (lo revisa landing/landing.test.js) */
 .try { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem 2.5rem;
   background: var(--marker); color: var(--marker-ink); border-radius: 1.25rem; padding: clamp(1.5rem, 4vw, 2.5rem); }
 .try-text { display: grid; gap: 0.75rem; flex: 1 1 24rem; }
 .try h2 { font: 800 clamp(1.6rem, 3.4vw, 2.3rem)/1.08 var(--display); letter-spacing: -0.02em; margin: 0; color: inherit; max-width: 20ch; }
 .try p { margin: 0; max-width: 48ch; font: 400 1.0625rem/1.5 var(--body); color: inherit; }
-.try .wa { background: var(--marker-ink); color: #ffffff; font-size: 1.0625rem; padding: 1rem 1.45rem; }
-.try .wa svg { width: 1.3rem; height: 1.3rem; }
-/* llamado a WhatsApp: fin */
+.try .store { background: var(--marker-ink); color: #ffffff; }
+/* llamado a bajar la app: fin */
 /* footer: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
 footer.site { border-top: 1px solid var(--line); padding-block: 2.5rem 2rem; color: var(--muted); font: 400 0.875rem/1.55 var(--body); }
 .site-in { max-width: 68rem; margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2rem;
   padding-left: max(var(--gutter, 20px), env(safe-area-inset-left, 0px)); padding-right: max(var(--gutter, 20px), env(safe-area-inset-right, 0px)); }
 footer.site p { margin: 0; max-width: 34ch; }
-footer.site .brand { font-size: 1.25rem; display: inline-block; margin-bottom: 0.75rem; }
+footer.site .brand { font-size: 1.25rem; margin-bottom: 0.75rem; }
 footer.site h2 { font: 600 0.75rem/1 var(--body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 0 0 0.9rem; }
 footer.site ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 footer.site a { color: var(--ink); text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: 3px; text-underline-offset: 4px; }
@@ -213,10 +225,10 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
 <!-- navbar: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) -->
 <header class="site">
   <div class="nav-in">
-    <a class="brand" href="/" aria-label="Hola Chamba, inicio"><span>HolaChamba<span class="tld">.com</span></span></a>
+    <a class="brand" href="/" aria-label="Chamba, inicio"><span class="logo" aria-hidden="true">C</span>Chamba</a>
     <nav aria-label="Principal">
       <a href="/analytics" data-umami-event="header-cifras">En cifras</a>
-      <a class="wa" href="https://wa.me/56945765514?text=Hola%20Chamba%2C%20busco%20trabajo" target="_blank" rel="noopener" aria-label="Háblale por WhatsApp" data-umami-event="whatsapp" data-umami-event-lugar="navbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.2-.4.7-1.300.1-.2 0-.3 0-.5l-.8-1.800c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.900.900-1 2.200-.4 3.400a11 11 0 0 0 4.600 4.600c1.700.7 2.400.800 3.300.6.5-.1 1.500-.6 1.700-1.200.2-.600.2-1.100.100-1.200Z"/></svg><span>Háblale<span class="wa-more"> por WhatsApp</span></span></a>
+      <a class="get" href="/app" data-umami-event="baja-la-app" data-umami-event-lugar="navbar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a1 1 0 0 1 1 1v9.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4l3.3 3.3V4a1 1 0 0 1 1-1ZM5 18a1 1 0 0 1 1 1v1h12v-1a1 1 0 1 1 2 0v2a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-2a1 1 0 0 1 1-1Z"/></svg>Baja la app</a>
     </nav>
   </div>
 </header>
@@ -234,7 +246,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <li><a href="#paso-filtros"><span class="step">Paso 2</span><h3>Filtros</h3><span class="big">sí / no</span><p>Antigüedad, tipo de trabajo, experiencia, región y comuna, modalidad, sueldo mínimo y lo que no quieres. Si el aviso no dice el dato, pasa.</p></a></li>
       <li><a href="#paso-parecido"><span class="step">Paso 3</span><h3>Parecido</h3><span class="big">8 candidatos</span><p>De los que pasan, los 8 más parecidos a los cargos que buscas. Al juez llegan los que están entre tus más parecidos.</p></a></li>
       <li><a href="#paso-juez"><span class="step">Paso 4</span><h3>Juez</h3><span class="big">~2 de cada 100</span><p>Un modelo de lenguaje lee tu perfil y esos avisos completos, y aprueba solo los que de verdad te sirven.</p></a></li>
-      <li><a href="#paso-envio"><span class="step">Paso 5</span><h3>Envío</h3><span class="big">≤ 3 por mensaje</span><p>Por WhatsApp, en horario hábil de tu país y sin llenarte el teléfono.</p></a></li>
+      <li><a href="#paso-envio"><span class="step">Paso 5</span><h3>Envío</h3><span class="big">≤ 3 por mensaje</span><p>En la app, con una notificación, en horario hábil de tu país y sin llenarte el teléfono.</p></a></li>
     </ol>
   </section>
 
@@ -342,34 +354,35 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
     <ol class="send">
       <li><b>≤ 3</b>avisos por mensaje, con el link de cada uno. Si hay más, se los pides cuando quieras.</li>
       <li><b>8 a 19 h</b>en la hora de tu país.</li>
-      <li><b>1 al día</b>mensaje automático. Otro el mismo día, solo si respondiste el anterior.</li>
-      <li><b>24 h</b>sin que escribas, WhatsApp solo deja mandar una plantilla: te dice cuántos avisos hay y te llegan cuando respondes.</li>
-      <li><b>3</b>mensajes seguidos sin respuesta y tu búsqueda queda en pausa, con un mensaje que te lo dice. Vuelve apenas escribes.</li>
+      <li><b>1 al día</b>mensaje automático, con una notificación que abre tu conversación con Chamba.</li>
     </ol>
     <p>Antes de mandarlo, cada aviso se revisa otra vez contra tu perfil de ese momento: si cambiaste lo que buscas, no te llega lo que ya no calza. Y se le pregunta al portal si lo sigue mostrando: si se cerró, tampoco.</p>
   </section>
 
-<!-- llamado a WhatsApp: el mismo en como-funciona.html y analytics.html (lo revisa landing/landing.test.js) -->
+<!-- llamado a bajar la app: el mismo en como-funciona.html y analytics.html (lo revisa landing/landing.test.js) -->
   <section class="try" aria-labelledby="try-title">
     <div class="try-text">
       <h2 id="try-title">Que Chamba busque trabajo por ti</h2>
-      <p>Cuéntale por WhatsApp qué estudias y qué buscas. Revisa los portales cada hora y te escribe cuando aparece algo para ti. Gratis y sin formularios.</p>
+      <p>Baja la app y cuéntale qué estudias y qué buscas. Revisa los portales cada hora y te avisa cuando aparece algo para ti. Gratis y sin registrarte.</p>
     </div>
-    <a class="wa" href="https://wa.me/56945765514?text=Hola%20Chamba%2C%20busco%20trabajo" target="_blank" rel="noopener" data-umami-event="whatsapp" data-umami-event-lugar="llamado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.2-.4.7-1.300.1-.2 0-.3 0-.5l-.8-1.800c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.900.900-1 2.200-.4 3.400a11 11 0 0 0 4.600 4.600c1.700.7 2.400.800 3.300.6.5-.1 1.500-.6 1.700-1.200.2-.600.2-1.100.100-1.200Z"/></svg>Háblale por WhatsApp</a>
+    <div class="stores">
+          <a class="store" href="https://apps.apple.com/app/id6841686265" data-umami-event="app-store" data-umami-event-lugar="llamado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><small>Descárgala en el</small>App Store</span></a>
+          <a class="store" href="https://play.google.com/store/apps/details?id=com.holachamba.app" data-umami-event="google-play" data-umami-event-lugar="llamado"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg><span><small>Disponible en</small>Google Play</span></a>
+        </div>
   </section>
 </main>
 
 <footer class="site">
   <div class="site-in">
     <div>
-      <a class="brand" href="/" aria-label="Hola Chamba, inicio"><span>HolaChamba<span class="tld">.com</span></span></a>
-      <p>Un agente que busca chamba por ti en Chile. Le cuentas por WhatsApp qué buscas y te escribe cuando aparece un aviso para ti.</p>
+      <a class="brand" href="/" aria-label="Chamba, inicio"><span class="logo" aria-hidden="true">C</span>Chamba</a>
+      <p>Un agente que busca chamba por ti en Chile. Le cuentas en la app qué buscas y te avisa cuando aparece un aviso para ti.</p>
     </div>
-    <nav aria-label="Más de Hola Chamba">
+    <nav aria-label="Más de Chamba">
       <h2>Conoce más</h2>
       <ul>
         <li><a href="/como-funciona">Cómo elige tus avisos</a></li>
-        <li><a href="/analytics">Hola Chamba en cifras</a></li>
+        <li><a href="/analytics">Chamba en cifras</a></li>
         <li><a href="/portales">Para portales de empleo</a></li>
         <li><a href="/terminos">Términos y privacidad</a></li>
       </ul>
@@ -378,12 +391,12 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <h2>Contacto</h2>
       <p>¿Quieres un agente así para tu negocio? Escríbeme a <a href="mailto:ivan@urcalab.com" data-umami-event="email">ivan@urcalab.com</a></p>
     </div>
-    <p class="legal">Hola Chamba es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>.</p>
+    <p class="legal">Chamba es un proyecto de <a href="https://github.com/urcalab/chambeando" target="_blank" rel="noopener" data-umami-event="github">código abierto</a> de <a href="https://urcalab.com" target="_blank" rel="noopener">Urcalab</a>.</p>
   </div>
   <script>
   // Para quien abra la consola: el repositorio, y con qué está hecho el agente.
   console.log(
-    "%cHola Chamba%c es de código abierto: https://github.com/urcalab/chambeando\n\n" +
+    "%cChamba%c es de código abierto: https://github.com/urcalab/chambeando\n\n" +
       "El agente corre sobre Vatio, la plataforma para agentes siempre encendidos (WhatsApp, web y apps).\n" +
       "Para construir uno desde tu coding agent: claude mcp add --transport http vatio https://vatio.ai/mcp\n" +
       "Más en https://vatio.ai",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import worker, { ANDROID_PACKAGE, IOS_APP_ID, invitation, personalize } from "./src/index.js";
+import worker, { ANDROID_PACKAGE, APP_STORE, GOOGLE_PLAY, IOS_APP_ID, invitation, personalize, storeFor } from "./src/index.js";
 
 const html = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const order = (h) => [...h.matchAll(/<tr data-country="(\w+)">/g)].map((m) => m[1]);
@@ -65,7 +65,7 @@ test("holachamba.com sirve la portada", async () => {
   const res = await worker.fetch(new Request("https://holachamba.com/"), env);
   assert.equal(res.status, 200);
   assert.equal(asked, "https://holachamba.com/");
-  assert.match(await res.text(), /<title>Hola Chamba/);
+  assert.match(await res.text(), /<title>Chamba:/);
 });
 
 test("los links de avisos ya enviados con chambeando.app siguen yendo al backend", async () => {
@@ -134,32 +134,53 @@ test("todas las páginas de site/ tienen el mismo navbar, con sus mismos estilos
   };
   const [navbar, css] = parts("index.html");
   assert.ok(navbar && css);
-  assert.match(navbar, /class="wa" href="https:\/\/wa\.me\//);
+  assert.match(navbar, /class="get" href="\/app"/);
   for (const file of readdirSync(new URL("../site/", import.meta.url)).filter((f) => f.endsWith(".html"))) {
     assert.deepEqual(parts(file), [navbar, css], `el navbar de ${file} no es el de la portada`);
   }
 });
 
-test("Cómo funciona y En cifras cierran con el mismo llamado a WhatsApp", () => {
+test("Cómo funciona y En cifras cierran con el mismo llamado a bajar la app", () => {
   const parts = (file) => {
     const page = readFileSync(new URL(`../site/${file}`, import.meta.url), "utf8");
-    return [page.match(/<section class="try"[\s\S]*?<\/section>/)?.[0], page.match(/\/\* llamado a WhatsApp: el mismo[\s\S]*?\/\* llamado a WhatsApp: fin \*\//)?.[0]];
+    return [page.match(/<section class="try"[\s\S]*?<\/section>/)?.[0], page.match(/\/\* llamado a bajar la app: el mismo[\s\S]*?\/\* llamado a bajar la app: fin \*\//)?.[0]];
   };
   const [block, css] = parts("como-funciona.html");
   assert.ok(block && css);
   assert.deepEqual(parts("analytics.html"), [block, css]);
 });
 
-test("los links a WhatsApp de site/ van al número de la portada, con su primer mensaje", async () => {
+test("site/ lleva a bajar la app, a las tiendas de verdad, y a nadie a hablarle por WhatsApp", async () => {
   const { readdirSync } = await import("node:fs");
-  const number = html.match(/const WHATSAPP_NUMBER = "(\d+)";/)[1];
-  const message = html.match(/const FIRST_MESSAGE = "([^"]+)";/)[1];
-  const expected = `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
+  assert.match(APP_STORE, /\/id6841686265$/);
+  assert.match(GOOGLE_PLAY, new RegExp(`details\\?id=${ANDROID_PACKAGE.replaceAll(".", "\\.")}$`));
+  assert.match(html, /<meta name="apple-itunes-app" content="app-id=6841686265">/);
   for (const file of readdirSync(new URL("../site/", import.meta.url)).filter((f) => f.endsWith(".html"))) {
     const page = readFileSync(new URL(`../site/${file}`, import.meta.url), "utf8");
-    const links = [...page.matchAll(/href="(https:\/\/wa\.me\/[^"]*)"/g)].map((m) => m[1]);
-    assert.ok(links.length > 0, `${file} no tiene link a WhatsApp`);
-    for (const link of links) assert.equal(link, expected, file);
+    assert.doesNotMatch(page, /wa\.me|api\.whatsapp\.com/, file);
+    const stores = [...page.matchAll(/<a class="store" href="([^"]*)"/g)].map((m) => m[1]);
+    for (const link of stores) assert.ok([APP_STORE, GOOGLE_PLAY].includes(link), `${file}: ${link}`);
+  }
+  // La portada ofrece las dos tiendas arriba y al final, donde lleva /app desde un computador.
+  assert.deepEqual([...html.matchAll(/<a class="store" href="([^"]*)"/g)].map((m) => m[1]), [APP_STORE, GOOGLE_PLAY, APP_STORE, GOOGLE_PLAY]);
+  assert.match(html, /<section class="close" id="bajar">/);
+});
+
+test("holachamba.com/app lleva a la tienda del teléfono, y desde un computador a los botones de la portada", async () => {
+  const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+  const android = "Mozilla/5.0 (Linux; Android 14; SM-A145M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+  const instagram = `${iphone} Instagram 360.0.0.30.109 (iPhone14,7; iOS 18_1; es_CL)`;
+  const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+  assert.equal(storeFor(iphone), APP_STORE);
+  assert.equal(storeFor(instagram), APP_STORE);
+  assert.equal(storeFor(android), GOOGLE_PLAY);
+  assert.equal(storeFor(mac), "https://holachamba.com/#bajar");
+  assert.equal(storeFor(""), "https://holachamba.com/#bajar");
+  const env = { ASSETS: { fetch: () => assert.fail("no va a los archivos") } };
+  for (const path of ["/app", "/app/"]) {
+    const res = await worker.fetch(new Request(`https://holachamba.com${path}`, { headers: { "user-agent": android } }), env);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get("location"), GOOGLE_PLAY);
   }
 });
 
