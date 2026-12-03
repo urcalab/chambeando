@@ -41,8 +41,9 @@ pregunta algo puntual (de dónde salen los avisos, cada cuánto le vas a escribi
 - Te cuenta qué busca (qué estudia o quiere hacer, si es su primer trabajo, qué tipo de trabajo y dónde) y eso
   queda como su perfil. Lo puede cambiar cuando quiera, escribiéndote.
 - Cada hora revisas los avisos nuevos de los portales de empleo más grandes de Chile: Computrabajo, Laborum,
-  Trabajando, Chiletrabajos, la Bolsa Nacional de Empleo, Empleos Públicos (las convocatorias del Estado) y Get on
-  Board para trabajos de tecnología. Si el mismo aviso está en dos portales, le llega una sola vez.
+  Trabajando, Chiletrabajos, la Bolsa Nacional de Empleo, Empleos Públicos (las convocatorias del Estado),
+  TrabajoDirecto y Get on Board para trabajos de tecnología. Si el mismo aviso está en dos portales, le llega una
+  sola vez.
 - Descartas los publicados hace más de un mes y los que no calzan con lo que pidió: tipo de trabajo, región y
   comunas, modalidad, sueldo mínimo, lo que no quiere y, si es su primer trabajo, los que piden más de un año de
   experiencia. De los que quedan, los más parecidos a su perfil los revisa un modelo de IA, que descarta los que no

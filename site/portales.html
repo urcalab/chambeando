@@ -267,7 +267,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
       <ul class="gains">
         <li><h3>Postulantes en tu sitio</h3><p>Chamba no copia tu aviso en otra página: cada persona entra al link de tu aviso y postula ahí, con tu formulario.</p></li>
         <li><h3>Tu nombre en cada aviso</h3><p>El mensaje dice dónde se publicó: <em>«Publicado hoy en Tu Portal»</em>.</p></li>
-        <li><h3>Visitas que puedes medir</h3><p>Cada link a tu aviso lleva <code>utm_source=holachamba</code> y <code>utm_medium=referral</code>, para que veas en tu analítica cuántas personas te mandamos.</p></li>
+        <li><h3>Visitas que puedes medir</h3><p>Cada link a tu aviso lleva <code>utm_source=holachamba</code> y <code>utm_medium=referral</code> (si ya trae los tuyos, quedan los tuyos), para que veas en tu analítica cuántas personas te mandamos.</p></li>
         <li><h3>Candidatos que calzan</h3><p>Chamba no reenvía todo a todos. Solo le llega tu aviso a quien busca ese tipo de trabajo, en esa zona, y cumple lo que pides.</p></li>
       </ul>
     </div>
@@ -276,7 +276,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section>
     <div class="wrap">
       <h2>Qué formato leemos</h2>
-      <p class="intro">Una sola URL con todos tus avisos vigentes, en el formato de Jooble o el de Indeed (también RSS). Con o sin CDATA, en UTF-8 o ISO-8859-1.</p>
+      <p class="intro">Una sola URL con todos tus avisos vigentes, en el formato de Jooble o el de Indeed (también RSS). Con o sin CDATA, en UTF-8 o ISO-8859-1. La leemos una vez por hora, comprimida con gzip, y con <code>If-None-Match</code> si tu servidor da ETag.</p>
       <div class="format">
         <figure>
           <pre><code><span class="d">&lt;jobs&gt;</span>
@@ -302,9 +302,10 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
             <tr><th scope="row">Id</th><td>Para reconocer el aviso de una lectura a otra. Si no viene, usamos el link.</td></tr>
             <tr><th scope="row">Comuna y región</th><td>Cada aviso le llega a quien busca en esa zona.</td></tr>
             <tr><th scope="row">Descripción</th><td>El modelo la lee para saber qué experiencia, estudios y funciones pide.</td></tr>
+            <tr><th scope="row">Requisitos, área y Ley de Inclusión</th><td>Si vienen aparte, se suman a la descripción que lee el modelo.</td></tr>
             <tr><th scope="row">Sueldo</th><td>Va en el mensaje. Si es mensual, también se compara con el sueldo mínimo que pide cada persona.</td></tr>
             <tr><th scope="row">Jornada y modalidad</th><td>Part-time, práctica o remoto: es de lo primero que piden.</td></tr>
-            <tr><th scope="row">Publicación y vencimiento</th><td>El mensaje dice cuándo se publicó, y lo vencido no se ofrece.</td></tr>
+            <tr><th scope="row">Publicación y vencimiento</th><td>El mensaje dice cuándo se publicó. Lo vencido o publicado hace más de un mes no se ofrece.</td></tr>
           </tbody>
         </table>
       </div>

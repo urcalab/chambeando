@@ -290,7 +290,8 @@ export const JOB_KINDS = ["practica", "part_time", "full_time"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
 /**
- * Qué tipo de trabajo es un aviso, por lo que dice su jornada y su título. null si no se sabe.
+ * Qué tipo de trabajo es un aviso, por lo que dice su jornada y su título. null si no se sabe, o si dice las dos
+ * jornadas ("Part-Time & Full-Time", en trabajodirecto): sirve para quien busca cualquiera de las dos.
  * El título manda para las prácticas: los portales suelen publicarlas como "Full-time".
  */
 export function jobKind(jobType: string | null | undefined, title: string): JobKind | null {
@@ -298,9 +299,9 @@ export function jobKind(jobType: string | null | undefined, title: string): JobK
     return "practica";
   }
   const t = normalize(jobType ?? "");
-  if (/part ?time|medio tiempo|media jornada|por horas|tiempo parcial/.test(t)) return "part_time";
-  if (/full ?time|jornada completa|tiempo completo/.test(t)) return "full_time";
-  return null;
+  const part = /part ?time|medio tiempo|media jornada|por horas|tiempo parcial/.test(t);
+  const full = /full ?time|jornada completa|tiempo completo/.test(t);
+  return part === full ? null : part ? "part_time" : "full_time";
 }
 
 /** Teléfono solo con dígitos y un + adelante, para que el mismo número sea siempre la misma clave. */
