@@ -5,7 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { ZodError } from "zod";
 import { config } from "./config.ts";
 import { ingestNewRegions, runCycle } from "./cycle.ts";
-import { openDb } from "./db.ts";
+import { getUser, openDb } from "./db.ts";
 import { llmJudge, type Judge } from "./llm.ts";
 import { localEmbedder, type Embedder } from "./embed.ts";
 import { createAdmin, logCall } from "./admin.ts";
@@ -171,7 +171,8 @@ export function createApp(
       // Vatio pregunta quién es un número de WhatsApp; la firma del webhook es la autorización (app.ts).
       if (req.method === "POST" && path === "/vatio/identify") {
         audit.caller = "vatio";
-        const out = vatioIdentify(await readText(req), req.headers["vatio-signature"] as string | undefined);
+        const known = config.whatsappClosed ? (phone: string) => getUser(db, phone) !== null : undefined;
+        const out = vatioIdentify(await readText(req), req.headers["vatio-signature"] as string | undefined, { known });
         return send(res, out.status, out.body);
       }
       if (!authorized(req, apiKey)) return send(res, 401, { error: "No autorizado" });

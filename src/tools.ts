@@ -446,12 +446,28 @@ const WHATSAPP_TOOLS_APP_ONLY = new Set(["borrar_mis_datos"]);
 /**
  * Con Chamba solo en la app (`APP_ONLY`), una herramienta usada en una conversación de WhatsApp no hace lo suyo:
  * responde `solo_app` con un link nuevo para entrar a la app con la búsqueda cargada, que el agente le manda (también
- * a quien todavía no tiene perfil: entra y empieza ahí). Vatio dice el canal en `canal` (`$chat.channel`), que en
- * WhatsApp viene de Meta y no se puede falsificar. null si la herramienta sigue de largo.
+ * a quien todavía no tiene perfil: entra y empieza ahí). Con WhatsApp cerrado a gente nueva (`closed`), lo mismo, pero
+ * solo a quien no tiene su búsqueda por WhatsApp (`notOnWhatsapp`). Vatio dice el canal en `canal`
+ * (`$chat.channel`), que en WhatsApp viene de Meta y no se puede falsificar. null si la herramienta sigue de largo.
  */
-export function appOnlyReply(db: DatabaseSync, tool: string, input: unknown, appOnly = config.appOnly): { solo_app: true; link: string; vence: string } | null {
-  if (!appOnly || WHATSAPP_TOOLS_APP_ONLY.has(tool)) return null;
+export function appOnlyReply(
+  db: DatabaseSync,
+  tool: string,
+  input: unknown,
+  appOnly = config.appOnly,
+  closed = config.whatsappClosed,
+): { solo_app: true; link: string; vence: string } | null {
+  if (!(appOnly || closed) || WHATSAPP_TOOLS_APP_ONLY.has(tool)) return null;
   const p = z.object({ phone: Phone, canal: z.string().optional() }).safeParse(input);
   if (!p.success || p.data.canal !== "whatsapp" || isAppKey(p.data.phone)) return null;
+  if (!appOnly && !notOnWhatsapp(db, p.data.phone)) return null;
   return { solo_app: true, ...newAppLink(db, p.data.phone) };
+}
+
+/**
+ * Si un número de WhatsApp no tiene ahí su búsqueda: nunca la guardó (alguien nuevo) o ya entró a la app. Con WhatsApp
+ * cerrado a gente nueva, a ellos Chamba los manda a la app; los demás siguen por WhatsApp hasta la mudanza.
+ */
+export function notOnWhatsapp(db: DatabaseSync, phone: string): boolean {
+  return !getUser(db, phone) || db.prepare("SELECT 1 FROM app_sessions WHERE phone = ? LIMIT 1").get(phone) !== undefined;
 }

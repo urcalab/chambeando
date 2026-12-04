@@ -222,14 +222,16 @@ export type AppApi = ReturnType<typeof createAppApi>;
  * El identify_url de Vatio: cuando alguien escribe por WhatsApp, Vatio pregunta quién es ese número, firmado con el
  * secreto del webhook (`Vatio-Signature: t=…,v1=…`, HMAC-SHA256 de "t.cuerpo"). Se contesta con la misma identidad
  * que lleva el chat de la app (sub = phoneId del número): para Chamba, la persona de WhatsApp y la de la app son una.
- * Sin secreto o sin llave contesta 404 y la conversación de WhatsApp sigue anónima, como hasta ahora.
+ * Sin secreto o sin llave contesta 404 y la conversación de WhatsApp sigue anónima, como hasta ahora. Con WhatsApp
+ * cerrado a gente nueva (`known`), también a un número sin perfil: el agente lo ve como `Authenticated: no` y, antes de
+ * responderle, revisa si tiene su búsqueda (ver `appOnlyReply` en tools.ts).
  * Este mismo URL es el endpoint del webhook, sin eventos elegidos, y Vatio le manda todos (el ping de test_webhook,
  * los de cada mensaje): firmados, se reciben y se ignoran con 200, para que Vatio no apague el endpoint por fallas.
  */
 export function vatioIdentify(
   raw: string,
   signature: string | undefined,
-  opts: { secret?: string; identityKey?: string; at?: number } = {},
+  opts: { secret?: string; identityKey?: string; at?: number; known?: (phone: string) => boolean } = {},
 ): { status: number; body: unknown } {
   const secret = opts.secret ?? config.app.vatioWebhookSecret;
   const key = opts.identityKey ?? config.app.identityKey;
@@ -244,5 +246,6 @@ export function vatioIdentify(
   if (event.event !== "contact.identify") return { status: 200, body: { ok: true } };
   const phone = normalizePhone(event.phone ?? "");
   if (event.channel !== "whatsapp" || phone.length < 10) return { status: 404, body: { error: "No existe" } };
+  if (opts.known && !opts.known(phone)) return { status: 404, body: { error: "No existe" } };
   return { status: 200, body: { identity: chatToken(phone, null, key, at).token } };
 }

@@ -60,6 +60,8 @@ env:
     VATIO_WORKSPACE: chambeando
     LLM_MODEL: google/gemma-4-26b-a4b-it
     INGEST_EVERY_MINUTES: "60"
+    # WhatsApp cerrado a gente nueva mientras falta la app de iPhone (config.ts, whatsappClosed).
+    WHATSAPP_CERRADO: "true"
 
 # La base SQLite sobrevive a cada deploy.
 volumes:

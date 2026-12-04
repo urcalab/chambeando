@@ -2330,6 +2330,28 @@ test("solo en la app: por WhatsApp las herramientas responden con el link para e
   assert.equal(getUser(db, "+56955550000"), null);
 });
 
+test("WhatsApp cerrado a gente nueva: quien tiene su búsqueda por WhatsApp sigue ahí; alguien nuevo o que ya tiene la app, a la app", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const [conBusqueda, conApp, nuevo] = ["+56933330001", "+56933330002", "+56933330003"];
+  await tools.guardar_preferencias({ phone: conBusqueda, resumen: "garzón" });
+  await tools.guardar_preferencias({ phone: conApp, resumen: "cajera" });
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES ('h', ?, ?, ?)").run(conApp, now(), now());
+  // Quien ya tenía su búsqueda por WhatsApp sigue igual, y puede pedir el link de la app.
+  assert.equal(appOnlyReply(db, "buscar_avisos", { phone: conBusqueda, canal: "whatsapp" }, false, true), null);
+  assert.equal(appOnlyReply(db, "link_app", { phone: conBusqueda, canal: "whatsapp" }, false, true), null);
+  // Alguien nuevo no guarda nada por WhatsApp: recibe el link para entrar a la app con su número.
+  const reply = appOnlyReply(db, "ver_perfil", { phone: nuevo, canal: "whatsapp" }, false, true)!;
+  assert.equal(reply.solo_app, true);
+  assert.equal(redeemAppLink(db, reply.link.slice(-24)), nuevo);
+  assert.ok(appOnlyReply(db, "guardar_preferencias", { phone: nuevo, canal: "whatsapp", resumen: "cajero" }, false, true));
+  // Quien ya entró a la app sigue ahí, no por WhatsApp.
+  assert.ok(appOnlyReply(db, "buscar_avisos", { phone: conApp, canal: "whatsapp" }, false, true));
+  // Desde la app, nada cambia; borrar los datos sigue funcionando por WhatsApp.
+  assert.equal(appOnlyReply(db, "guardar_preferencias", { phone: nuevo, canal: "android" }, false, true), null);
+  assert.equal(appOnlyReply(db, "borrar_mis_datos", { phone: nuevo, canal: "whatsapp" }, false, true), null);
+});
+
 test("la mudanza: a quien hablaba por WhatsApp, una vez, el link para entrar a la app; nunca a quien ya la tiene o se dio de baja", async () => {
   const db = openDb(":memory:");
   const tools = createTools(db, fakeEmbed, null);
@@ -2381,6 +2403,9 @@ test("Vatio pregunta quién es un número de WhatsApp: la misma identidad que la
   assert.equal(claims.sub, phoneId("+56911223344"));
   assert.equal(claims.phone_number, "+56911223344");
   assert.equal(claims.aud, config.vatio.workspace);
+  // Con WhatsApp cerrado a gente nueva, solo se identifica a quien ya tiene su búsqueda: alguien nuevo queda anónimo.
+  assert.equal(vatioIdentify(raw, sig(secret), { secret, identityKey, at, known: () => true }).status, 200);
+  assert.equal(vatioIdentify(raw, sig(secret), { secret, identityKey, at, known: () => false }).status, 404);
   // Firma mala, vieja, o sin secreto configurado: no se contesta quién es.
   assert.equal(vatioIdentify(raw, sig("otro"), { secret, identityKey, at }).status, 401);
   assert.equal(vatioIdentify(raw, sig(secret, t - 600), { secret, identityKey, at }).status, 401);

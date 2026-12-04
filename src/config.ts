@@ -98,6 +98,14 @@ export const config = {
    * WhatsApp se les avisa una vez con `node src/cli.ts mudanza` (ver `moveToApp` en notify.ts).
    */
   appOnly: env.APP_ONLY === "true",
+  /**
+   * WhatsApp cerrado a gente nueva (WHATSAPP_CERRADO=true), desde el 4-12-2026, mientras falta la app de iPhone: quien
+   * ya tenía su búsqueda por WhatsApp sigue ahí hasta la mudanza, pero nadie más empieza por WhatsApp. A un número sin
+   * perfil, o que ya entró a la app, cada herramienta le responde `solo_app` con el link para entrar a la app
+   * (`appOnlyReply`), y Vatio no lo identifica (`vatioIdentify`): el agente lo ve como `Authenticated: no` desde el
+   * primer mensaje. APP_ONLY lo incluye.
+   */
+  whatsappClosed: env.WHATSAPP_CERRADO === "true" || env.APP_ONLY === "true",
   /** Intervalo de ingesta y recomendaciones automáticas. */
   ingestEveryMinutes: int(env.INGEST_EVERY_MINUTES, 60),
   /** Sitios Jobint a recorrer (claves de JOBINT_SITES). */
