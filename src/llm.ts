@@ -90,27 +90,44 @@ export function parseVerdicts(text: string, count: number): Verdict[] {
 /** Una respuesta del modelo a un prompt, por OpenRouter. */
 export type Complete = (prompt: string, model: string, timeoutMs?: number) => Promise<string>;
 
-export const complete: Complete = async (prompt, model, timeoutMs = 60_000) => {
-  const res = await fetch(`${config.llm.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${config.llm.apiKey}` },
-    body: JSON.stringify({
-      model,
-      // Holgado: los modelos que razonan antes de responder gastan parte de este tope en eso.
-      max_tokens: 4000,
-      // Sin temperatura fija, los mismos avisos para la misma persona salían aprobados en una corrida y rechazados
-      // en la siguiente. El juez tiene que ser repetible.
-      temperature: 0,
-      messages: [{ role: "user", content: prompt }],
-    }),
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const body = await res.text();
-  if (!res.ok) throw new Error(`El modelo respondió ${res.status}: ${body.slice(0, 200)}`);
-  const content = JSON.parse(body).choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content) throw new Error("El modelo respondió sin contenido");
-  return content;
-};
+/**
+ * Le pregunta a OpenRouter siempre con la clave principal. Si OpenRouter la rechaza (sin saldo, límite de uso, caída:
+ * cualquier respuesta de error), reintenta una vez con la de respaldo, dentro del mismo `timeoutMs`. Un tiempo agotado
+ * no se reintenta: no queda tiempo, y otra clave no lo arregla.
+ */
+export function openRouter(primaryKey: string, backupKey: string, send: typeof fetch = fetch): Complete {
+  return async (prompt, model, timeoutMs = 60_000) => {
+    const deadline = Date.now() + timeoutMs;
+    const ask = async (key: string) => {
+      const res = await send(`${config.llm.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        body: JSON.stringify({
+          model,
+          // Holgado: los modelos que razonan antes de responder gastan parte de este tope en eso.
+          max_tokens: 4000,
+          // Sin temperatura fija, los mismos avisos para la misma persona salían aprobados en una corrida y rechazados
+          // en la siguiente. El juez tiene que ser repetible.
+          temperature: 0,
+          messages: [{ role: "user", content: prompt }],
+        }),
+        signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+      });
+      return { status: res.status, ok: res.ok, body: await res.text() };
+    };
+    let res = await ask(primaryKey);
+    if (!res.ok && backupKey && deadline - Date.now() > 3_000) {
+      console.error(`OpenRouter respondió ${res.status} con la clave principal; se reintenta con la de respaldo:`, res.body.slice(0, 200));
+      res = await ask(backupKey);
+    }
+    if (!res.ok) throw new Error(`El modelo respondió ${res.status}: ${res.body.slice(0, 200)}`);
+    const content = JSON.parse(res.body).choices?.[0]?.message?.content;
+    if (typeof content !== "string" || !content) throw new Error("El modelo respondió sin contenido");
+    return content;
+  };
+}
+
+export const complete: Complete = openRouter(config.llm.apiKey, config.llm.backupApiKey);
 
 /** El juez de un modelo: `ask` le pregunta (por defecto, a OpenRouter). */
 export function modelJudge(model: string, ask: Complete = complete): Judge {

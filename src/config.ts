@@ -30,6 +30,8 @@ export const config = {
   llm: {
     baseUrl: env.LLM_BASE_URL ?? "https://openrouter.ai/api/v1",
     apiKey: env.LLM_API_KEY ?? "",
+    /** Otra clave de OpenRouter: si la principal falla (sin saldo, límite de uso), se reintenta con esta. Vacía: no hay. */
+    backupApiKey: env.LLM_API_KEY_BACKUP ?? "",
     /** El juez. Gemma 4 de Google desde el 30-11-2026; antes, anthropic/claude-haiku-5.5 (deliveries.model). */
     model: env.LLM_MODEL ?? "google/gemma-4-26b-a4b-it",
     /** El que saca los datos de cada aviso nuevo (facts.ts). */

@@ -14,7 +14,7 @@ import type { AddressInfo } from "node:net";
 import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WORDS, sameLocality, sharedWords } from "../src/ingest.ts";
 import { newRegions, sources } from "../src/cycle.ts";
 import type { Embedder } from "../src/embed.ts";
-import { buildPrompt, modelJudge, parseVerdicts, type Judge } from "../src/llm.ts";
+import { buildPrompt, modelJudge, openRouter, parseVerdicts, type Judge } from "../src/llm.ts";
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
 import { canMessageNow, countryPauseText, formatMessage, moveToApp, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
@@ -2582,6 +2582,42 @@ test("el juez con la persona esperando respeta su tope de tiempo: reintenta solo
   const budget = seen[0]!.budgetMs!;
   assert.ok(budget <= config.llm.interactiveBudgetMs && budget > config.llm.interactiveBudgetMs - 1_000, `le quedaban ${budget} ms`);
   assert.deepEqual(saved.avisos.map((a) => a.id), ["v"]);
+});
+
+test("OpenRouter usa siempre la clave principal y, si la rechaza, reintenta con la de respaldo", async () => {
+  const keys: string[] = [];
+  const reply = (status: number, content = "hola") =>
+    new Response(status === 200 ? JSON.stringify({ choices: [{ message: { content } }] }) : '{"error":"sin saldo"}', { status });
+  const fake = (statuses: Record<string, number>): typeof fetch => async (_url, init) => {
+    const key = String((init!.headers as Record<string, string>).authorization).replace("Bearer ", "");
+    keys.push(key);
+    return reply(statuses[key]!, `con ${key}`);
+  };
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    // La principal anda: la de respaldo ni se toca.
+    assert.equal(await openRouter("principal", "respaldo", fake({ principal: 200, respaldo: 200 }))("p", "m"), "con principal");
+    assert.deepEqual(keys, ["principal"]);
+    // La principal sin saldo: responde la de respaldo. Y la siguiente vez se parte de nuevo por la principal.
+    keys.length = 0;
+    const out = openRouter("principal", "respaldo", fake({ principal: 402, respaldo: 200 }));
+    assert.equal(await out("p", "m"), "con respaldo");
+    assert.equal(await out("p", "m"), "con respaldo");
+    assert.deepEqual(keys, ["principal", "respaldo", "principal", "respaldo"]);
+    // Las dos fallan: el error es el de la de respaldo.
+    await assert.rejects(openRouter("principal", "respaldo", fake({ principal: 429, respaldo: 402 }))("p", "m"), /respondió 402/);
+    // Sin clave de respaldo, el error de la principal, sin reintento.
+    keys.length = 0;
+    await assert.rejects(openRouter("principal", "", fake({ principal: 402 }))("p", "m"), /respondió 402/);
+    assert.deepEqual(keys, ["principal"]);
+    // Sin tiempo para otro intento, no se reintenta.
+    keys.length = 0;
+    await assert.rejects(openRouter("principal", "respaldo", fake({ principal: 500, respaldo: 200 }))("p", "m", 2_000), /respondió 500/);
+    assert.deepEqual(keys, ["principal"]);
+  } finally {
+    console.error = quiet;
+  }
 });
 
 test("después de un deploy la corrida espera su turno, salvo que el deploy haya cortado la anterior", () => {

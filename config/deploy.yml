@@ -41,6 +41,7 @@ env:
   secret:
     - BACKEND_API_KEY
     - LLM_API_KEY
+    - LLM_API_KEY_BACKUP
     - VATIO_SERVER_KEY
     - ADMIN_API_KEY
     - COMPUTRABAJO_PROXY_URL
