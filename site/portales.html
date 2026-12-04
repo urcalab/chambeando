@@ -197,6 +197,9 @@ header.site nav > a:not(.get) { font: 600 0.875rem/1 var(--body); color: var(--i
   .store span { font-size: 1rem; }
   .store small { font-size: 0.6875rem; }
 }
+/* La de iPhone mientras Apple la revisa: el mismo lugar, sin link. */
+.store.soon { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); }
+.store.soon:hover { transform: none; }
 @media (prefers-reduced-motion: reduce) { .get, .store { transition: none; } }
 /* navbar: fin */
 /* footer: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
@@ -328,7 +331,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
   <section class="who">
     <div class="wrap">
       <h2>Quiénes reciben tus avisos</h2>
-      <p>Jóvenes que buscan su primer trabajo, una práctica, un part-time o una jornada completa, y que le cuentan a Chamba qué buscan en su app para iPhone y Android. Mira cuántas personas usan Chamba y cuántos avisos lee de cada portal en <a href="/analytics">Chamba en cifras</a>.</p>
+      <p>Jóvenes que buscan su primer trabajo, una práctica, un part-time o una jornada completa, y que le cuentan a Chamba qué buscan en su app, ya en Android y muy pronto en iPhone. Mira cuántas personas usan Chamba y cuántos avisos lee de cada portal en <a href="/analytics">Chamba en cifras</a>.</p>
     </div>
   </section>
 

@@ -21,7 +21,9 @@ This repository holds the backend and both apps:
   avisos to everyone without the app. Once both apps are out Chamba works only in the app: with `APP_ONLY=true`
   every tool used in a WhatsApp conversation (Vatio's `$chat.channel`) answers `solo_app` with that link instead of
   doing its job (`appOnlyReply`, `src/tools.ts`), and `node src/cli.ts mudanza` tells everyone who used WhatsApp,
-  once (template `chamba_en_la_app`). Avisos reach app users as a message
+  once (template `chamba_en_la_app`). Until then, with `WHATSAPP_CERRADO=true` (on since 2026-12-04, while the iPhone app is in
+  review) nobody new starts on WhatsApp: a number with no profile, or that already uses the app, gets `solo_app` too,
+  and `/vatio/identify` answers 404 for it, so the agent sees `Authenticated: no` from the first message. Avisos reach app users as a message
   from Chamba in the app's conversation (Vatio's `POST /messages` with `channel: "app"`, `src/notify.ts`) plus a push
   that opens the chat (APNs directly on iOS, Firebase on Android), never WhatsApp.
 - `landing/` and `site/`: holachamba.com, including the link page, the files that open links in the apps and `/app`,

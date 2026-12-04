@@ -85,15 +85,20 @@ export const ANDROID_CERTS = [
 ];
 
 export const APP_STORE = "https://apps.apple.com/app/id6841686265";
+// Si la app de iPhone ya está en el App Store. Mientras Apple la revisa, el link del App Store no lleva a ninguna
+// parte: /app y la página del link de entrar le dicen al iPhone que llega pronto. Al aprobarla, true (y los botones
+// "Muy pronto en el App Store" de site/ vuelven a ser links).
+export const IOS_READY = false;
 export const GOOGLE_PLAY = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
 
 /**
  * holachamba.com/app, el link para bajar Chamba (el botón del navbar, la bio de Instagram): lleva a la tienda del
- * teléfono. Desde un computador, o un teléfono que no se reconoce, a los botones de las dos tiendas de la portada.
+ * teléfono. Desde un computador, o un teléfono que no se reconoce, a los botones de las dos tiendas de la portada; desde
+ * un iPhone también, mientras la app de iPhone no está en el App Store (`IOS_READY`).
  */
-export function storeFor(userAgent) {
+export function storeFor(userAgent, iosReady = IOS_READY) {
   if (/Android/i.test(userAgent)) return GOOGLE_PLAY;
-  if (/iPhone|iPad|iPod/i.test(userAgent)) return APP_STORE;
+  if (iosReady && /iPhone|iPad|iPod/i.test(userAgent)) return APP_STORE;
   return `${HOME}/#bajar`;
 }
 
@@ -122,7 +127,7 @@ export default {
     // Sin la app instalada, el link de entrar muestra cómo bajarla (entrar.js). El token va en la ruta: que no quede
     // en ningún caché.
     if (/^\/a\/[\w-]{4,64}\/?$/.test(pathname)) {
-      return new Response(ENTRAR_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+      return new Response(ENTRAR_HTML.replace("__IOS_READY__", String(IOS_READY)), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
     const res = await env.ASSETS.fetch(request);
     const type = res.headers.get("content-type") ?? "";

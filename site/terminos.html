@@ -105,6 +105,9 @@ header.site nav > a:not(.get) { font: 600 0.875rem/1 var(--body); color: var(--i
   .store span { font-size: 1rem; }
   .store small { font-size: 0.6875rem; }
 }
+/* La de iPhone mientras Apple la revisa: el mismo lugar, sin link. */
+.store.soon { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--line); }
+.store.soon:hover { transform: none; }
 @media (prefers-reduced-motion: reduce) { .get, .store { transition: none; } }
 /* navbar: fin */
 /* footer: el mismo en todas las páginas de site/ (lo revisa landing/landing.test.js) */
@@ -147,7 +150,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
 
   <section>
     <h2>Qué es Chamba</h2>
-    <p>Una app para iPhone y Android con un agente de IA que revisa avisos de trabajo publicados en portales de empleo y te avisa cuando aparece uno que corresponde a lo que buscas. Es gratis. Es un proyecto de código abierto de Urcalab, en Chile. Antes Chamba funcionaba por WhatsApp; hoy por WhatsApp solo te manda el link para entrar a la app.</p>
+    <p>Una app para Android (y muy pronto para iPhone) con un agente de IA que revisa avisos de trabajo publicados en portales de empleo y te avisa cuando aparece uno que corresponde a lo que buscas. Es gratis. Es un proyecto de código abierto de Urcalab, en Chile. Chamba empezó por WhatsApp; hoy funciona en la app, y por WhatsApp solo sigue atendiendo a quienes ya buscaban ahí, hasta que se pasen a la app con su búsqueda.</p>
   </section>
 
   <section>
@@ -164,7 +167,7 @@ footer.site .legal a { color: inherit; text-decoration-color: var(--line); }
     <h2>Qué datos guardamos</h2>
     <ul>
       <li><strong>El país de tu teléfono</strong>, para buscar avisos ahí. Si empiezas en la app no te pedimos tu número.</li>
-      <li><strong>Tu número de teléfono, si le escribiste a Chamba por WhatsApp</strong>: con él te mandamos el link para entrar a la app con tu búsqueda.</li>
+      <li><strong>Tu número de teléfono, si le escribiste a Chamba por WhatsApp</strong>: con él te avisamos por ahí, si ya buscabas por WhatsApp, y te mandamos el link para entrar a la app con tu búsqueda.</li>
       <li><strong>Tu perfil</strong>: lo que le cuentas al agente sobre lo que buscas (estudios, tipo de trabajo, dónde, lo que no quieres) y tu nombre si se lo dices. Si le mandas tu CV, lo lee para armar tu perfil y guarda solo lo que sirve para buscar.</li>
       <li><strong>Qué avisos te mandamos</strong>, si abriste el link y lo que nos dijiste de cada uno, para mejorar lo que te llega.</li>
       <li><strong>La conversación</strong>, con las fotos, documentos y notas de voz que le mandes, que guarda la plataforma del agente. Las notas de voz se transcriben para que el agente las entienda.</li>

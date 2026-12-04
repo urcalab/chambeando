@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import worker, { ANDROID_PACKAGE, APP_STORE, GOOGLE_PLAY, IOS_APP_ID, invitation, personalize, storeFor } from "./src/index.js";
+import worker, { ANDROID_PACKAGE, APP_STORE, GOOGLE_PLAY, IOS_APP_ID, IOS_READY, invitation, personalize, storeFor } from "./src/index.js";
 
 const html = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const order = (h) => [...h.matchAll(/<tr data-country="(\w+)">/g)].map((m) => m[1]);
@@ -154,25 +154,31 @@ test("site/ lleva a bajar la app, a las tiendas de verdad, y a nadie a hablarle 
   const { readdirSync } = await import("node:fs");
   assert.match(APP_STORE, /\/id6841686265$/);
   assert.match(GOOGLE_PLAY, new RegExp(`details\\?id=${ANDROID_PACKAGE.replaceAll(".", "\\.")}$`));
-  assert.match(html, /<meta name="apple-itunes-app" content="app-id=6841686265">/);
+  // Mientras Apple revisa la app de iPhone, ni el banner de Safari ni links al App Store: el botón dice "muy pronto".
+  assert.equal(IOS_READY, false);
+  assert.doesNotMatch(html, /apple-itunes-app/);
   for (const file of readdirSync(new URL("../site/", import.meta.url)).filter((f) => f.endsWith(".html"))) {
     const page = readFileSync(new URL(`../site/${file}`, import.meta.url), "utf8");
     assert.doesNotMatch(page, /wa\.me|api\.whatsapp\.com/, file);
     const stores = [...page.matchAll(/<a class="store" href="([^"]*)"/g)].map((m) => m[1]);
-    for (const link of stores) assert.ok([APP_STORE, GOOGLE_PLAY].includes(link), `${file}: ${link}`);
+    for (const link of stores) assert.equal(link, GOOGLE_PLAY, `${file}: ${link}`);
+    assert.doesNotMatch(page, /apps\.apple\.com/, file);
   }
-  // La portada ofrece las dos tiendas arriba y al final, donde lleva /app desde un computador.
-  assert.deepEqual([...html.matchAll(/<a class="store" href="([^"]*)"/g)].map((m) => m[1]), [APP_STORE, GOOGLE_PLAY, APP_STORE, GOOGLE_PLAY]);
+  // La portada ofrece Google Play arriba y al final, donde lleva /app desde un computador o un iPhone, y al lado
+  // de cada uno, el App Store "muy pronto".
+  assert.deepEqual([...html.matchAll(/<a class="store" href="([^"]*)"/g)].map((m) => m[1]), [GOOGLE_PLAY, GOOGLE_PLAY]);
+  assert.equal([...html.matchAll(/<span class="store soon" aria-label="App Store: muy pronto">/g)].length, 2);
   assert.match(html, /<section class="close" id="bajar">/);
 });
 
-test("holachamba.com/app lleva a la tienda del teléfono, y desde un computador a los botones de la portada", async () => {
+test("holachamba.com/app lleva a la tienda del teléfono, y desde un computador (o un iPhone, hasta que esté la app) a los botones de la portada", async () => {
   const iphone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
   const android = "Mozilla/5.0 (Linux; Android 14; SM-A145M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
   const instagram = `${iphone} Instagram 360.0.0.30.109 (iPhone14,7; iOS 18_1; es_CL)`;
   const mac = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-  assert.equal(storeFor(iphone), APP_STORE);
-  assert.equal(storeFor(instagram), APP_STORE);
+  assert.equal(storeFor(iphone), "https://holachamba.com/#bajar");
+  assert.equal(storeFor(iphone, true), APP_STORE);
+  assert.equal(storeFor(instagram, true), APP_STORE);
   assert.equal(storeFor(android), GOOGLE_PLAY);
   assert.equal(storeFor(mac), "https://holachamba.com/#bajar");
   assert.equal(storeFor(""), "https://holachamba.com/#bajar");
@@ -211,8 +217,10 @@ test("el link para entrar a la app: la abre si está instalada, y si no, muestra
   assert.equal(page.status, 200);
   assert.equal(page.headers.get("cache-control"), "no-store");
   const html = await page.text();
-  assert.match(html, /apps\.apple\.com\/app\/id6841686265/);
   assert.match(html, /details\?id=com\.holachamba\.app/);
+  // Hasta que esté la app de iPhone, el botón del App Store se esconde y el iPhone lee que llega pronto.
+  assert.match(html, /const iosReady = false;/);
+  assert.match(html, /id="ios-pronto" hidden/);
   assert.match(html, /<meta name="referrer" content="no-referrer">/);
   assert.doesNotMatch(html, /umami/); // la analítica no ve el token
   // Otra ruta bajo /a/ no es un link.

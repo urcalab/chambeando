@@ -1,5 +1,5 @@
 # link_app
-description: Da el link para entrar a la app de Chamba (iPhone y Android) sin escribir el número. Sirve una vez y por una semana. Si no tiene la app, el link lo lleva a la tienda.
+description: Da el link para entrar a la app de Chamba (ya en Android; la de iPhone llega pronto) sin escribir el número. Sirve una vez y por una semana. Si no tiene la app, el link lo lleva a Google Play.
 when_to_use: La persona pide la app, pregunta cómo bajarla o cómo entrar, o escribe que quiere entrar a la app (el botón de la app manda "Hola Chamba, quiero entrar a la app"). También si dice que el link que le mandaste ya no sirve.
 parameters:
   type: object
