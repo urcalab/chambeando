@@ -49,7 +49,7 @@ jobs:
       - name: Check
         run: |
           for i in 1 2 3 4 5 6; do
-            curl -fsS https://holachamba.com/ | grep -q "<title>Hola Chamba" \
+            curl -fsS https://holachamba.com/ | grep -q "<title>Chamba" \
               && curl -sS -o /dev/null -w "%{redirect_url}" https://chambeando.app/ | grep -qx "https://holachamba.com/" \
               && exit 0
             sleep 10
