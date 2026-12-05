@@ -361,7 +361,7 @@ export function moveText(link: string): string {
 export async function moveToApp(
   db: DatabaseSync,
   send: Sender,
-  opts: { dryRun?: boolean; at?: Date; appOnly?: boolean } = {},
+  opts: { dryRun?: boolean; at?: Date; appOnly?: boolean; paused?: boolean } = {},
 ): Promise<{ to: number; sent: number; failed: number; errors: string[] }> {
   const at = opts.at ?? new Date();
   const demo = normalizePhone(config.app.demoPhone);
@@ -377,6 +377,7 @@ export async function moveToApp(
     .filter((u) => !isAppKey(u.phone) && u.phone !== demo);
   const out = { to: users.length, sent: 0, failed: 0, errors: [] as string[] };
   if (opts.dryRun) return out;
+  if (opts.paused ?? config.whatsappPaused) throw new Error("WhatsApp está en pausa (WHATSAPP_PAUSA): no se le escribe a nadie por ahí.");
   if (!(opts.appOnly ?? config.appOnly)) throw new Error("Primero APP_ONLY=true: si no, quien responda por WhatsApp sigue conversando ahí.");
   for (const user of users) {
     const { link } = newAppLink(db, user.phone, at.getTime());
@@ -446,9 +447,10 @@ export type CountrySync = { paused: number; reopened: number; waiting: number; f
 export async function syncCountries(
   db: DatabaseSync,
   send: Sender,
-  opts: { at?: Date; ignoreSchedule?: boolean } = {},
+  opts: { at?: Date; ignoreSchedule?: boolean; whatsapp?: boolean } = {},
 ): Promise<CountrySync> {
   const at = opts.at ?? new Date();
+  const whatsapp = opts.whatsapp ?? !config.whatsappPaused;
   const out: CountrySync = { paused: 0, reopened: 0, waiting: 0, failed: 0, errors: [] };
   const back = new Date(at.getTime() - 3 * 86_400_000).toISOString();
   const waiting = db
@@ -467,7 +469,7 @@ export async function syncCountries(
     }
     try {
       // La cuenta de revisión de las tiendas no es un número de verdad: queda en espera sin aviso.
-      const reached = user.phone === normalizePhone(config.app.demoPhone) || (await sendCountryNotice(db, user, send, at));
+      const reached = user.phone === normalizePhone(config.app.demoPhone) || (await sendCountryNotice(db, user, send, at, whatsapp));
       // Si resultó que se dio de baja, ya quedó en pausa por eso.
       if (reached) pauseUser(db, user.phone, "pais", at.toISOString());
       db.prepare("DELETE FROM deliveries WHERE phone = ? AND status = 'pending'").run(user.phone);
@@ -480,8 +482,11 @@ export async function syncCountries(
   return out;
 }
 
-/** El aviso de la lista de espera: en el chat de la app si tiene una conversación ahí, si no por WhatsApp. */
-async function sendCountryNotice(db: DatabaseSync, user: User, send: Sender, at: Date): Promise<boolean> {
+/**
+ * El aviso de la lista de espera: en el chat de la app si tiene una conversación ahí, si no por WhatsApp. Con WhatsApp
+ * en pausa (`whatsapp` false), quien no lo tiene en la app pasa a la lista de espera sin aviso.
+ */
+async function sendCountryNotice(db: DatabaseSync, user: User, send: Sender, at: Date, whatsapp = true): Promise<boolean> {
   const country = COUNTRIES[user.country];
   const text = countryPauseText(country);
   const key = createHash("sha256").update(`${user.phone}|pais|${user.country}|${localNow(user.country, at).date}`).digest("hex").slice(0, 32);
@@ -497,6 +502,7 @@ async function sendCountryNotice(db: DatabaseSync, user: User, send: Sender, at:
     }
     if (res.code !== NO_APP_CHAT) throw new Error(`Vatio ${res.status} ${res.code ?? ""} al avisar la lista de espera: ${res.message ?? ""}`);
   }
+  if (!whatsapp) return true;
   return sendNotice(db, user, send, { text, key, template: config.vatio.countryPauseTemplate, params: [country] }, at);
 }
 

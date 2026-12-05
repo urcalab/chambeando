@@ -83,13 +83,13 @@ export const config = {
    * Si los avisos le llegan por WhatsApp a quien no tiene la app. Cuando la app esté en las tiendas se apaga
    * (WHATSAPP_ALERTS=false): WhatsApp queda como puerta de entrada y los avisos van por push.
    */
-  whatsappAlerts: env.WHATSAPP_ALERTS !== "false",
+  whatsappAlerts: env.WHATSAPP_ALERTS !== "false" && env.WHATSAPP_PAUSA !== "true",
   /**
    * Con las apps en las tiendas (APP_INVITES=true), a quien no tiene la app Chamba ya no le manda avisos por WhatsApp:
    * le manda el link para bajarla y entrar con su búsqueda ya cargada, y sus avisos lo esperan en la app (ver inviteTo
    * en notify.ts). Manda sobre WHATSAPP_ALERTS.
    */
-  appInvites: env.APP_INVITES === "true" || env.APP_ONLY === "true",
+  appInvites: (env.APP_INVITES === "true" || env.APP_ONLY === "true") && env.WHATSAPP_PAUSA !== "true",
   /**
    * Chamba solo en la app (APP_ONLY=true), desde que las dos apps están en las tiendas: por WhatsApp ya no busca, no
    * guarda nada ni manda avisos. Cada herramienta que el agente usa en una conversación de WhatsApp responde
@@ -97,7 +97,16 @@ export const config = {
    * `appOnlyReply` en tools.ts). Borrar los datos sigue funcionando. Incluye APP_INVITES. A quienes ya hablaban por
    * WhatsApp se les avisa una vez con `node src/cli.ts mudanza` (ver `moveToApp` en notify.ts).
    */
-  appOnly: env.APP_ONLY === "true",
+  appOnly: env.APP_ONLY === "true" || env.WHATSAPP_PAUSA === "true",
+  /**
+   * WhatsApp en pausa (WHATSAPP_PAUSA=true), desde el 5-12-2026, porque su costo se disparó (US$152 en una semana, dos
+   * tercios en respuestas): Chamba no le escribe a nadie por WhatsApp, ni avisos (como texto o plantilla), ni
+   * invitaciones a la app, ni el aviso de la pausa o de la lista de espera. Sus avisos lo esperan en la app. Por
+   * WhatsApp el agente solo responde el traspaso: que ahí ya no le llegan avisos y que se pase a la app de Android con
+   * su link (la de iPhone, muy pronto). Incluye APP_ONLY, salvo las invitaciones. Que el número deje de responder del
+   * todo no es de aquí: es Live en el WhatsApp de Vatio (`update_whatsapp`), porque Vatio no deja al agente callarse.
+   */
+  whatsappPaused: env.WHATSAPP_PAUSA === "true",
   /**
    * WhatsApp cerrado a gente nueva (WHATSAPP_CERRADO=true), desde el 4-12-2026, mientras falta la app de iPhone: quien
    * ya tenía su búsqueda por WhatsApp sigue ahí hasta la mudanza, pero nadie más empieza por WhatsApp. A un número sin
@@ -105,7 +114,7 @@ export const config = {
    * (`appOnlyReply`), y Vatio no lo identifica (`vatioIdentify`): el agente lo ve como `Authenticated: no` desde el
    * primer mensaje. APP_ONLY lo incluye.
    */
-  whatsappClosed: env.WHATSAPP_CERRADO === "true" || env.APP_ONLY === "true",
+  whatsappClosed: env.WHATSAPP_CERRADO === "true" || env.APP_ONLY === "true" || env.WHATSAPP_PAUSA === "true",
   /** Intervalo de ingesta y recomendaciones automáticas. */
   ingestEveryMinutes: int(env.INGEST_EVERY_MINUTES, 60),
   /** Sitios Jobint a recorrer (claves de JOBINT_SITES). */

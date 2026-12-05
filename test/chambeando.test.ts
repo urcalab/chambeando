@@ -2352,6 +2352,41 @@ test("WhatsApp cerrado a gente nueva: quien tiene su búsqueda por WhatsApp sigu
   assert.equal(appOnlyReply(db, "borrar_mis_datos", { phone: nuevo, canal: "whatsapp" }, false, true), null);
 });
 
+test("con WhatsApp en pausa no sale nada por WhatsApp: ni avisos, ni invitaciones, ni la pausa, ni la lista de espera", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const [wa, quiet, closing, inApp] = ["+56944440001", "+56944440002", "+51944440003", "+56944440004"];
+  for (const phone of [wa, quiet, closing, inApp]) await tools.guardar_preferencias({ phone, resumen: "contador" });
+  await addJob(db, { id: "p1", title: "Contador" });
+  for (const phone of [wa, quiet, inApp]) {
+    db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'p1', 1, 'pending', ?)").run(phone, now());
+  }
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES ('h', ?, ?, ?)").run(inApp, now(), now());
+  // Uno con tres mensajes sin responder, que sin la pausa recibiría el aviso de la pausa.
+  db.prepare("UPDATE users SET unanswered = ?, last_message_id = 9 WHERE phone = ?").run(config.maxUnanswered, quiet);
+  db.prepare("UPDATE users SET country = 'AR' WHERE phone = ?").run(closing);
+  const msgs: Array<Parameters<Sender>[0]> = [];
+  const send: Sender = async (m) => (msgs.push(m), { status: 202, id: msgs.length });
+  const at = new Date("2026-12-07T15:00:00Z");
+
+  const countries = await syncCountries(db, send, { at, whatsapp: false });
+  assert.equal(countries.paused, 1);
+  assert.deepEqual([getUser(db, closing)!.active, getUser(db, closing)!.paused_reason], [false, "pais"]);
+  const out = await notifyAll(db, send, { at, push: null, whatsapp: false, invites: false, replied: async () => false });
+  assert.deepEqual([out.held, out.app, out.paused], [2, 1, 0]);
+  // Solo le escribe a quien tiene la app, en su chat; los demás conservan sus avisos para cuando entren.
+  assert.deepEqual(msgs.map((m) => [m.to, m.channel]), [[inApp, "app"]]);
+  assert.equal(getUser(db, quiet)!.active, true);
+  const pending = (phone: string) => (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n;
+  assert.deepEqual([wa, quiet].map(pending), [1, 1]);
+  // Por WhatsApp, a quien ya buscaba ahí, cada herramienta responde el traspaso a la app; borrar sus datos sigue.
+  assert.equal(appOnlyReply(db, "buscar_avisos", { phone: wa, canal: "whatsapp" }, true, true)!.solo_app, true);
+  assert.equal(appOnlyReply(db, "borrar_mis_datos", { phone: wa, canal: "whatsapp" }, true, true), null);
+  // Y la mudanza, que manda una plantilla a todos, no corre.
+  await assert.rejects(moveToApp(db, send, { at, appOnly: true, paused: true }), /WHATSAPP_PAUSA/);
+  assert.equal(msgs.length, 1);
+});
+
 test("la mudanza: a quien hablaba por WhatsApp, una vez, el link para entrar a la app; nunca a quien ya la tiene o se dio de baja", async () => {
   const db = openDb(":memory:");
   const tools = createTools(db, fakeEmbed, null);

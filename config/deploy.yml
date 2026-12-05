@@ -62,6 +62,9 @@ env:
     INGEST_EVERY_MINUTES: "60"
     # WhatsApp cerrado a gente nueva mientras falta la app de iPhone (config.ts, whatsappClosed).
     WHATSAPP_CERRADO: "true"
+    # WhatsApp en pausa por su costo: no se le escribe a nadie por ahí y el agente solo responde el traspaso a la app
+    # (config.ts, whatsappPaused).
+    WHATSAPP_PAUSA: "true"
 
 # La base SQLite sobrevive a cada deploy.
 volumes:
