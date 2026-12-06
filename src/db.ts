@@ -169,8 +169,9 @@ CREATE INDEX IF NOT EXISTS api_log_at ON api_log(at);
 CREATE TRIGGER IF NOT EXISTS api_log_no_update BEFORE UPDATE ON api_log
 BEGIN SELECT RAISE(ABORT, 'api_log es de solo agregar'); END;
 
--- Cada pausa y reanudación de una persona, con el motivo de la pausa: cuántos se pausan por no responder y cuántos
--- vuelven. Se borran con sus datos.
+-- Lo que hace cada persona que conviene contar: cada pausa y reanudación, con el motivo de la pausa (cuántos se pausan
+-- por no responder y cuántos vuelven), cuando empieza en la app, cuando comparte Chamba y cuando le pide que postule
+-- por ella. Se borran con sus datos.
 CREATE TABLE IF NOT EXISTS user_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   phone TEXT NOT NULL,

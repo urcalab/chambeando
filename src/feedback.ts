@@ -89,9 +89,21 @@ export function stats(db: DatabaseSync, days = 7) {
      WHERE d.useful = 0 AND d.feedback IS NOT NULL AND d.created_at >= ? ORDER BY d.sent_at DESC LIMIT 20`,
     since,
   );
+  // Cuántas veces y cuántas personas le pidieron a Chamba que postule por ellas, y lo último que pidieron.
+  const applyRequests = {
+    ...one<{ requests: number; people: number }>(
+      "SELECT COUNT(*) requests, COUNT(DISTINCT phone) people FROM user_events WHERE kind = 'pide_postular' AND at >= ?",
+      since,
+    ),
+    recent: all<{ at: string; pedido: string | null }>(
+      "SELECT at, reason pedido FROM user_events WHERE kind = 'pide_postular' AND at >= ? ORDER BY id DESC LIMIT 20",
+      since,
+    ),
+  };
   return {
     days,
     users,
+    apply_requests: applyRequests,
     funnel: {
       ...funnel,
       rejected_pct: pct(funnel.rejected!, funnel.evaluated!),

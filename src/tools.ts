@@ -435,6 +435,16 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       if (isAppKey(p.phone)) throw new ToolError(409, "Ya está en la app: te escribe desde ahí.");
       return newAppLink(db, p.phone);
     },
+
+    /**
+     * Pidió que Chamba postule por la persona ("¿puedes postular por mí?"). Chamba no lo hace: solo se anota, con lo
+     * que pidió, para saber cuántos lo quieren (`apply_requests` en las estadísticas). Se borra con sus datos.
+     */
+    async pide_postular(input: unknown) {
+      const p = z.object({ phone: Phone, pedido: z.string().trim().max(300).nullish() }).parse(input);
+      db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'pide_postular', ?)").run(p.phone, now(), p.pedido || null);
+      return { anotado: true };
+    },
   };
 }
 

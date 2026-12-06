@@ -6,14 +6,13 @@ import worker, { ANDROID_PACKAGE, APP_STORE, GOOGLE_PLAY, IOS_APP_ID, IOS_READY,
 const html = readFileSync(new URL("../site/index.html", import.meta.url), "utf8");
 const order = (h) => [...h.matchAll(/<tr data-country="(\w+)">/g)].map((m) => m[1]);
 
-test("la portada muestra Chile, y en Chile el precio en pesos", () => {
+test("la portada muestra Chile, y en Chile una ciudad de Chile en el chat de ejemplo", () => {
   assert.deepEqual(order(html), ["CL"]);
   const cl = personalize(html, "CL");
   assert.deepEqual(order(cl), ["CL"]);
   assert.match(cl, /<span data-geo="city">Santiago<\/span>/);
   assert.match(cl, /<span data-geo="place">Providencia, Región Metropolitana<\/span>/);
-  assert.match(cl, /<b data-geo="price">\$4\.990<\/b>/);
-  assert.match(html, /<b data-geo="price">USD 5<\/b>/);
+  assert.doesNotMatch(html, /Chamba Pro|data-geo="price"/);
 });
 
 test("un país sin servicio recibe la página sin cambios", () => {

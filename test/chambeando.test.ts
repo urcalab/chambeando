@@ -2352,6 +2352,20 @@ test("WhatsApp cerrado a gente nueva: quien tiene su búsqueda por WhatsApp sigu
   assert.equal(appOnlyReply(db, "borrar_mis_datos", { phone: nuevo, canal: "whatsapp" }, false, true), null);
 });
 
+test("cuando alguien le pide a Chamba que postule por él, se anota para contarlo, y se borra con sus datos", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const [a, b] = ["+56955550001", "+56955550002"];
+  assert.deepEqual(await tools.pide_postular({ phone: a, pedido: "¿puedes postular por mí al de cajero?" }), { anotado: true });
+  await tools.pide_postular({ phone: a, pedido: null });
+  await tools.pide_postular({ phone: b });
+  const s = stats(db, 7).apply_requests;
+  assert.deepEqual([s.requests, s.people], [3, 2]);
+  assert.equal(s.recent.at(-1)!.pedido, "¿puedes postular por mí al de cajero?");
+  await tools.borrar_mis_datos({ phone: a });
+  assert.deepEqual([stats(db, 7).apply_requests.requests, stats(db, 7).apply_requests.people], [1, 1]);
+});
+
 test("con WhatsApp en pausa no sale nada por WhatsApp: ni avisos, ni invitaciones, ni la pausa, ni la lista de espera", async () => {
   const db = openDb(":memory:");
   const tools = createTools(db, fakeEmbed, null);

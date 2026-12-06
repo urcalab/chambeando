@@ -358,8 +358,8 @@ unos 780 MB.
 `site/` es estática, sin build: `index.html`, `terminos.html`, `como-funciona.html` (cómo se eligen los avisos, con un
 mapa interactivo del parecido), `analytics.html` (las cifras públicas), `portales.html` (cómo un portal suma sus
 avisos con su feed XML) y las imágenes. La publica un Worker de Cloudflare
-(`landing/`) que en la portada pone primero el país de quien visita, usa una ciudad de ese país en el chat de
-ejemplo y muestra el precio del plan Pro en su moneda. El botón de WhatsApp se activa con el número del agente en
+(`landing/`) que en la portada pone primero el país de quien visita y usa una ciudad de ese país en el chat
+de ejemplo. El botón de WhatsApp se activa con el número del agente en
 `WHATSAPP_NUMBER`, al final de `index.html`; mientras esté vacío dice "Muy pronto". Las visitas se miden con Umami.
 
 ## Contacto

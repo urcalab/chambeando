@@ -1,18 +1,17 @@
 import { ENTRAR_HTML } from "./entrar.js";
 
 // Sirve site/ y, en la portada, adapta lo que depende del país del visitante (request.cf.country,
-// que Cloudflare resuelve por IP): el país primero en la tabla de fuentes, la ciudad del chat de ejemplo
-// y el precio de Chamba Pro. La URL es la misma para todos.
+// que Cloudflare resuelve por IP): el país primero en la tabla de fuentes y la ciudad del chat de ejemplo. La URL es
+// la misma para todos.
 
-// Precio de Chamba Pro: unos 5 USD llevados a un precio redondo (1.014 CLP por dólar el 22-11-2026). Desde el
-// 2-12-2026 el servicio está abierto solo en Chile; México ($99 MXN, Guadalajara), Perú (S/ 16.90, Lima) y Colombia
-// ($16.900 COP, Medellín) volverían aquí al abrir. Quien visita desde otro país ve la página tal cual, en dólares.
+// Desde el 2-12-2026 el servicio está abierto solo en Chile; México (Guadalajara), Perú (Lima) y Colombia (Medellín)
+// volverían aquí al abrir. Quien visita desde otro país ve la página tal cual.
 export const GEO = {
-  CL: { name: "Chile", city: "Santiago", place: "Providencia, Región Metropolitana", price: "$4.990" },
+  CL: { name: "Chile", city: "Santiago", place: "Providencia, Región Metropolitana" },
 };
 
 const setGeo = (html, key, value) =>
-  // Con una función y no con "$1...": un precio como "$16.900" se leería como el grupo $1.
+  // Con una función y no con "$1...", por si un valor trae un "$".
   html.replace(new RegExp(`(<(span|b) data-geo="${key}">)[^<]*(</\\2>)`, "g"), (_m, open, _tag, close) => open + value + close);
 
 /** La portada para un país. Un país sin servicio (o desconocido) recibe la página tal cual. */
@@ -21,7 +20,6 @@ export function personalize(html, country) {
   if (!geo) return html;
   let out = setGeo(html, "city", geo.city);
   out = setGeo(out, "place", geo.place);
-  out = setGeo(out, "price", geo.price);
   // La fila del país pasa al comienzo de la tabla.
   const row = out.match(new RegExp(`[ \\t]*<tr data-country="${country}">[\\s\\S]*?</tr>\\n?`));
   const body = out.indexOf("<tbody>");

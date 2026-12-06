@@ -1,0 +1,22 @@
+# pide_postular
+description: Anota que la persona pidió que postules por ella, con lo que pidió. No postula ni cambia nada; solo sirve para saber cuántos lo quieren.
+when_to_use: La persona te pide que postules por ella o le mandes su CV a un aviso ("¿puedes postular por mí?", "postula tú", "mándale mi CV"). Una vez por conversación.
+parameters:
+  type: object
+  properties:
+    pedido: { type: string, description: "Lo que pidió, en pocas palabras y con sus palabras." }
+access: public
+request:
+  method: POST
+  path: /tools/pide_postular
+  requires: ["contact.phone_number || auth.subject"]
+  body:
+    phone: "$contact.phone_number || $auth.subject"
+    canal: "$chat.channel"
+    pedido: null
+respond:
+  data:
+    anotado: "$.anotado"
+    solo_app: "$.solo_app"
+    link: "$.link"
+  message: Anotado.
