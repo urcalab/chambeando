@@ -1,5 +1,6 @@
 package com.holachamba.app
 
+import ai.vatio.ReplyStyle
 import ai.vatio.Vatio
 import ai.vatio.VatioChat
 import ai.vatio.VatioException
@@ -148,7 +149,7 @@ class Estado(private val app: Context) {
         pila.add(Pantalla.Historial)
     }
 
-    /** Vuelve a leer a la persona: los avisos nuevos, el perfil y el token del chat, que dura 12 horas. */
+    /** Vuelve a leer a la persona: los avisos nuevos, el perfil y el token del chat, que dura 30 días. */
     suspend fun refrescar() {
         if (sesion == null) return
         try {
@@ -279,15 +280,19 @@ class Estado(private val app: Context) {
         // Uno guardado que ya venció no sirve para abrir el chat: se espera el que trae /app/yo.
         if (persona.venceChat?.isBefore(ahora) == true) return
         chat?.close()
-        val nuevo = VatioChat(vatio, visitorToken = token)
+        // `PACED`: Chamba espera a que la persona deje de escribir antes de contestar, y si escribe de nuevo mientras
+        // contesta, rehace la respuesta leyendo todo. Con `STREAM` contestaba cada mensaje por separado y las
+        // respuestas se cruzaban. Las respuestas siguen saliendo enteras (`split_replies: false` en Vatio).
+        val nuevo = VatioChat(vatio, visitorToken = token, replyStyle = ReplyStyle.PACED)
         chat = nuevo
         venceChat = persona.venceChat
         chatCreado = SystemClock.elapsedRealtime()
         scope.launch {
             abriendoChat = true
             try {
-                // Sin una conversación guardada en este teléfono (otra instalación, o pasaron las 12 horas de la
-                // credencial) se abre la última que tuvo con Chamba, en vez de empezar de cero.
+                // Sin una conversación guardada en este teléfono (otra instalación, o venció la credencial de la
+                // conversación) se abre la última que tuvo con Chamba, en vez de empezar de cero. Vatio la identifica
+                // al listarla con el token: `open` no lo hace, y antes quedaba con el token vencido.
                 if (nuevo.canResume) nuevo.resume() else vatio.conversations(token).firstOrNull()?.let { nuevo.open(it) }
             } catch (_: VatioException) {
             } finally {

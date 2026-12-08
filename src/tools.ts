@@ -56,6 +56,7 @@ const Preferences = z.object({
   comunas: z.array(z.string().trim().min(1).max(60)).max(15).optional(),
   sueldo_minimo: z.number().int().nonnegative().nullable().optional(),
   excluir: z.array(z.string().trim().min(1)).max(20).optional(),
+  vaciar: z.array(z.enum(["tipos", "cargos", "regiones", "comunas", "modalidades", "sueldo_minimo", "excluir"])).optional(),
 });
 
 /** Un aviso como lo ven el agente y la app. */
@@ -134,6 +135,13 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
 
   return async function saveProfile(input: unknown): Promise<{ user: User; queries: Float32Array[]; isNew: boolean }> {
     const p = Preferences.parse(input);
+    // Vatio no manda una lista vacía ni un null (los toma como "no vino"), así que `comunas: []` no llegaba y el perfil
+    // no cambiaba: el agente intentaba varias veces abrir la búsqueda a toda la región, sin lograrlo (conversaciones
+    // del 5 al 8 de diciembre de 2026). Para quitar algo lo nombra en `vaciar`; si además lo manda con datos, valen esos.
+    for (const field of p.vaciar ?? []) {
+      if (p[field] != null) continue;
+      (p as Record<string, unknown>)[field] = field === "sueldo_minimo" ? null : [];
+    }
     const old = getUser(db, p.phone);
     // El país sale del código del número (o del que dijo su teléfono al empezar en la app); `pais` lo cambia si la
     // persona busca en otro. Un país de Latinoamérica que está cerrado no rechaza a nadie: el perfil se guarda y queda
@@ -450,8 +458,11 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
 
 export type Tools = ReturnType<typeof createTools>;
 
-/** Lo único que Chamba hace por WhatsApp con `APP_ONLY`: borrar los datos de quien lo pida. */
-const WHATSAPP_TOOLS_APP_ONLY = new Set(["borrar_mis_datos"]);
+/**
+ * Lo único que Chamba hace por WhatsApp con `APP_ONLY`: borrar los datos de quien lo pida, y anotar lo que cuenta de un
+ * aviso que ya le llegó ("me sirvió el 3", "ya postulé"), que con WhatsApp en pausa se perdía.
+ */
+const WHATSAPP_TOOLS_APP_ONLY = new Set(["borrar_mis_datos", "registrar_opinion"]);
 
 /**
  * Con Chamba solo en la app (`APP_ONLY`), una herramienta usada en una conversación de WhatsApp no hace lo suyo:

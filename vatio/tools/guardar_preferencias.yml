@@ -11,21 +11,21 @@ parameters:
     primer_trabajo: { type: boolean, description: "true si busca su primer trabajo; false si ya ha trabajado en lo suyo." }
     tipos:
       type: array
-      description: "Tipo de trabajo que busca. Vacío si le da lo mismo."
+      description: "Tipo de trabajo que busca. Si le da lo mismo, no lo mandes; para quitar los que tenía, vaciar."
       items: { type: string, enum: [practica, part_time, full_time] }
     cargos: { type: array, maxItems: 10, items: { type: string }, description: "Hasta 10 cargos a los que postularía, como 'analista contable'. Cargos, no empresas ni lugares." }
     regiones:
       type: array
-      description: "Región, provincia, estado o departamento donde busca, no la ciudad (esa va en comunas). Vacío si le da lo mismo."
+      description: "Región, provincia, estado o departamento donde busca, no la ciudad (esa va en comunas). Si le da lo mismo, no lo mandes; para quitar las que tenía, vaciar."
       items: { type: string }
     comunas:
       type: array
       maxItems: 15
-      description: "Comunas o ciudades donde puede ir a trabajar, con las vecinas que le sirven, como ['Maipú', 'Cerrillos', 'Estación Central']. Los avisos presenciales de otras comunas no le llegan. Siempre la lista completa. Una lista vacía las quita: le sirve toda su región."
+      description: "Comunas o ciudades donde puede ir a trabajar, con las vecinas que le sirven, como ['Maipú', 'Cerrillos', 'Estación Central']. Los avisos presenciales de otras comunas no le llegan. Siempre la lista completa. Para quitarlas todas (le sirve toda su región), vaciar."
       items: { type: string }
     modalidades:
       type: array
-      description: "Las que le sirven; vacío es cualquiera. Solo si alguna no le sirve. Si además de donde busca le sirve remoto, eso suma: no lo dejes solo en remoto."
+      description: "Las que le sirven; sin modalidades es cualquiera. Solo si alguna no le sirve; para quitar las que tenía, vaciar. Si además de donde busca le sirve remoto, eso suma: no lo dejes solo en remoto."
       items: { type: string, enum: [presencial, hibrido, remoto] }
     solo_en:
       type: object
@@ -35,6 +35,10 @@ parameters:
         hibrido: { type: array, items: { type: string }, description: "Regiones donde le sirve híbrido, solo si es distinto de presencial." }
     sueldo_minimo: { type: integer, description: "Sueldo mensual mínimo en la moneda de su país, solo si lo dijo." }
     excluir: { type: array, items: { type: string }, description: "Lo que dice que no quiere, como 'atención de público', 'call center' o 'turnos de noche'." }
+    vaciar:
+      type: array
+      description: "Lo que quiere quitar entero de su perfil, como ['comunas'] si le sirve toda su región. Una lista vacía no llega: para quitar algo, nómbralo aquí."
+      items: { type: string, enum: [tipos, cargos, regiones, comunas, modalidades, sueldo_minimo, excluir] }
 access: public
 request:
   method: POST
@@ -57,6 +61,7 @@ request:
     comunas:
     sueldo_minimo:
     excluir:
+    vaciar:
 respond:
   data:
     avisos: "$.avisos"

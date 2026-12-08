@@ -15,7 +15,7 @@ import { companyKey, dedupeKey, differentSalary, ingest, localityOf, SAME_AD_WOR
 import { newRegions, sources } from "../src/cycle.ts";
 import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, modelJudge, openRouter, parseVerdicts, type Judge } from "../src/llm.ts";
-import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank } from "../src/match.ts";
+import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank, sameAd } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
 import { canMessageNow, countryPauseText, formatMessage, moveToApp, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, computrabajoOpen, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
@@ -275,6 +275,24 @@ test("comunas: se guardan, se conservan, una lista vacía las quita y el juez la
   assert.match(buildPrompt(wide, [], []), /Si no nombró comunas ni ciudades, le sirve cualquier lugar de sus regiones/);
 });
 
+test("vaciar: quita listas y el sueldo mínimo, porque Vatio no manda una lista vacía ni un null", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56977770002";
+  await tools.guardar_preferencias({
+    phone, resumen: "bodeguero", regiones: ["Valparaíso"], comunas: ["Viña del Mar"], excluir: ["turnos 7x7"],
+    tipos: ["full_time"], sueldo_minimo: 600000,
+  });
+  const saved = await tools.guardar_preferencias({ phone, vaciar: ["comunas", "regiones", "excluir", "sueldo_minimo"] });
+  assert.deepEqual(
+    [saved.preferencias.comunas, saved.preferencias.regiones, saved.preferencias.excluir, saved.preferencias.sueldo_minimo, saved.preferencias.tipos],
+    [[], [], [], null, ["full_time"]],
+  );
+  // Si además manda la lista con datos, valen esos.
+  const both = await tools.guardar_preferencias({ phone, comunas: ["Quilpué"], vaciar: ["comunas", "tipos"] });
+  assert.deepEqual([both.preferencias.comunas, both.preferencias.tipos], [["Quilpué"], []]);
+});
+
 test("parseVerdicts tolera texto alrededor del JSON y avisos que faltan", () => {
   const v = parseVerdicts('Claro:\n```json\n{"avisos":[{"n":2,"sirve":true,"motivo":"calza"}]}\n```', 3);
   assert.deepEqual(v.map((x) => x.ok), [false, true, false]);
@@ -524,6 +542,32 @@ test("un aviso republicado con otro id se muestra una sola vez", async () => {
   const tools = createTools(db, fakeEmbed, null);
   const saved = await tools.guardar_preferencias({ phone: "+56900000009", resumen: "vendedor" });
   assert.equal(saved.avisos.length, 2);
+});
+
+test("la misma empresa escrita de otra forma es el mismo aviso, también si ya le llegó; los más nuevos van primero", async () => {
+  const db = openDb(":memory:");
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+  await addJob(db, { id: "t1", title: "Analista de Ciberseguridad", company: "Teleductos", location: "Santiago, Metropolitana de Santiago" });
+  await addJob(db, { id: "t2", title: "Analista de Ciberseguridad", company: "Gtd Teleductos S.A", location: "Santiago, Metropolitana de Santiago" });
+  await addJob(db, { id: "otra", title: "Analista de Ciberseguridad", company: "Compunet", location: "Providencia" });
+  db.prepare("UPDATE jobs SET published_at = ? WHERE id IN ('t1', 't2')").run(day(20));
+  db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'otra'").run(day(1));
+  assert.ok(sameAd({ title: "Vendedor", company: "Acme", location: "Maipú", region: "metropolitana", salary: null },
+    { title: "vendedor", company: "ACME SpA", location: null, region: "metropolitana", salary: 500000 }));
+  assert.ok(!sameAd({ title: "Vendedor", company: "Acme", location: "Maipú", region: "metropolitana", salary: null },
+    { title: "Vendedor", company: "Acme", location: "Puente Alto", region: "metropolitana", salary: null }));
+  const tools = createTools(db, fakeEmbed, null);
+  const phone = "+56900000010";
+  const saved = await tools.guardar_preferencias({ phone, resumen: "analista", cargos: ["analista de ciberseguridad"] });
+  // Uno de Teleductos, no los dos, y el de ayer antes que el de hace 20 días aunque se parezcan igual.
+  assert.equal(saved.avisos.length, 2);
+  assert.equal(saved.avisos[0]!.id, "otra");
+  assert.ok(["t1", "t2"].includes(saved.avisos[1]!.id));
+  // El otro de Teleductos no vuelve en la próxima búsqueda: ya le llegó ese aviso desde el mismo portal.
+  db.prepare("UPDATE users SET searched_at = NULL WHERE phone = ?").run(phone);
+  const user = getUser(db, phone)!;
+  const queries = queriesOf(db.prepare("SELECT embedding, role_embeddings FROM users WHERE phone = ?").get(phone) as any);
+  assert.deepEqual(rank(db, user, queries, { limit: 10, skipStatuses: ["sent"] }).map((s) => s.job.id), []);
 });
 
 test("cada persona solo recibe avisos de su país; en uno cerrado queda en la lista de espera", async () => {
@@ -2317,8 +2361,9 @@ test("solo en la app: por WhatsApp las herramientas responden con el link para e
   assert.equal(appOnlyReply(db, "buscar_avisos", { phone, canal: "whatsapp" }, false), null);
   assert.equal(appOnlyReply(db, "buscar_avisos", { phone, canal: "ios" }, true), null);
   assert.equal(appOnlyReply(db, "buscar_avisos", { phone }, true), null);
-  // Borrar los datos sigue funcionando por WhatsApp.
+  // Borrar los datos y anotar lo que cuenta de un aviso siguen funcionando por WhatsApp.
   assert.equal(appOnlyReply(db, "borrar_mis_datos", { phone, canal: "whatsapp" }, true), null);
+  assert.equal(appOnlyReply(db, "registrar_opinion", { phone, canal: "whatsapp", aviso_id: "x", util: true }, true), null);
   // Por WhatsApp: un link de un solo uso para entrar como esa persona.
   const reply = appOnlyReply(db, "ver_perfil", { phone, canal: "whatsapp" }, true)!;
   assert.equal(reply.solo_app, true);

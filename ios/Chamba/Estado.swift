@@ -110,13 +110,16 @@ final class Estado: ObservableObject {
     }
 
     /// Abre el chat con el token de /app/yo. Cada lectura trae un token nuevo, pero el chat se recrea solo cuando el que
-    /// tiene está por vencer (duran 12 horas) o Vatio lo rechazó: uno nuevo de la misma persona sigue la misma
+    /// tiene está por vencer (duran 30 días) o Vatio lo rechazó: uno nuevo de la misma persona sigue la misma
     /// conversación (vatio.ai/docs/authentication/sessions).
     private func abrirChat(forzar: Bool = false) {
         guard let token = yo?.chat?.token else { return }
         if let chat, !forzar, vence(chat.visitorToken) > Date().addingTimeInterval(3600) { return }
         chat?.close()
-        let nuevo = VatioChat(vatio, visitorToken: token)
+        // `.paced`: Chamba espera a que la persona deje de escribir antes de contestar, y si escribe de nuevo mientras
+        // contesta, rehace la respuesta leyendo todo. Con `.stream` contestaba cada mensaje por separado y las
+        // respuestas se cruzaban. Las respuestas siguen saliendo enteras (`split_replies: false` en Vatio).
+        let nuevo = VatioChat(vatio, visitorToken: token, replyStyle: .paced)
         chat = nuevo
         chatCargado = false
         Task {

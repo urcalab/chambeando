@@ -3,6 +3,7 @@ import { config } from "./config.ts";
 import { fromBlob, fromBlobs, now, rowToUser, toBlobs, type Job, type User } from "./db.ts";
 import { dot, type Embedder } from "./embed.ts";
 import { excludedTags, factsOf } from "./facts.ts";
+import { companyKey, differentSalary, localityOf, sameLocality } from "./ingest.ts";
 import type { Judge, PastFeedback } from "./llm.ts";
 import { acceptedModalities, enabledSql, jobKind, localNow, MAX_AGE_DAYS, modalityRegionOk, normalize, regionMatches } from "./text.ts";
 
@@ -126,8 +127,50 @@ function vectorOf(b: Uint8Array): Float32Array {
 }
 
 /**
+ * Cuánto parecido pierde un aviso por cada día desde que se publicó, solo para ordenar (el `score` que se guarda es el
+ * parecido tal cual, que usa `judgeCutoff`). Al guardar un perfil se busca en el último mes, y como los avisos de dos a
+ * cuatro semanas son muchos más que los de esta semana, casi todo lo que se mostraba era de hace 10 a 15 días; la gente
+ * lo notaba y pedía los más recientes (conversaciones del 5 al 8 de diciembre de 2026). Entre los más parecidos de una
+ * persona el parecido varía unas centésimas: un aviso de hace 20 días pierde 0,02 frente a uno de hoy.
+ */
+export const AGE_WEIGHT = 0.001;
+
+/** Días desde que se publicó el aviso, o desde que lo vimos si el portal no trae la fecha. */
+function ageDays(row: Pick<Job, "published_at" | "first_seen_at">, today: number): number {
+  const published = row.published_at && /^\d{4}-\d{2}-\d{2}/.test(row.published_at) ? Date.parse(`${row.published_at.slice(0, 10)}T00:00:00Z`) : NaN;
+  const at = Number.isNaN(published) ? Date.parse(row.first_seen_at) : published;
+  return Number.isNaN(at) ? 0 : Math.min(MAX_AGE_DAYS, Math.max(0, (today - at) / 86_400_000));
+}
+
+type AdShape = Pick<Job, "title" | "company" | "location" | "region" | "salary">;
+
+/** La misma empresa escrita de otra forma: una dice todas las palabras de la otra ("Teleductos", "Gtd Teleductos S.A"). */
+function sameCompany(a: string | null, b: string | null): boolean {
+  const x = companyKey(a);
+  const y = companyKey(b);
+  if (x === y) return true;
+  if (!x || !y) return false;
+  const [short, long] = x.length <= y.length ? [x.split(" "), y.split(" ")] : [y.split(" "), x.split(" ")];
+  return short.every((w) => long.includes(w));
+}
+
+/**
+ * Dos avisos que para la persona son el mismo: igual cargo, de la misma empresa aunque un portal la escriba de otra
+ * forma, en el mismo lugar y sin sueldos que no puedan ser del mismo aviso. Lo que `dedupeKey` no junta al guardar
+ * porque la empresa viene escrita distinto, o porque la misma empresa lo republicó: a una persona le llegaron
+ * "Analista de Ciberseguridad" de Teleductos y de Gtd Teleductos S.A en el mismo mensaje (2026-12-07).
+ */
+export function sameAd(a: AdShape, b: AdShape): boolean {
+  if (normalize(a.title) !== normalize(b.title)) return false;
+  if (a.region && b.region && a.region !== b.region) return false;
+  return sameCompany(a.company, b.company) && !differentSalary(a.salary, b.salary) && sameLocality(localityOf(a), localityOf(b));
+}
+
+/**
  * Los avisos más parecidos a la persona que pasan los filtros, que no tienen más de `MAX_AGE_DAYS` y que todavía no
- * recibió. Cada aviso vale lo que su mejor parecido con `queries` (ver `queriesOf`).
+ * recibió. Cada aviso vale lo que su mejor parecido con `queries` (ver `queriesOf`), y se ordenan con una ventaja para
+ * los más nuevos (`AGE_WEIGHT`). Uno que es el mismo que otro de la lista, o que otro que ya le mandamos (`sameAd`),
+ * no sale.
  *
  * Al guardar un perfil se recorren todos los avisos de su país (unos 20.000 de Chile en diciembre de 2026), y esto
  * corre sin soltar el proceso: mientras dura, ninguna otra llamada se atiende. Antes se leían enteros, con la
@@ -156,22 +199,35 @@ export function rank(
                          WHERE d.phone = ? AND d.job_id = j.id AND d.status IN (${marks}))`,
     )
     .all(user.country, opts.since ?? "", oldest, user.phone, ...opts.skipStatuses) as Array<Omit<Job, "description"> & { embedding: Uint8Array }>;
-  const scored: Array<{ row: (typeof rows)[number]; score: number }> = [];
+  const scored: Array<{ row: (typeof rows)[number]; score: number; order: number }> = [];
   for (const row of rows) {
     const v = vectorOf(row.embedding);
     let score = -Infinity;
     for (const q of queries) score = Math.max(score, dot(q, v));
-    scored.push({ row, score });
+    scored.push({ row, score, order: score - AGE_WEIGHT * ageDays(row, today) });
   }
-  scored.sort((a, b) => b.score - a.score);
-  // Los portales republican el mismo aviso con otro id: se deja solo el primero de cada uno.
-  const seen = new Set<string>();
+  scored.sort((a, b) => b.order - a.order);
+  // Los portales republican el mismo aviso con otro id: se deja solo el primero de cada uno, y si no se le vuelven a
+  // ofrecer los que ya recibió, tampoco vuelve uno que le llegó desde otro portal.
+  const seen = new Map<string, Array<AdShape & { id: string }>>();
+  const remember = (ad: AdShape & { id: string }) => {
+    const title = normalize(ad.title);
+    seen.set(title, [...(seen.get(title) ?? []), ad]);
+  };
+  if (opts.skipStatuses.includes("sent")) {
+    const sent = db
+      .prepare(
+        `SELECT j.id, j.title, j.company, j.location, j.region, j.salary FROM deliveries d JOIN jobs j ON j.id = d.job_id
+         WHERE d.phone = ? AND d.status = 'sent'`,
+      )
+      .all(user.phone) as Array<AdShape & { id: string }>;
+    for (const ad of sent) remember(ad);
+  }
   const picked: typeof scored = [];
   for (const s of scored) {
     if (!passesFilters(user, s.row)) continue;
-    const key = normalize(`${s.row.title}|${s.row.company ?? ""}|${s.row.location ?? ""}`);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    if ((seen.get(normalize(s.row.title)) ?? []).some((other) => other.id !== s.row.id && sameAd(s.row, other))) continue;
+    remember(s.row);
     picked.push(s);
     if (picked.length === opts.limit) break;
   }
