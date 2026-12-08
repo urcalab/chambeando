@@ -2,12 +2,13 @@
 <!--
   Carrusel de Instagram "Baja la app" (2026-12-08): el de "Cómo funciona" (como-funciona.html) contado como lo cuenta hoy
   holachamba.com, que lleva a la app de Android y dice que la de iPhone llega muy pronto, con la última lámina para
-  bajarla. Son 9 láminas de 1080x1350
+  bajarla y, antes, una con las cifras de holachamba.com/analytics del 2026-12-08 (personas buscando y avisos
+  vigentes), que hay que actualizar si se vuelve a publicar. Son 10 láminas de 1080x1350
   en fondo claro, con el amarillo solo para destacar (de fondo es muy chillón, y en letra sobre oscuro no pega),
   el 4:5 que es lo más alto que acepta el feed. La grilla del perfil muestra la portada recortada al centro en 3:4, así
   que nada importante va pegado a los costados.
   Abierto en el navegador muestra todas las láminas una debajo de otra; con #3 al final de la URL muestra solo la
-  tercera, que es como las saca render.sh a baja-la-app/01.png … 09.png. Las conversaciones son de ejemplo.
+  tercera, que es como las saca render.sh a baja-la-app/01.png … 10.png. Las conversaciones son de ejemplo.
 -->
 <html lang="es">
 <head>
@@ -102,6 +103,12 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
 
 /* Lámina 9 */
 .grande { width: 168px; height: 168px; font-size: 112px; padding-bottom: 10px; }
+.cifra { margin-top: 44px; padding-top: 40px; border-top: 2px solid var(--line); }
+.cifra b { display: block; font: 800 220px/0.86 var(--display); letter-spacing: -0.05em; }
+.cifra mark { display: inline-block; line-height: 0.82; padding: 0.08em 0.06em 0.02em; margin: -0.08em -0.06em 0;
+              background: var(--marker); }
+.cifra span { display: block; margin-top: 30px; font: 600 44px/1.22 var(--body); text-wrap: balance; }
+.fuente { margin-top: 44px; font: 500 30px/1.35 var(--body); color: var(--sub); }
 .notif { margin-top: 52px; background: #fff; border: 2px solid var(--line); border-radius: 36px; padding: 26px 30px;
          display: grid; grid-template-columns: 76px 1fr; gap: 24px; align-items: center; box-shadow: 0 34px 60px -34px rgb(18 36 31 / 0.45); }
 .notif .c { width: 76px; height: 76px; font-size: 48px; }
@@ -231,6 +238,17 @@ mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--mar
       <li><b>Dónde</b><span>Por ahora en Chile. Si estás en otro país, te avisa cuando abra ahí.</span></li>
       <li><b>No te pide</b><ul class="nopide"><li>Correo</li><li>CV</li><li>Contraseña</li><li>Documento de identidad</li></ul></li>
     </ul>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <h2>Chamba en cifras</h2>
+    <p class="lede">Al 8 de diciembre de 2026</p>
+    <div class="cifra"><b><mark>402</mark></b><span>personas ya buscan trabajo con Chamba</span></div>
+    <div class="cifra"><b>28.150</b><span>avisos de empleo vigentes en los 8 portales que revisa</span></div>
+    <p class="fuente">En vivo en holachamba.com/analytics</p>
   </div>
   <footer class="pie"><span class="n"></span></footer>
 </section>
