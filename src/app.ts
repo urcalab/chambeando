@@ -115,8 +115,12 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       // Las regiones con su nombre, no la clave con que se guardan.
       perfil: user ? { ...preferencesOf(user), regiones: user.regions.map((r) => regionLabel(user.country, r)) } : null,
       avisos_activos: user ? user.active : null,
-      // Los que esperan en el historial sin que los haya visto: los marca el ícono del menú de la app.
-      avisos_nuevos: (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n,
+      // Los que todavía no ve en el historial (por mandar, o que Chamba ya le mandó al chat): los marca el maletín.
+      avisos_nuevos: (
+        db
+          .prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND (status = 'pending' OR (status = 'sent' AND viewed_at IS NULL))")
+          .get(phone) as { n: number }
+      ).n,
       // Va en el link que comparte (utm_content), para saber cuántas visitas trae cada uno. No revela su número.
       ref: phoneId(phone).slice(0, 8),
       chat: identityKey ? chatToken(phone, user?.name ?? null, identityKey) : null,
@@ -125,8 +129,9 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
 
   /**
    * Los avisos de la persona, los más nuevos primero: los que le mandamos por cualquier canal y los que estaban por
-   * mandar, que desde ahora cuentan como entregados (`nuevo`). Un pendiente que ya no calza con su perfil se descarta,
-   * como al mandarlo por WhatsApp.
+   * mandar, que desde ahora cuentan como entregados. `nuevo` es el que aparece por primera vez en el historial, aunque
+   * Chamba ya se lo haya mandado al chat. Un pendiente que ya no calza con su perfil se descarta, como al mandarlo por
+   * WhatsApp.
    */
   function avisos(phone: string) {
     const user = getUser(db, phone);
@@ -134,21 +139,21 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     const stale = db.prepare("UPDATE deliveries SET status = 'rejected', reason = 'ya no calza con el perfil' WHERE phone = ? AND job_id = ?");
     const fresh = pendingJobs(db, phone, 100).filter((j) => passesFilters(user, j) || (stale.run(phone, j.id), false));
     markSent(db, phone, fresh.map((j) => j.id));
-    const isNew = new Set(fresh.map((j) => j.id));
     const rows = db
       .prepare(
         `SELECT j.id, j.source, j.country, j.url, j.title, j.company, j.location, j.modality, j.job_type, j.salary, j.description,
-                j.published_at, d.useful, d.applied, d.sent_at
+                j.published_at, d.useful, d.applied, d.sent_at, d.viewed_at
          FROM deliveries d JOIN jobs j ON j.id = d.job_id
          WHERE d.phone = ? AND d.status = 'sent' ORDER BY d.sent_at DESC, d.score DESC LIMIT 60`,
       )
       .all(phone) as Array<Record<string, any>>;
+    db.prepare("UPDATE deliveries SET viewed_at = ? WHERE phone = ? AND status = 'sent' AND viewed_at IS NULL").run(now(), phone);
     return {
       avisos: rows.map((r) => ({
         ...present(r as any, phone),
         descripcion: (r.description as string).slice(0, 2000),
         enviado: r.sent_at,
-        nuevo: isNew.has(r.id),
+        nuevo: r.viewed_at === null,
         util: r.useful === null ? null : r.useful === 1,
         postulo: r.applied === 1,
       })),

@@ -24,6 +24,8 @@ struct Redactor: View {
     @State private var usandoCamara = false
     @GestureState private var presionando = false
     @State private var cancelar = false
+    /// Abrir otra pantalla esconde el teclado, y al volver al chat sigue abajo: si no, iOS lo vuelve a subir.
+    @FocusState private var escribiendo: Bool
 
     /// Lo que acepta Vatio por mensaje: hasta 4 archivos de hasta 8 MB.
     private static let maxAdjuntos = 4
@@ -90,6 +92,8 @@ struct Redactor: View {
 
     private var campo: some View {
         TextField("Mensaje", text: $texto, axis: .vertical)
+            .focused($escribiendo)
+            .onChange(of: estado.ruta.isEmpty) { enElChat in if !enElChat { escribiendo = false } }
             .lineLimit(1...5)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)

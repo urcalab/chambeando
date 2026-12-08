@@ -21,8 +21,8 @@ android {
         applicationId = "com.holachamba.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.2"
+        versionCode = 7
+        versionName = "1.2.1"
         // Sin firebase.properties quedan vacíos y la app funciona sin notificaciones (Push.kt).
         for (clave in listOf("applicationId", "apiKey", "projectId", "gcmSenderId")) {
             buildConfigField("String", "FIREBASE_" + clave.uppercase(), "\"${firebase.getProperty(clave, "")}\"")

@@ -1990,12 +1990,12 @@ test("app: entra con el link de Chamba, ve sus avisos, opina, y borrar cierra la
     await createTools(db, fakeEmbed, null).guardar_preferencias({ phone, resumen: "contador" });
     await addJob(db, { id: "b", title: "Contador de costos" });
     db.prepare("INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, 'b', 1, 'pending', ?) ON CONFLICT DO NOTHING").run(phone, now());
-    assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_nuevos, 1);
+    // "a" se lo mostró Chamba en el chat y "b" espera: los dos son nuevos en el historial hasta que lo abre.
+    assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_nuevos, 2);
     const list = await (await call("/app/avisos", undefined, session)).json();
     assert.deepEqual(list.avisos.map((a: any) => a.id).sort(), ["a", "b"]);
-    assert.equal(list.avisos.find((a: any) => a.id === "b").nuevo, true);
-    assert.equal(list.avisos.find((a: any) => a.id === "a").nuevo, false);
-    // El pendiente ya cuenta como entregado: la próxima vez no es nuevo.
+    assert.equal(list.avisos.every((a: any) => a.nuevo), true);
+    // Ya los vio, y el pendiente cuenta como entregado: la próxima vez no son nuevos.
     const again = await (await call("/app/avisos", undefined, session)).json();
     assert.equal(again.avisos.every((a: any) => !a.nuevo), true);
     assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_nuevos, 0);

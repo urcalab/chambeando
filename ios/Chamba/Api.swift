@@ -93,5 +93,4 @@ struct Aviso: Decodable, Identifiable, Hashable {
     let url: String
     let nuevo: Bool?
     var util: Bool?
-    var postulo: Bool?
 }

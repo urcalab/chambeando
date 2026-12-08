@@ -23,8 +23,7 @@ struct Historial: View {
                     Tarjeta(
                         aviso: aviso,
                         meSirve: { Task { await opinar(aviso, util: true) } },
-                        noMeSirve: { porQueNo = aviso },
-                        postule: { Task { await opinar(aviso, util: true, postulo: true) } }
+                        noMeSirve: { porQueNo = aviso }
                     )
                 } header: {
                     if aviso.id == avisos.first?.id && nuevos > 0 {
@@ -72,13 +71,11 @@ struct Historial: View {
     }
 
     /// Se ve al tiro; si el backend no lo guarda, vuelve como estaba.
-    private func opinar(_ aviso: Aviso, util: Bool, postulo: Bool? = nil, motivo: String? = nil) async {
+    private func opinar(_ aviso: Aviso, util: Bool, motivo: String? = nil) async {
         guard let i = avisos.firstIndex(where: { $0.id == aviso.id }) else { return }
         let antes = avisos[i]
         avisos[i].util = util
-        if let postulo { avisos[i].postulo = postulo }
         var cuerpo: [String: Any] = ["aviso_id": aviso.id, "util": util]
-        if let postulo { cuerpo["postulo"] = postulo }
         if let motivo, !motivo.isEmpty { cuerpo["motivo"] = motivo }
         do {
             try await estado.api.post("/app/opinion", cuerpo)
@@ -105,7 +102,6 @@ private struct Tarjeta: View {
     let aviso: Aviso
     let meSirve: () -> Void
     let noMeSirve: () -> Void
-    let postule: () -> Void
     @Environment(\.openURL) private var abrir
 
     private static let modalidades = ["hibrido": "Híbrido", "remoto": "Remoto"]
@@ -155,13 +151,6 @@ private struct Tarjeta: View {
         }
         .buttonStyle(.borderless)
         .font(.title3)
-        if aviso.util == true {
-            if aviso.postulo == true {
-                Text("Postulaste. ¡Éxito!").font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                Button(action: postule) { Label("Ya postulé", systemImage: "checkmark.circle") }
-            }
-        }
     }
 }
 

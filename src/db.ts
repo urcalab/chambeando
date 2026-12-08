@@ -145,6 +145,8 @@ CREATE TABLE IF NOT EXISTS deliveries (
   first_click_at TEXT,
   created_at TEXT NOT NULL,
   sent_at TEXT,
+  -- Cuándo apareció en el historial de la app. Mientras no, ahí es nuevo y lo cuenta el maletín.
+  viewed_at TEXT,
   -- El modelo que juzgó el aviso, para comparar modelos con usuarios reales. NULL: antes del 30-11-2026, Claude Haiku 5.5.
   model TEXT,
   PRIMARY KEY (phone, job_id)
@@ -251,6 +253,7 @@ const ADDED_COLUMNS: Array<[table: string, column: string, type: string]> = [
   ["deliveries", "token", "TEXT"],
   ["deliveries", "clicks", "INTEGER NOT NULL DEFAULT 0"],
   ["deliveries", "first_click_at", "TEXT"],
+  ["deliveries", "viewed_at", "TEXT"],
   ["jobs", "checked_at", "TEXT"],
   ["jobs", "checked_open", "INTEGER"],
 ];
@@ -266,9 +269,12 @@ const DROPPED_COLUMNS: Array<[table: string, column: string]> = [
 function migrate(db: DatabaseSync): void {
   const has = (table: string, column: string) =>
     (db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>).some((c) => c.name === column);
+  // Lo que se entregó antes de que el historial marcara los nuevos ya no es nuevo.
+  const viewed = has("deliveries", "viewed_at");
   for (const [table, column, type] of ADDED_COLUMNS) {
     if (!has(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
+  if (!viewed) db.exec("UPDATE deliveries SET viewed_at = sent_at WHERE status = 'sent'");
   for (const [table, column] of DROPPED_COLUMNS) {
     if (has(table, column)) db.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
   }

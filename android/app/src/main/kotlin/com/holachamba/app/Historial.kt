@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +35,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -76,7 +73,6 @@ private data class Aviso(
     val descripcion: String,
     val nuevo: Boolean,
     val util: Boolean?,
-    val postulo: Boolean,
 ) {
     constructor(j: JSONObject) : this(
         id = j.optString("id"),
@@ -91,7 +87,6 @@ private data class Aviso(
         descripcion = j.texto("descripcion") ?: j.texto("extracto").orEmpty(),
         nuevo = j.optBoolean("nuevo"),
         util = if (j.isNull("util")) null else j.optBoolean("util"),
-        postulo = j.optBoolean("postulo"),
     )
 }
 
@@ -136,12 +131,11 @@ fun Historial(estado: Estado) {
     LaunchedEffect(Unit) { cargar() }
 
     // Se marca al tiro; si el backend no lo acepta, vuelve como estaba.
-    fun opinar(aviso: Aviso, util: Boolean, postulo: Boolean? = null, motivo: String? = null) {
+    fun opinar(aviso: Aviso, util: Boolean, motivo: String? = null) {
         val antes = avisos
-        avisos = avisos?.map { if (it.id == aviso.id) it.copy(util = util, postulo = postulo ?: it.postulo) else it }
+        avisos = avisos?.map { if (it.id == aviso.id) it.copy(util = util) else it }
         scope.launch {
             val cuerpo = JSONObject().put("aviso_id", aviso.id).put("util", util)
-            postulo?.let { cuerpo.put("postulo", it) }
             motivo?.let { cuerpo.put("motivo", it) }
             try {
                 estado.api.post("/app/opinion", cuerpo)
@@ -210,7 +204,6 @@ fun Historial(estado: Estado) {
                             alAbrir = { detalle = a },
                             alMeSirve = { opinar(a, util = true) },
                             alNoMeSirve = { porQueNo = a },
-                            alPostular = { opinar(a, util = true, postulo = true) },
                         )
                     }
                 }
@@ -231,7 +224,7 @@ fun Historial(estado: Estado) {
 }
 
 @Composable
-private fun Tarjeta(a: Aviso, alAbrir: () -> Unit, alMeSirve: () -> Unit, alNoMeSirve: () -> Unit, alPostular: () -> Unit) {
+private fun Tarjeta(a: Aviso, alAbrir: () -> Unit, alMeSirve: () -> Unit, alNoMeSirve: () -> Unit) {
     val abrir = LocalUriHandler.current
     val t = MaterialTheme.typography
     val c = MaterialTheme.colorScheme
@@ -270,17 +263,6 @@ private fun Tarjeta(a: Aviso, alAbrir: () -> Unit, alMeSirve: () -> Unit, alNoMe
                 }
                 IconToggleButton(checked = a.util == false, onCheckedChange = { alNoMeSirve() }) {
                     Icon(painterResource(if (a.util == false) R.drawable.ic_thumb_down_lleno else R.drawable.ic_thumb_down), "No me sirve")
-                }
-            }
-            if (a.util == true) {
-                if (a.postulo) {
-                    Text("Postulaste. ¡Éxito!", Modifier.padding(top = 4.dp, bottom = 8.dp), style = t.bodySmall, color = c.onSurfaceVariant)
-                } else {
-                    TextButton(onClick = alPostular, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                        Icon(painterResource(R.drawable.ic_check_circle), null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Ya postulé")
-                    }
                 }
             }
         }
