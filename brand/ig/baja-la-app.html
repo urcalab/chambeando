@@ -1,0 +1,260 @@
+<!doctype html>
+<!--
+  Carrusel de Instagram "Baja la app" (2026-12-08): el de "Cómo funciona" (como-funciona.html) contado como lo cuenta hoy
+  holachamba.com, que lleva a la app de Android y dice que la de iPhone llega muy pronto, con la última lámina para
+  bajarla. Son 9 láminas de 1080x1350
+  en fondo claro, con el amarillo solo para destacar (de fondo es muy chillón, y en letra sobre oscuro no pega),
+  el 4:5 que es lo más alto que acepta el feed. La grilla del perfil muestra la portada recortada al centro en 3:4, así
+  que nada importante va pegado a los costados.
+  Abierto en el navegador muestra todas las láminas una debajo de otra; con #3 al final de la URL muestra solo la
+  tercera, que es como las saca render.sh a baja-la-app/01.png … 09.png. Las conversaciones son de ejemplo.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Chamba · Baja la app</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --paper: #f2f5f1; --ink: #12241f; --muted: #54655f; --line: #d5ddd7; --marker: #ffd94a; --chat: #e6ebe3; --out: #d6f3c4;
+  --display: "Bricolage Grotesque", sans-serif; --body: "Instrument Sans", sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #9aa39e; font-family: var(--body); -webkit-font-smoothing: antialiased; }
+body.una { background: none; overflow: hidden; }
+body.una .slide { display: none; margin: 0; }
+body.una .slide.on { display: flex; }
+
+.slide { width: 1080px; height: 1350px; margin: 0 auto 40px; position: relative; overflow: hidden; display: flex; flex-direction: column;
+         padding: 88px 88px 70px; background: var(--paper); color: var(--ink); --sub: var(--muted); }
+.portada .chat { margin: 72px 10px 0; transform: rotate(-1.6deg); box-shadow: 0 40px 70px -36px rgb(18 36 31 / 0.55); }
+
+/* Abajo a la derecha, el número de lámina. */
+.c { width: 64px; height: 64px; border-radius: 50%; background: var(--marker); color: var(--ink); display: grid; place-items: center;
+     font: 800 42px/1 var(--display); padding-bottom: 4px; flex: none; }
+.pie { margin-top: auto; padding-top: 40px; display: flex; justify-content: flex-end; font: 600 30px/1 var(--body); color: var(--sub); }
+
+.cuerpo { display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }
+.paso { align-self: flex-start; background: var(--ink); color: var(--paper); font: 700 28px/1 var(--body); letter-spacing: 0.06em;
+        text-transform: uppercase; padding: 13px 22px 12px; border-radius: 999px; margin-bottom: 26px; }
+h1 { font: 800 128px/0.94 var(--display); letter-spacing: -0.04em; text-wrap: balance; }
+h2 { font: 800 94px/0.97 var(--display); letter-spacing: -0.035em; text-wrap: balance; }
+mark { background: linear-gradient(transparent 10%, var(--marker) 10%, var(--marker) 94%, transparent 94%); color: var(--ink);
+       padding: 0 0.08em; margin: 0 -0.04em; }
+.lede { margin-top: 26px; font: 500 37px/1.36 var(--body); color: var(--sub); text-wrap: pretty; }
+.lede b { color: var(--ink); font-weight: 600; }
+
+/* El chat, como el de la landing. */
+.chat { margin-top: 64px; flex: none; background: var(--chat); border: 2px solid var(--line); border-radius: 44px; padding: 26px 28px 32px;
+        display: flex; flex-direction: column; gap: 14px; box-shadow: 0 34px 60px -34px rgb(18 36 31 / 0.45); }
+.chat-top { display: flex; align-items: center; gap: 16px; padding: 0 6px 20px; margin-bottom: 8px; border-bottom: 2px solid var(--line); }
+.chat-top .c { width: 58px; height: 58px; font-size: 36px; }
+.chat-top b { display: block; font: 600 30px/1.15 var(--body); }
+.chat-top small { font: 500 24px/1.2 var(--body); color: var(--muted); }
+.chat-top em { margin-left: auto; font: 600 20px/1 var(--body); font-style: normal; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.msg { max-width: 86%; background: #fff; padding: 18px 26px 19px; border-radius: 28px; border-top-left-radius: 8px; align-self: flex-start;
+       font: 500 33px/1.34 var(--body); color: var(--ink); }
+.msg.out { background: var(--out); align-self: flex-end; border-top-left-radius: 28px; border-top-right-radius: 8px; }
+.dia { align-self: center; background: #fff; color: var(--muted); font: 600 22px/1 var(--body); padding: 9px 18px; border-radius: 999px; }
+.aviso { margin: 14px 0; border-left: 6px solid var(--marker); padding: 4px 0 4px 20px; }
+.aviso b { display: block; font-weight: 700; }
+.aviso span { display: block; color: var(--muted); font-size: 29px; }
+.aviso u { display: block; margin-top: 6px; color: var(--muted); font-size: 29px; text-underline-offset: 5px; }
+
+/* Lámina 2 */
+.dolor { list-style: none; margin-top: 44px; }
+.dolor li { display: grid; grid-template-columns: 64px 1fr; gap: 26px; align-items: start; padding: 26px 0; border-top: 2px solid var(--line);
+            font: 600 40px/1.24 var(--body); }
+.dolor li:last-child { border-bottom: 2px solid var(--line); }
+.dolor li::before { content: "✕"; width: 60px; height: 60px; border-radius: 50%; background: var(--chat); color: var(--muted);
+                    display: grid; place-items: center; font: 700 30px/1 var(--body); margin-top: -5px; }
+.remate { margin-top: 64px; font: 800 88px/0.98 var(--display); letter-spacing: -0.03em; text-wrap: balance; }
+
+/* Lámina 4 */
+.filtro { list-style: none; margin-top: 56px; display: flex; flex-direction: column; gap: 14px; }
+.filtro li { display: grid; grid-template-columns: 60px 1fr; gap: 24px; align-items: center; background: #fff; border: 2px solid var(--line);
+             border-radius: 28px; padding: 18px 26px; }
+.filtro li b { display: block; font: 700 33px/1.2 var(--body); }
+.filtro li small { display: block; margin-top: 3px; font: 500 27px/1.3 var(--body); color: var(--muted); }
+.filtro .no b { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 3px; }
+.filtro .si { background: var(--marker); border-color: var(--marker); box-shadow: 0 26px 44px -28px rgb(18 36 31 / 0.5); }
+.filtro .si small { color: #4d4a2a; }
+.filtro i { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font: 700 30px/1 var(--body); font-style: normal; }
+.filtro .no i { background: var(--chat); color: var(--muted); }
+.filtro .si i { background: var(--ink); color: var(--paper); }
+
+/* Lámina 7 */
+.etiqueta { font: 600 26px/1.2 var(--body); letter-spacing: 0.1em; text-transform: uppercase; color: var(--sub); }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 16px; margin-top: 22px; }
+.chips li { background: var(--ink); color: var(--paper); font: 600 34px/1 var(--body); padding: 19px 27px; border-radius: 999px; }
+.pregunta { font: 700 50px/1.1 var(--display); letter-spacing: -0.02em; margin-bottom: 26px; }
+
+/* Lámina 8 */
+.reglas { list-style: none; margin-top: 52px; display: flex; flex-direction: column; }
+.reglas > li { padding: 32px 0; border-top: 2px solid var(--line); display: grid; grid-template-columns: 290px 1fr; gap: 28px; align-items: baseline; }
+.reglas > li:last-child { border-bottom: 2px solid var(--line); }
+.reglas b { font: 800 46px/1.05 var(--display); letter-spacing: -0.02em; }
+.reglas span { font: 500 34px/1.36 var(--body); color: var(--muted); text-wrap: pretty; }
+.reglas q { quotes: "“" "”"; color: var(--ink); font-weight: 600; }
+.nopide { list-style: none; display: flex; flex-wrap: wrap; gap: 12px; }
+.nopide li { border: 2px solid var(--line); border-radius: 14px; padding: 12px 18px; font: 500 30px/1 var(--body); color: var(--muted);
+             text-decoration: line-through; text-decoration-thickness: 2px; }
+
+/* Lámina 9 */
+.grande { width: 168px; height: 168px; font-size: 112px; padding-bottom: 10px; }
+.notif { margin-top: 52px; background: #fff; border: 2px solid var(--line); border-radius: 36px; padding: 26px 30px;
+         display: grid; grid-template-columns: 76px 1fr; gap: 24px; align-items: center; box-shadow: 0 34px 60px -34px rgb(18 36 31 / 0.45); }
+.notif .c { width: 76px; height: 76px; font-size: 48px; }
+.notif b { font: 700 30px/1.2 var(--body); }
+.notif b span { font-weight: 500; color: var(--muted); }
+.notif p { margin-top: 6px; font: 500 31px/1.3 var(--body); }
+.tiendas { display: flex; gap: 18px; margin-top: 56px; }
+.tienda { display: flex; align-items: center; gap: 20px; padding: 22px 34px 22px 28px; border-radius: 26px; background: var(--ink); color: var(--paper); }
+.tienda svg { width: 52px; height: 52px; fill: currentColor; flex: none; }
+.tienda span { display: grid; font: 700 40px/1.05 var(--body); letter-spacing: -0.01em; }
+.tienda small { font: 500 24px/1.25 var(--body); opacity: 0.85; }
+.tienda.pronto { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 3px var(--line); }
+.nota { margin-top: 28px; font: 600 32px/1.35 var(--body); color: var(--sub); }
+</style>
+</head>
+<body>
+
+<section class="slide portada">
+  <div class="cuerpo">
+    <h1>Buscar trabajo no debería ser <mark>otro trabajo.</mark></h1>
+    <p class="lede"><b>Chamba</b> es un agente de IA que revisa los portales de empleo por ti y te avisa al teléfono. Gratis.</p>
+    <div class="chat">
+      <div class="msg out">Busco mi primer trabajo, algo part-time</div>
+      <div class="msg">Listo. Te escribo apenas aparezca un aviso para ti 🙌</div>
+    </div>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <h2>Buscar trabajo hoy es…</h2>
+    <ul class="dolor">
+      <li>Revisar cinco portales todos los días.</li>
+      <li>Avisos “junior” que piden 3 años de experiencia.</li>
+      <li>El mismo aviso repetido en todas partes.</li>
+      <li>Postular y descubrir que ya estaba cerrado.</li>
+    </ul>
+    <p class="remate">Chamba hace esa parte <mark>por ti.</mark></p>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <span class="paso">Paso 1</span>
+    <h2>Le cuentas qué buscas</h2>
+    <p class="lede">En la app, con tus palabras: qué estudias y dónde buscas. <b>Sin registrarte ni llenar formularios.</b></p>
+    <div class="chat">
+      <div class="chat-top"><span class="c">C</span><span><b>Chamba</b><small>agente de IA</small></span><em>Ejemplo</em></div>
+      <div class="msg out">Hola! Estudio administración y busco algo part-time en Santiago</div>
+      <div class="msg">¡Buenísimo! ¿Ya has trabajado o sería tu primer trabajo?</div>
+      <div class="msg out">Sería el primero 😅</div>
+    </div>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <span class="paso">Paso 2</span>
+    <h2>Revisa los portales cada hora</h2>
+    <p class="lede">Lee los avisos nuevos de Computrabajo, Laborum, Trabajando, Chiletrabajos y más, y <b>descarta los que no son para ti.</b></p>
+    <ul class="filtro">
+      <li class="no"><i>✕</i><span><b>Jefe de administración</b><small>Pide 5 años de experiencia</small></span></li>
+      <li class="no"><i>✕</i><span><b>Asistente contable</b><small>Jornada completa, en Antofagasta</small></span></li>
+      <li class="no"><i>✕</i><span><b>Vendedor de seguros</b><small>No tiene que ver con lo que buscas</small></span></li>
+      <li class="si"><i>✓</i><span><b>Asistente administrativo part-time</b><small>Providencia, Santiago · sin experiencia</small></span></li>
+    </ul>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <span class="paso">Paso 3</span>
+    <h2>Te escribe cuando aparece algo para ti</h2>
+    <p class="lede">Con el link al aviso: entras y <b>postulas directo en el portal</b> donde se publicó.</p>
+    <div class="chat">
+      <span class="dia">Hoy</span>
+      <div class="msg">Encontré un aviso nuevo para ti:
+        <div class="aviso"><b>Asistente administrativo part-time</b><span>Providencia, Santiago · presencial</span><u>ver aviso y postular</u></div>
+        Si no te sirve, dime por qué y afino la búsqueda.</div>
+      <div class="msg out">¡Ese sí, gracias! 🙌</div>
+    </div>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <span class="paso">Paso 4</span>
+    <h2>Si no te sirve, le dices por qué</h2>
+    <p class="lede">Lo tiene en cuenta para los próximos. Y si cambia lo que buscas, <b>se lo escribes y ajusta la búsqueda.</b></p>
+    <div class="chat">
+      <div class="msg out">Este no, es call center</div>
+      <div class="msg">Anotado: nada de call center 👌</div>
+      <div class="msg out">Ya terminé la carrera, ahora busco jornada completa</div>
+      <div class="msg">¡Felicitaciones! 🎉 Cambié tu búsqueda.</div>
+    </div>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <p class="pregunta">¿Y si nunca he trabajado?</p>
+    <h2><mark>Para eso está.</mark></h2>
+    <p class="lede">Le dices que es tu primer trabajo y descarta los avisos que piden años de experiencia. Te manda <b>prácticas, cargos junior y avisos “sin experiencia”.</b></p>
+    <p class="etiqueta" style="margin-top: 48px">Le puedes pedir</p>
+    <ul class="chips"><li>Primer trabajo</li><li>Práctica</li><li>Part-time</li><li>Jornada completa</li><li>Remoto</li></ul>
+    <div class="chat">
+      <div class="msg out">Nunca he trabajado, ¿igual me sirve?</div>
+      <div class="msg">¡Claro! Todos empezamos por el primero 🙌</div>
+    </div>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide">
+  <div class="cuerpo">
+    <h2>Sin letra chica</h2>
+    <ul class="reglas">
+      <li><b>Gratis</b><span>Buscar y recibir avisos no cuesta nada.</span></li>
+      <li><b>Pocos mensajes</b><span>Te escribe como mucho una vez al día, y solo si hay algo para ti.</span></li>
+      <li><b>Tú decides</b><span>Escríbele <q>pausa</q> y deja de escribirte. <q>Borra mis datos</q> y se borra todo.</span></li>
+      <li><b>Dónde</b><span>Por ahora en Chile. Si estás en otro país, te avisa cuando abra ahí.</span></li>
+      <li><b>No te pide</b><ul class="nopide"><li>Correo</li><li>CV</li><li>Contraseña</li><li>Documento de identidad</li></ul></li>
+    </ul>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<section class="slide cierre">
+  <div class="cuerpo">
+    <span class="c grande">C</span>
+    <h1 style="margin-top: 44px">Baja <mark>Chamba</mark></h1>
+    <p class="lede">Sin registrarte: la abres, tocas Empezar y le cuentas qué buscas. Es gratis.</p>
+    <div class="notif"><span class="c">C</span><span><b>Chamba <span>· ahora</span></b><p>Encontré un aviso nuevo para ti: Asistente administrativo part-time</p></span></div>
+    <div class="tiendas">
+      <span class="tienda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594zM1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924zm12.207 10.065l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973zm0 2.067l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z"/></svg><span><small>Disponible en</small>Google Play</span></span>
+      <span class="tienda pronto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg><span><small>Muy pronto en el</small>App Store</span></span>
+    </div>
+    <p class="nota">Ya está en Android; en iPhone, muy pronto. Link en la bio.</p>
+  </div>
+  <footer class="pie"><span class="n"></span></footer>
+</section>
+
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+slides.forEach((s, i) => { s.querySelector('.n').textContent = `${i + 1}/${slides.length}`; });
+const n = parseInt(location.hash.slice(1), 10);
+if (n) { document.body.classList.add('una'); slides[n - 1].classList.add('on'); }
+</script>
+</body>
+</html>
