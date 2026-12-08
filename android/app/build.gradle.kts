@@ -21,8 +21,8 @@ android {
         applicationId = "com.holachamba.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.1"
+        versionCode = 6
+        versionName = "1.2"
         // Sin firebase.properties quedan vacíos y la app funciona sin notificaciones (Push.kt).
         for (clave in listOf("applicationId", "apiKey", "projectId", "gcmSenderId")) {
             buildConfigField("String", "FIREBASE_" + clave.uppercase(), "\"${firebase.getProperty(clave, "")}\"")
@@ -82,4 +82,8 @@ dependencies {
     // hace años y el token es el mismo para el backend.
     implementation("com.google.firebase:firebase-messaging:25.0.1")
     implementation("com.android.installreferrer:installreferrer:2.2")
+    // La reseña de Google Play dentro de la app (Resena.kt).
+    implementation("com.google.android.play:review:2.0.2")
+    // Firebase trae androidx.fragment 1.1.0, que Google Play marca como desactualizada.
+    implementation("androidx.fragment:fragment:1.8.5")
 }

@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -112,6 +113,7 @@ private val motivos = listOf(
 @Composable
 fun Historial(estado: Estado) {
     val scope = rememberCoroutineScope()
+    val contexto = LocalContext.current
     var avisos by remember { mutableStateOf<List<Aviso>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var recargando by remember { mutableStateOf(false) }
@@ -123,6 +125,8 @@ fun Historial(estado: Estado) {
             val lista = estado.api.get("/app/avisos").optJSONArray("avisos")
             avisos = List(lista?.length() ?: 0) { Aviso(lista!!.getJSONObject(it)) }
             error = null
+            // Alguien a quien un aviso ya le sirvió (también si se lo dijo a Chamba en el chat) es quien puede reseñar.
+            if (avisos?.any { it.util == true } == true) scope.launch { pedirResenaSiToca(contexto) }
             // Abrir el historial los marca vistos: el maletín deja de contarlos.
             if ((estado.yo?.avisosNuevos ?: 0) > 0) estado.refrescar()
         } catch (e: ApiError) {
@@ -141,6 +145,7 @@ fun Historial(estado: Estado) {
             motivo?.let { cuerpo.put("motivo", it) }
             try {
                 estado.api.post("/app/opinion", cuerpo)
+                if (util) pedirResenaSiToca(contexto)
             } catch (e: ApiError) {
                 avisos = antes
                 estado.avisar(e.message)
