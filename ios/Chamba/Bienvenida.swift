@@ -12,7 +12,7 @@ struct Bienvenida: View {
                 Text("El agente Chamba busca trabajo por ti")
                     .font(.largeTitle.bold())
                     .padding(.top, 12)
-                Text("Le cuentas qué buscas y te avisa cuando aparece un aviso que te sirve, de los portales de empleo más grandes de tu país. Es gratis.")
+                Text("Le cuentas qué buscas y te avisa cuando aparece un aviso que te sirve, de los portales de empleo más grandes de Chile. Es gratis.")
                     .font(.title3)
                     .foregroundStyle(.secondary)
             }
@@ -30,14 +30,14 @@ struct Bienvenida: View {
                 ProgressView("Entrando…").frame(minHeight: 50)
             } else {
                 Button { Task { await estado.empezar() } } label: {
-                    Text("Empezar")
+                    Text("Aceptar y empezar")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 34)
                 }
                 .botonPrincipal()
                 .controlSize(.large)
             }
-            Text("Al empezar aceptas los [términos y la política de privacidad](https://holachamba.com/terminos). Guardamos lo que le cuentas a Chamba sobre el trabajo que buscas.")
+            Text("Chamba es un agente de IA: lo que le escribes o le mandas (tu CV, fotos, notas de voz) lo procesan servicios de IA de terceros para responderte y elegir avisos. Al empezar aceptas eso y los [términos y la política de privacidad](https://holachamba.com/terminos).")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

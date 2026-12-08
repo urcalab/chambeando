@@ -81,7 +81,7 @@ fun Bienvenida(estado: Estado) {
                     Spacer(Modifier.height(12.dp))
                     Text(
                         "Le cuentas qué buscas y te avisa cuando aparece un aviso que te sirve, de los portales de " +
-                            "empleo más grandes de tu país. Es gratis.",
+                            "empleo más grandes de Chile. Es gratis.",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -95,7 +95,7 @@ fun Bienvenida(estado: Estado) {
                         if (empezando || estado.entrando) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                         } else {
-                            Text("Empezar", style = MaterialTheme.typography.titleMedium)
+                            Text("Aceptar y empezar", style = MaterialTheme.typography.titleMedium)
                         }
                     }
                     errorInicio?.let {
@@ -114,11 +114,14 @@ private fun Terminos(modifier: Modifier = Modifier) {
     val link = TextLinkStyles(SpanStyle(textDecoration = TextDecoration.Underline))
     Text(
         buildAnnotatedString {
-            append("Al empezar aceptas los ")
+            append(
+                "Chamba es un agente de IA: lo que le escribes o le mandas (tu CV, fotos, notas de voz) lo procesan " +
+                    "servicios de IA de terceros para responderte y elegir avisos. Al empezar aceptas eso y los ",
+            )
             withLink(LinkAnnotation.Url("https://holachamba.com/terminos", link)) {
                 append("términos y la política de privacidad")
             }
-            append(". Guardamos lo que le cuentas a Chamba sobre el trabajo que buscas.")
+            append(".")
         },
         modifier.fillMaxWidth(),
         style = MaterialTheme.typography.bodySmall,
