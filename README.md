@@ -305,6 +305,7 @@ muestra enmascarada (`+56 9 •••• 4110`).
 | `GET /admin/users?limit=100` | Personas con su perfil, si están en pausa y por qué, cuántos mensajes seguidos llevan sin responder, y cuántos avisos recibieron, abrieron y calificaron |
 | `GET /admin/users/:id` | Una persona, cada aviso que se evaluó para ella (con el motivo del juez o si salió sin revisión) y sus pausas y reanudaciones |
 | `PATCH /admin/users/:id` | Corrige sus preferencias, con los campos de `guardar_preferencias` (solo los que cambian). No le busca avisos: la próxima corrida evalúa los de los últimos 3 días con el perfil nuevo |
+| `GET /admin/jobs?q=&region=&country=&source=&days=30&all=&limit=50` | Avisos llegados en los últimos `days` días que se pueden ofrecer (sin duplicados ni cerrados). Cada `q` es una frase, sin importar tildes, que tiene que estar en el título o la descripción (basta una si se repite: `q=museo&q=gestion+cultural`); cada palabra calza desde el comienzo de una palabra del aviso. `region` como la diría la persona (`Valparaíso`, `Región V`); `source` por prefijo; `all=1` suma duplicados y cerrados, marcados. Devuelve el total y los primeros `limit`, los que la tienen en el título primero, con el pedazo de la descripción donde aparece |
 | `GET /admin/runs?limit=24` | Corridas horarias: qué trajo cada fuente, el match y los envíos |
 | `GET /admin/log?limit=200&path=&caller=&status=` | Registro de llamadas a la API |
 

@@ -12,7 +12,7 @@ import { createAdmin, logCall } from "./admin.ts";
 import { createAppApi, vatioIdentify, type AppDeps } from "./app.ts";
 import { publicStats } from "./analytics.ts";
 import { recordClick, stats } from "./feedback.ts";
-import { userKey } from "./text.ts";
+import { COUNTRIES, MAX_AGE_DAYS, userKey, type Country } from "./text.ts";
 import { ToolError, appOnlyReply, createProfileSaver, createTools, preferencesOf, type ToolHooks } from "./tools.ts";
 
 function authorized(req: IncomingMessage, key: string): boolean {
@@ -151,6 +151,15 @@ export function createApp(
         if (userId) {
           const user = admin.user(userId);
           return user ? send(res, 200, user) : send(res, 404, { error: "No existe" });
+        }
+        if (path === "/admin/jobs") {
+          const country = q.get("country")?.toUpperCase();
+          if (country && !Object.hasOwn(COUNTRIES, country)) return send(res, 400, { error: `País desconocido: ${country}` });
+          return send(res, 200, admin.jobs({
+            q: q.getAll("q"), country: country as Country | undefined, region: q.get("region") || undefined,
+            source: q.get("source") || undefined, days: num(q.get("days"), MAX_AGE_DAYS, config.jobRetentionDays),
+            all: q.get("all") === "1", limit: num(q.get("limit"), 50, 1000),
+          }));
         }
         if (path === "/admin/runs") return send(res, 200, admin.runs(num(q.get("limit"), 24, 500)));
         if (path === "/admin/log") {

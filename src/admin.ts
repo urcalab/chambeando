@@ -3,6 +3,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import { now, rowToUser } from "./db.ts";
 import { stats } from "./feedback.ts";
+import { ISO_DATE } from "./match.ts";
+import { normalize, regionMatches, regionOf, type Country } from "./text.ts";
 
 /**
  * Consola de admin, con su propia clave (ADMIN_API_KEY), distinta de la que usa Vatio. Lee todo y solo escribe una
@@ -24,6 +26,27 @@ export function maskPhone(phone: string): string {
 const DAY = 86_400_000;
 const since = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 type Row = Record<string, unknown>;
+
+/** Sin tildes y en minúsculas, del mismo largo que el texto en NFC: lo que se encuentra aquí se puede citar de allá. */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/**
+ * Una frase de búsqueda como expresión: sus palabras seguidas en ese orden, cada una desde el comienzo de una palabra
+ * del texto ("cultur" encuentra "cultural" y "cultura"; "arte" no encuentra "parte"), sin importar tildes ni signos.
+ */
+function phrase(q: string): RegExp | null {
+  const words = normalize(q).split(" ").filter(Boolean);
+  return words.length ? new RegExp(`(?<![a-z0-9])${words.join("[^a-z0-9]+")}`) : null;
+}
+
+/** El pedazo de la descripción alrededor de lo encontrado. */
+function snippet(text: string, at: number, length: number): string {
+  const from = Math.max(0, at - 90);
+  const to = Math.min(text.length, at + length + 90);
+  return `${from > 0 ? "…" : ""}${text.slice(from, to).replace(/\s+/g, " ").trim()}${to < text.length ? "…" : ""}`;
+}
+
+export type JobQuery = { q: string[]; country?: Country; region?: string; source?: string; days: number; all: boolean; limit: number };
 
 export function createAdmin(db: DatabaseSync) {
   const all = (sql: string, ...args: unknown[]) => db.prepare(sql).all(...(args as [])) as Row[];
@@ -133,6 +156,49 @@ export function createAdmin(db: DatabaseSync) {
         since(1),
       );
       return { last_run: last ?? null, by_source: rows };
+    },
+
+    /**
+     * Avisos que llegaron en los últimos `days` días. Por defecto, los que se pueden ofrecer, con el mismo corte que la
+     * búsqueda (sin duplicados ni cerrados, y publicados hace a lo más `days` días); con `all`, también esos, marcados.
+     * Cada `q` es una frase que tiene que estar en el título o la descripción (basta una); la región se escribe como
+     * la diría la persona ("Valparaíso", "Región V"). Primero los que la tienen en el título, después los más nuevos.
+     */
+    jobs(opts: JobQuery) {
+      const patterns = opts.q.map(phrase).filter((p): p is RegExp => p !== null);
+      const region = opts.region ? (regionOf(opts.country ?? "CL", opts.region) ?? normalize(opts.region)) : null;
+      const from = since(opts.days);
+      const where = ["first_seen_at >= ?"];
+      const args: unknown[] = [from];
+      if (opts.country) (where.push("country = ?"), args.push(opts.country));
+      if (opts.source) (where.push("source LIKE ?"), args.push(`${opts.source}%`));
+      if (!opts.all) {
+        where.push("duplicate_of IS NULL", "embedding IS NOT NULL", `(published_at IS NULL OR published_at NOT GLOB '${ISO_DATE}' OR published_at >= ?)`);
+        args.push(from.slice(0, 10));
+      }
+      const columns = `id, source, country, title, company, location, region, modality, job_type, salary, published_at,
+        first_seen_at, url, duplicate_of, embedding IS NOT NULL AS offerable${patterns.length ? ", description" : ""}`;
+      // Fila por fila y sin ORDER BY, para no juntar ni ordenar en memoria las descripciones de todo el período: solo se
+      // guarda lo que calza, y eso se ordena después.
+      const found: Row[] = [];
+      for (const row of db.prepare(`SELECT ${columns} FROM jobs WHERE ${where.join(" AND ")}`).iterate(...(args as [])) as Iterable<Row>) {
+        if (region && !(row.region && regionMatches([region], row.region as string))) continue;
+        const { description, offerable, duplicate_of, ...job } = row;
+        const out: Row = opts.all ? { ...job, offerable: offerable === 1, duplicate_of } : job;
+        if (patterns.length) {
+          const inTitle = patterns.some((p) => p.test(fold(job.title as string)));
+          const text = String(description ?? "").normalize("NFC");
+          const body = inTitle ? "" : fold(text);
+          const hit = inTitle ? null : (patterns.map((p) => p.exec(body)).find((m) => m !== null) ?? null);
+          if (!inTitle && !hit) continue;
+          out.matched_in = inTitle ? "title" : "description";
+          if (hit) out.snippet = snippet(text, hit.index, hit[0].length);
+        }
+        found.push(out);
+      }
+      const rank = (r: Row) => (r.matched_in === "title" ? 1 : 0);
+      found.sort((a, b) => rank(b) - rank(a) || String(b.first_seen_at).localeCompare(String(a.first_seen_at)));
+      return { total: found.length, region, jobs: found.slice(0, opts.limit) };
     },
 
     /** Personas, sin su número. */

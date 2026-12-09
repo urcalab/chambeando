@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { config } from "../src/config.ts";
-import { fromBlob, getUser, now, openDb, pauseUser, toBlob } from "../src/db.ts";
+import { closeJob, fromBlob, getUser, now, openDb, pauseUser, toBlob } from "../src/db.ts";
 import { linkToken, recordClick, stats } from "../src/feedback.ts";
 import { createAdmin, maskPhone, phoneId } from "../src/admin.ts";
 import { ANALYTICS_DAYS, publicStats } from "../src/analytics.ts";
@@ -1086,6 +1086,56 @@ test("consola de admin: su propia clave, solo lee y edita preferencias, sin tel�
     server.close();
   }
   assert.equal(maskPhone("+5215512345678"), "+52 1 •••• 5678");
+});
+
+test("consola de admin: busca avisos por frase, región y fuente, con el mismo corte que la búsqueda", async () => {
+  const db = openDb(":memory:");
+  const describe = (id: string, text: string) => db.prepare("UPDATE jobs SET description = ? WHERE id = ?").run(text, id);
+  await addJob(db, { id: "titulo", title: "Coordinadora de Gestión Cultural", region: "valparaiso" }, new Date(Date.now() - 2 * 86_400_000).toISOString());
+  await addJob(db, { id: "texto", title: "Asistente administrativo", region: "valparaiso" });
+  describe("texto", "Buscamos apoyo para el área de Gestión  Cultural del centro, con manejo de redes.");
+  await addJob(db, { id: "museo", title: "Guía de museo", region: "valparaiso" });
+  await addJob(db, { id: "santiago", title: "Gestor cultural", region: "metropolitana" });
+  await addJob(db, { id: "organizacional", title: "Analista de personas", region: "valparaiso" });
+  describe("organizacional", "Promover la cultura organizacional.");
+  await addJob(db, { id: "viejo", title: "Gestor cultural", region: "valparaiso" }, new Date(Date.now() - 40 * 86_400_000).toISOString());
+  await addJob(db, { id: "repetido", title: "Gestor cultural", region: "valparaiso" });
+  db.prepare("UPDATE jobs SET duplicate_of = 'titulo' WHERE id = 'repetido'").run();
+  await addJob(db, { id: "cerrado", title: "Gestor cultural", region: "valparaiso" });
+  closeJob(db, "cerrado");
+  const server = createApp(db, fakeEmbed, "clave-backend", null, "clave-admin").listen(0);
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const get = (path: string, key = "clave-admin") => fetch(base + path, { headers: { authorization: `Bearer ${key}` } });
+  const ids = async (path: string) => ((await (await get(path)).json()).jobs as Array<{ id: string }>).map((j) => j.id);
+  try {
+    assert.equal((await get("/admin/jobs?q=cultural", "clave-backend")).status, 401);
+    // Sin tildes ni mayúsculas, en el título o la descripción, y primero los del título. "cultural" no es "cultura".
+    const res = await (await get(`/admin/jobs?q=${encodeURIComponent("gestión cultural")}&region=${encodeURIComponent("Valparaíso")}`)).json();
+    assert.equal(res.region, "valparaiso");
+    assert.equal(res.total, 2);
+    assert.deepEqual(res.jobs.map((j: any) => [j.id, j.matched_in]), [["titulo", "title"], ["texto", "description"]]);
+    assert.match(res.jobs[1].snippet, /área de Gestión Cultural del centro/);
+    assert.equal(res.jobs[1].description, undefined);
+    // Basta una de las frases; una palabra se busca desde su comienzo ("cultur" calza con "cultura" y "cultural").
+    assert.deepEqual(await ids("/admin/jobs?q=museo&q=gestion+cultural&region=Regi%C3%B3n+V"), ["museo", "titulo", "texto"]);
+    assert.deepEqual((await ids("/admin/jobs?q=cultur&region=valparaiso")).sort(), ["organizacional", "texto", "titulo"]);
+    assert.deepEqual(await ids("/admin/jobs?q=useo"), []);
+    // Sin región, también Santiago; con más días, el viejo; con all=1, el duplicado y el cerrado, marcados.
+    assert.ok((await ids("/admin/jobs?q=gestor+cultural")).includes("santiago"));
+    assert.ok((await ids("/admin/jobs?q=gestor+cultural&days=45")).includes("viejo"));
+    const all = await (await get("/admin/jobs?q=gestor+cultural&region=valparaiso&all=1")).json();
+    const flags = Object.fromEntries(all.jobs.map((j: any) => [j.id, [j.offerable, j.duplicate_of]]));
+    assert.deepEqual(flags.repetido, [true, "titulo"]);
+    assert.deepEqual(flags.cerrado, [false, null]);
+    // Sin frase, todos los del filtro, del más nuevo al más viejo; y por fuente y país.
+    assert.equal((await ids("/admin/jobs?region=valparaiso")).at(-1), "titulo");
+    assert.equal((await ids("/admin/jobs?source=laborum&country=cl&limit=2")).length, 2);
+    assert.deepEqual(await ids("/admin/jobs?source=trabajando"), []);
+    assert.deepEqual(await ids("/admin/jobs?country=MX"), []);
+    assert.equal((await get("/admin/jobs?country=XX")).status, 400);
+  } finally {
+    server.close();
+  }
 });
 
 test("sin ADMIN_API_KEY la consola queda apagada", async () => {
