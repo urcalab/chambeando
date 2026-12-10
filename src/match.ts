@@ -142,7 +142,12 @@ function ageDays(row: Pick<Job, "published_at" | "first_seen_at">, today: number
   return Number.isNaN(at) ? 0 : Math.min(MAX_AGE_DAYS, Math.max(0, (today - at) / 86_400_000));
 }
 
-type AdShape = Pick<Job, "title" | "company" | "location" | "region" | "salary">;
+type AdShape = Pick<Job, "title" | "company" | "location" | "region" | "salary"> & Partial<Pick<Job, "modality" | "facts">>;
+
+/** Remoto según el portal o, si no lo dice, según lo que la extracción leyó en el aviso, como en `passesFilters`. */
+function remote(ad: AdShape): boolean {
+  return (ad.modality ?? factsOf(ad)?.modality ?? null) === "remoto";
+}
 
 /** La misma empresa escrita de otra forma: una dice todas las palabras de la otra ("Teleductos", "Gtd Teleductos S.A"). */
 function sameCompany(a: string | null, b: string | null): boolean {
@@ -162,8 +167,13 @@ function sameCompany(a: string | null, b: string | null): boolean {
  */
 export function sameAd(a: AdShape, b: AdShape): boolean {
   if (normalize(a.title) !== normalize(b.title)) return false;
+  if (!sameCompany(a.company, b.company) || differentSalary(a.salary, b.salary)) return false;
+  // Un aviso remoto que la empresa publica en varias ciudades es uno solo, y a quien busca en otra le llegan todas: a
+  // alguien de Calama le llegó el mismo "Vendedor, ventas por internet" de Copiapó, Santiago y Arica (2026-12-09). Sin
+  // empresa no hay cómo saber que es la misma, así que entre confidenciales sigue contando el lugar.
+  if (remote(a) && remote(b) && companyKey(a.company)) return true;
   if (a.region && b.region && a.region !== b.region) return false;
-  return sameCompany(a.company, b.company) && !differentSalary(a.salary, b.salary) && sameLocality(localityOf(a), localityOf(b));
+  return sameLocality(localityOf(a), localityOf(b));
 }
 
 /**
@@ -217,7 +227,7 @@ export function rank(
   if (opts.skipStatuses.includes("sent")) {
     const sent = db
       .prepare(
-        `SELECT j.id, j.title, j.company, j.location, j.region, j.salary FROM deliveries d JOIN jobs j ON j.id = d.job_id
+        `SELECT j.id, j.title, j.company, j.location, j.region, j.salary, j.modality, j.facts FROM deliveries d JOIN jobs j ON j.id = d.job_id
          WHERE d.phone = ? AND d.status = 'sent'`,
       )
       .all(user.phone) as Array<AdShape & { id: string }>;

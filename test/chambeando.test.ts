@@ -570,6 +570,25 @@ test("la misma empresa escrita de otra forma es el mismo aviso, también si ya l
   assert.deepEqual(rank(db, user, queries, { limit: 10, skipStatuses: ["sent"] }).map((s) => s.job.id), []);
 });
 
+test("un aviso remoto publicado en varias ciudades llega una sola vez; entre confidenciales sigue contando el lugar", async () => {
+  const remoto = (region: string, company: string | null = "Ventas Online SpA") =>
+    ({ title: "Vendedor, ventas por internet", company, location: null, region, salary: 700000, modality: "remoto" });
+  assert.ok(sameAd(remoto("atacama"), remoto("arica")));
+  // Por la extracción, cuando el portal no dice la modalidad.
+  assert.ok(sameAd({ ...remoto("atacama"), modality: null, facts: JSON.stringify({ modality: "remoto" }) }, remoto("metropolitana")));
+  assert.ok(!sameAd(remoto("atacama", "Confidencial"), remoto("arica", "Confidencial")));
+  assert.ok(!sameAd(remoto("atacama"), { ...remoto("arica"), modality: "presencial" }));
+  assert.ok(!sameAd(remoto("atacama"), remoto("arica", "Otra Empresa")));
+
+  const db = openDb(":memory:");
+  for (const [id, region] of [["v1", "atacama"], ["v2", "metropolitana"], ["v3", "arica y parinacota"]]) {
+    await addJob(db, { id: id!, title: "Vendedor, ventas por internet", company: "Ventas Online SpA", region: region!, modality: "remoto" });
+  }
+  const tools = createTools(db, fakeEmbed, null);
+  const saved = await tools.guardar_preferencias({ phone: "+56900000011", resumen: "vendedor", cargos: ["vendedor"], regiones: ["Antofagasta"] });
+  assert.equal(saved.avisos.length, 1);
+});
+
 test("cada persona solo recibe avisos de su país; en uno cerrado queda en la lista de espera", async () => {
   const db = openDb(":memory:");
   await addJob(db, { id: "cl", title: "Vendedor Santiago" });
