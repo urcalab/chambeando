@@ -102,8 +102,8 @@ export const config = {
    * WhatsApp en pausa (WHATSAPP_PAUSA=true), desde el 5-12-2026, porque su costo se disparó (US$152 en una semana, dos
    * tercios en respuestas): Chamba no le escribe a nadie por WhatsApp, ni avisos (como texto o plantilla), ni
    * invitaciones a la app, ni el aviso de la pausa o de la lista de espera. Sus avisos lo esperan en la app. Por
-   * WhatsApp el agente solo responde el traspaso: que ahí ya no le llegan avisos y que se pase a la app de Android con
-   * su link (la de iPhone, muy pronto). Incluye APP_ONLY, salvo las invitaciones. Que el número deje de responder del
+   * WhatsApp el agente solo responde el traspaso: que ahí ya no le llegan avisos y que se pase a la app (iPhone o Android) con
+   * su link. Incluye APP_ONLY, salvo las invitaciones. Que el número deje de responder del
    * todo no es de aquí: es Live en el WhatsApp de Vatio (`update_whatsapp`), porque Vatio no deja al agente callarse.
    */
   whatsappPaused: env.WHATSAPP_PAUSA === "true",

@@ -57,8 +57,6 @@ li { margin-bottom: 8px; }
     <li>Vuelve a WhatsApp y toca otra vez el link que te mandó Chamba: se abre la app y entras con tu búsqueda, sin
       escribir nada.</li>
   </ol>
-  <p id="ios-pronto" hidden>La app de Chamba para iPhone llega muy pronto: por ahora está solo para Android. Cuando
-    esté, pídele a Chamba un link nuevo.</p>
 
   <ol id="pasos-android" hidden>
     <li>Baja Chamba de Google Play.</li>
@@ -76,12 +74,9 @@ li { margin-bottom: 8px; }
   if (token) play.href += "&referrer=" + encodeURIComponent(token);
   if (isAndroid) document.getElementById("ios").hidden = true;
   if (isIos) play.hidden = true;
-  // Mientras Apple revisa la app de iPhone (IOS_READY en index.js), el App Store no la tiene: el iPhone sabe que
-  // llega pronto, y los demás ven solo Google Play.
   const iosReady = __IOS_READY__;
   if (!iosReady) document.getElementById("ios").hidden = true;
-  if (isIos && !iosReady) document.getElementById("ios-pronto").hidden = false;
-  else document.getElementById(isAndroid || !iosReady ? "pasos-android" : "pasos-ios").hidden = false;
+  document.getElementById(isAndroid || !iosReady ? "pasos-android" : "pasos-ios").hidden = false;
 </script>
 </body>
 </html>

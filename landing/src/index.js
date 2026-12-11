@@ -83,16 +83,15 @@ export const ANDROID_CERTS = [
 ];
 
 export const APP_STORE = "https://apps.apple.com/app/id6841686265";
-// Si la app de iPhone ya está en el App Store. Mientras Apple la revisa, el link del App Store no lleva a ninguna
-// parte: /app y la página del link de entrar le dicen al iPhone que llega pronto. Al aprobarla, true (y los botones
-// "Muy pronto en el App Store" de site/ vuelven a ser links).
-export const IOS_READY = false;
+// Si la app de iPhone ya está en el App Store (desde 2026-12-11): /app lleva ahí a los iPhone y la página del link
+// de entrar ofrece el botón del App Store.
+export const IOS_READY = true;
 export const GOOGLE_PLAY = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE}`;
 
 /**
  * holachamba.com/app, el link para bajar Chamba (el botón del navbar, la bio de Instagram): lleva a la tienda del
- * teléfono. Desde un computador, o un teléfono que no se reconoce, a los botones de las dos tiendas de la portada; desde
- * un iPhone también, mientras la app de iPhone no está en el App Store (`IOS_READY`).
+ * teléfono. Desde un computador, o un teléfono que no se reconoce, a los botones de las dos tiendas de la portada; un
+ * iPhone también si la app aún no está en el App Store (`IOS_READY`).
  */
 export function storeFor(userAgent, iosReady = IOS_READY) {
   if (/Android/i.test(userAgent)) return GOOGLE_PLAY;
