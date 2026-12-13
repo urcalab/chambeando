@@ -17,7 +17,7 @@ import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, modelJudge, openRouter, parseVerdicts, type Judge } from "../src/llm.ts";
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank, sameAd } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
-import { canMessageNow, countryPauseText, formatMessage, moveToApp, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
+import { announceIphone, canMessageNow, countryPauseText, IPHONE_TEMPLATE_BODY, formatMessage, moveToApp, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, computrabajoOpen, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries, type Probe, type ProbeOptions } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
@@ -811,7 +811,7 @@ test("la extracción lee los avisos abiertos sin datos, los nuevos primero, no r
   db.prepare("UPDATE jobs SET published_at = ? WHERE id = 'antiguo'").run(new Date(Date.now() - 40 * 86_400_000).toISOString());
   await addJob(db, { id: "repetido", title: "Contador junior" });
   db.prepare("UPDATE jobs SET duplicate_of = 'nuevo' WHERE id = 'repetido'").run();
-  await addJob(db, { id: "peru", title: "Contador", country: "PE", region: "lima" });
+  await addJob(db, { id: "otherCountry", title: "Contador", country: "PE", region: "lima" });
   const prompts: string[] = [];
   const reply = (prompt: string) => {
     prompts.push(prompt);
@@ -827,7 +827,7 @@ test("la extracción lee los avisos abiertos sin datos, los nuevos primero, no r
   assert.equal(facts("cerrado"), null);
   assert.equal(facts("antiguo"), null);
   assert.equal(facts("repetido"), null);
-  assert.equal(facts("peru"), null);
+  assert.equal(facts("otherCountry"), null);
   // Lo ya leído no se vuelve a leer; un lote que falla dos veces queda para la próxima corrida.
   assert.deepEqual(await extractFacts(db, async (p) => reply(p)), { jobs: 0, extracted: 0, errors: 0 });
   await addJob(db, { id: "otro", title: "Contador de costos" });
@@ -2550,6 +2550,47 @@ test("la mudanza: a quien hablaba por WhatsApp, una vez, el link para entrar a l
   assert.equal((await moveToApp(db, send, { dryRun: true, at })).to, 0);
 });
 
+test("el anuncio del App Store: una vez a quien habló por WhatsApp y no tiene la app, aunque ya lo hayan invitado y WhatsApp esté en pausa", async () => {
+  const db = openDb(":memory:");
+  const tools = createTools(db, fakeEmbed, null);
+  const [whatsapp, invited, inApp, baja, open, otherCountry] = ["+56911120001", "+56911120002", "+56911120003", "+56911120004", "+56911120005", "+56911120006"];
+  for (const phone of [whatsapp, invited, inApp, baja, open, otherCountry]) await tools.guardar_preferencias({ phone, resumen: "vendedor" });
+  await tools.guardar_preferencias({ phone: "app_cl_0123456789abcdef0124", resumen: "vendedor" });
+  // Uno de un país que todavía no está abierto.
+  db.prepare("UPDATE users SET country = 'AR' WHERE phone = ?").run(otherCountry);
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES ('h', ?, ?, ?)").run(inApp, now(), now());
+  pauseUser(db, baja, "baja");
+  db.prepare("UPDATE users SET app_invites = 1 WHERE phone = ?").run(invited);
+  const msgs: Array<Parameters<Sender>[0]> = [];
+  const send: Sender = async (m) => {
+    msgs.push(m);
+    return m.to === open || m.template ? { status: 202, id: msgs.length } : { status: 422, code: "outside_window" };
+  };
+
+  // A las 6 de la mañana en Chile no le toca a nadie todavía; sin --enviar solo cuenta.
+  const early = await announceIphone(db, send, { at: new Date("2026-12-11T09:00:00Z") });
+  assert.deepEqual(early, { to: 0, later: 3, other_countries: 1, sent: 0, failed: 0, errors: [], announced: 0, joined: 0 });
+  const at = new Date("2026-12-11T15:00:00Z");
+  assert.deepEqual(await announceIphone(db, send, { dryRun: true, at }), { to: 3, later: 0, other_countries: 1, sent: 0, failed: 0, errors: [], announced: 0, joined: 0 });
+  assert.equal(msgs.length, 0);
+
+  const out = await announceIphone(db, send, { at });
+  assert.deepEqual(out, { to: 3, later: 0, other_countries: 1, sent: 3, failed: 0, errors: [], announced: 3, joined: 0 });
+  assert.deepEqual([...new Set(msgs.map((m) => m.to))].sort(), [whatsapp, invited, open].sort());
+  // Con la ventana cerrada, la plantilla con el link en el botón; con la ventana abierta, el texto con el link.
+  const template = msgs.find((m) => m.to === whatsapp && m.template)!.template!;
+  assert.equal(template.name, config.vatio.iphoneTemplate);
+  assert.deepEqual(template.params, []);
+  assert.equal(redeemAppLink(db, template.buttons![0]!.params[0]!, at.getTime()), whatsapp);
+  const text = msgs.find((m) => m.to === open)!.text;
+  assert.match(text, /^¡Por fin! 🎉 Chamba ya está en el App Store[\s\S]*Bájala con este link y entras[\s\S]*\n\nhttps:\/\/holachamba\.com\/a\/[\w-]{24}\n\nSirve una vez y por una semana\.$/);
+  assert.match(IPHONE_TEMPLATE_BODY, /Toca el botón para bajarla/);
+
+  // No se repite, y cuenta a quienes entran a la app con su link.
+  db.prepare("INSERT INTO app_sessions (token_hash, phone, created_at, seen_at) VALUES ('h2', ?, ?, ?)").run(whatsapp, now(), now());
+  assert.deepEqual(await announceIphone(db, send, { dryRun: true, at }), { to: 0, later: 0, other_countries: 1, sent: 0, failed: 0, errors: [], announced: 3, joined: 1 });
+});
+
 test("Vatio pregunta quién es un número de WhatsApp: la misma identidad que la app, solo con la firma del webhook", async () => {
   const { createHmac, generateKeyPairSync } = await import("node:crypto");
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -3159,7 +3200,7 @@ test("Feed: trae lo nuevo, del más nuevo al más viejo, sin lo vencido, lo viej
     ${job("conocido", `<pubdate>${ago(2)}</pubdate>`)}
     ${job("antiguo", `<pubdate>${ago(45)}</pubdate>`)}
     ${job("vencido", "<expire>01.01.2026</expire>")}
-    ${job("peru", "<country>Perú</country>")}
+    ${job("otherCountry", "<country>Perú</country>")}
     ${job("nuevo", `<pubdate>${ago(1)}</pubdate>`)}
     <job id="roto"><name>Sin link</name></job>
   </jobs>`;

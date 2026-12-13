@@ -1,0 +1,69 @@
+name: Envío a mano
+
+# Corre en producción, a mano, un envío de una vez de src/cli.ts: el anuncio del App Store (iphone) o la mudanza a la
+# app (mudanza). Sin "enviar" solo dice a cuántos les llegaría. El log es público: los comandos imprimen solo cifras.
+on:
+  workflow_dispatch:
+    inputs:
+      comando:
+        description: Qué envío
+        type: choice
+        options: [iphone, mudanza]
+        default: iphone
+      enviar:
+        description: Mandarlo de verdad (sin marcar, solo cuenta)
+        type: boolean
+        default: false
+
+# El mismo grupo que el deploy: no corre en medio de uno.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@v1
+
+      - name: Install Kamal
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+      - run: gem install kamal -v 2.7.0 --no-document
+
+      # Como en deploy.yml: la IP del droplet no va en el repositorio ni en el log.
+      - name: Find the droplet
+        run: |
+          token=$(op read "op://DevOps Routines/DigitalOcean/API_KEY")
+          ip=$(curl -fsS -H "Authorization: Bearer $token" https://api.digitalocean.com/v2/droplets/519098336 \
+            | jq -r '.droplet.networks.v4[] | select(.type == "public") | .ip_address' | head -1)
+          [ -n "$ip" ] || { echo "::error::No se pudo obtener la IP del droplet"; exit 1; }
+          echo "::add-mask::$ip"
+          echo "DEPLOY_HOST=$ip" >> "$GITHUB_ENV"
+
+      - name: Set up SSH
+        run: |
+          install -m 700 -d ~/.ssh
+          op read "op://DevOps Routines/Droplet SSH/private key?ssh-format=openssh" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -t ed25519,ecdsa,rsa "$DEPLOY_HOST" > ~/.ssh/known_hosts
+
+      # En el contenedor que está corriendo, con su base de datos y sus secretos.
+      - name: Run
+        env:
+          COMANDO: ${{ inputs.comando }}
+          ENVIAR: ${{ inputs.enviar }}
+        run: |
+          flag=""
+          [ "$ENVIAR" = "true" ] && flag=" --enviar"
+          kamal app exec --reuse "node src/cli.ts $COMANDO$flag"

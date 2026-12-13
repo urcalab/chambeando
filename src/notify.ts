@@ -413,6 +413,115 @@ export async function moveToApp(
   return out;
 }
 
+/** El anuncio del App Store en la plantilla `iphoneTemplate`, que lleva el link en su botón. */
+export const IPHONE_TEMPLATE_BODY =
+  "¡Por fin! 🎉 Chamba ya está en el App Store, así que ahora también me puedes llevar en tu iPhone (y en Android, " +
+  "como siempre).\n\nEn la app conversamos igual que aquí y te aviso con una notificación apenas aparece un trabajo " +
+  "para ti. Toca el botón para bajarla: entras con tu búsqueda ya cargada, sin empezar de cero 🙌";
+
+/** El anuncio con la ventana de 24 h abierta, como texto: lo mismo que la plantilla, con el link a la vista. */
+export function iphoneText(link: string): string {
+  return (
+    IPHONE_TEMPLATE_BODY.replace("Toca el botón para bajarla: entras", "Bájala con este link y entras") +
+    `\n\n${link}\n\nSirve una vez y por una semana.`
+  );
+}
+
+export type IphoneAnnouncement = {
+  /** A quiénes les toca ahora: en el horario de envío de su país. */
+  to: number;
+  /** Les toca, pero en su país es muy temprano o muy tarde: les llega en una corrida posterior. */
+  later: number;
+  /** Hablaron por WhatsApp desde un país que todavía no está abierto: no les llega. */
+  other_countries: number;
+  sent: number;
+  failed: number;
+  errors: string[];
+  /** De todas las corridas: a cuántos les llegó el anuncio y cuántos de ellos ya entraron a la app. */
+  announced: number;
+  joined: number;
+};
+
+/**
+ * El anuncio de que Chamba ya está en el App Store (desde el 2026-12-11): una vez, por WhatsApp, a quienes hablaron
+ * con Chamba ahí y todavía no entraron a la app (sin sesión en `app_sessions`), en un país abierto, activos o en pausa,
+ * salvo quien se dio de baja. Las invitaciones y la mudanza de antes ofrecían solo Android, así que también les llega a
+ * quienes ya recibieron una. Lleva su link de un solo uso, para entrar con su búsqueda cargada. Sale aunque WhatsApp
+ * esté en pausa (`WHATSAPP_PAUSA`): es un envío a mano y de una vez, y a quien responda el agente le contesta el
+ * traspaso a la app. Solo en el horario de envío de su país (`sendHours`): a quien queda fuera le llega si se corre de
+ * nuevo más tarde. Cada envío queda en `user_events` (anuncio, iphone), que evita repetirlo y mide cuántos entran. Se
+ * corre a mano: `node src/cli.ts iphone` solo cuenta; con `--enviar`, manda.
+ */
+export async function announceIphone(db: DatabaseSync, send: Sender, opts: { dryRun?: boolean; at?: Date } = {}): Promise<IphoneAnnouncement> {
+  const at = opts.at ?? new Date();
+  const demo = normalizePhone(config.app.demoPhone);
+  const candidates = (
+    db
+      .prepare(
+        `SELECT * FROM users u WHERE (u.paused_reason IS NULL OR u.paused_reason != 'baja')
+         AND NOT EXISTS (SELECT 1 FROM app_sessions s WHERE s.phone = u.phone)
+         AND NOT EXISTS (SELECT 1 FROM user_events e WHERE e.phone = u.phone AND e.kind = 'anuncio' AND e.reason = 'iphone')`,
+      )
+      .all() as any[]
+  )
+    .map(rowToUser)
+    .filter((u) => !isAppKey(u.phone) && u.phone !== demo);
+  const open = candidates.filter((u) => isEnabled(u.country));
+  const [from, until] = config.sendHours;
+  const users = open.filter((u) => {
+    const { hour } = localNow(u.country, at);
+    return hour >= from && hour < until;
+  });
+  const progress = () => {
+    const row = db
+      .prepare(
+        `SELECT COUNT(DISTINCT e.phone) AS announced,
+                COUNT(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM app_sessions s WHERE s.phone = e.phone) THEN e.phone END) AS joined
+         FROM user_events e WHERE e.kind = 'anuncio' AND e.reason = 'iphone'`,
+      )
+      .get() as { announced: number; joined: number };
+    return { announced: row.announced, joined: row.joined };
+  };
+  const out: IphoneAnnouncement = {
+    to: users.length,
+    later: open.length - users.length,
+    other_countries: candidates.length - open.length,
+    sent: 0,
+    failed: 0,
+    errors: [],
+    ...progress(),
+  };
+  if (opts.dryRun) return out;
+  for (const user of users) {
+    const { link } = newAppLink(db, user.phone, at.getTime());
+    const token = link.slice(link.lastIndexOf("/a/") + 3);
+    // Una clave por persona: si se corre de nuevo, Vatio no le manda el anuncio dos veces.
+    const key = createHash("sha256").update(`${user.phone}|anuncio-iphone`).digest("hex").slice(0, 32);
+    try {
+      let res = await send({ to: user.phone, text: iphoneText(link), key });
+      if (res.code === "outside_window") {
+        res = await send({
+          to: user.phone,
+          text: iphoneText(link),
+          key: `${key}-t`,
+          template: { name: config.vatio.iphoneTemplate, language: "es", params: [], buttons: [{ index: 0, params: [token] }] },
+        });
+      }
+      if (res.status !== 200 && res.status !== 202) {
+        if (res.code === "opted_out") pauseUser(db, user.phone, "baja");
+        throw new Error(`Vatio ${res.status} ${res.code ?? ""} al anunciar el App Store: ${res.message ?? ""}`);
+      }
+      db.prepare("INSERT INTO user_events (phone, at, kind, reason) VALUES (?, ?, 'anuncio', 'iphone')").run(user.phone, at.toISOString());
+      out.sent++;
+    } catch (e) {
+      out.failed++;
+      // Sin teléfonos: esto se imprime en el log de GitHub Actions, que es público.
+      out.errors.push((e as Error).message.replace(/\+?\d[\d ]{6,}\d/g, "…"));
+    }
+  }
+  return { ...out, ...progress() };
+}
+
 /**
  * Reanuda a quien quedó en pausa por no responder y después escribió: Vatio marca la respuesta en el aviso de la pausa.
  * Solo por `resumeCheckDays` días; después la reanudan el agente o cualquier herramienta que use (ver `engaged`). Si su

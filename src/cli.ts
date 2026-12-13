@@ -13,6 +13,11 @@ else if (cmd === "mudanza") {
   // --enviar solo dice a cuántos les llegaría.
   const { moveToApp, vatioSender } = await import("./notify.ts");
   console.log(JSON.stringify(await moveToApp(db, vatioSender, { dryRun: !process.argv.includes("--enviar") }), null, 2));
+} else if (cmd === "iphone") {
+  // El anuncio de una vez de que Chamba ya está en el App Store, a quienes hablaron por WhatsApp y no tienen la app.
+  // Sin --enviar solo dice a cuántos les llegaría.
+  const { announceIphone, vatioSender } = await import("./notify.ts");
+  console.log(JSON.stringify(await announceIphone(db, vatioSender, { dryRun: !process.argv.includes("--enviar") }), null, 2));
 } else if (cmd === "stats") {
   const { stats } = await import("./feedback.ts");
   console.log(JSON.stringify(stats(db, Number(process.argv[3]) || 7), null, 2));

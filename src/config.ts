@@ -22,6 +22,8 @@ export const config = {
     inviteTemplate: env.VATIO_INVITE_TEMPLATE ?? "avisos_en_la_app",
     /** La que avisa una vez a todos que Chamba ahora está solo en la app (`APP_ONLY`): sin parámetros y un botón con el link. */
     moveTemplate: env.VATIO_MOVE_TEMPLATE ?? "chamba_en_la_app",
+    /** El anuncio de que Chamba ya está en el App Store (`announceIphone`): sin parámetros y un botón con el link. */
+    iphoneTemplate: env.VATIO_IPHONE_TEMPLATE ?? "chamba_en_iphone",
     /** La plantilla que avisa que la búsqueda quedó en pausa porque no respondía. Sin parámetros. */
     pauseTemplate: env.VATIO_PAUSE_TEMPLATE ?? "busqueda_en_pausa",
     /** La que avisa que la búsqueda quedó en la lista de espera porque su país se cerró. Un parámetro: el país. */

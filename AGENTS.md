@@ -26,8 +26,11 @@ This repository holds the backend and both apps:
   and `/vatio/identify` answers 404 for it, so the agent sees `Authenticated: no` from the first message. Since
   2026-12-05 `WHATSAPP_PAUSA=true` also pauses WhatsApp for everyone, because its cost took off (US$152 in a week, two
   thirds of it replies): the backend sends nothing there (no avisos, invites or notices) and every WhatsApp tool
-  answers `solo_app`, so the agent only replies the handover to the Android app. Vatio won't let the agent stay silent
-  (it forces a reply), so stopping replies altogether is WhatsApp's `live: false` in Vatio (`update_whatsapp`). Avisos reach app users as a message
+  answers `solo_app`, so the agent only replies the handover to the app. Vatio won't let the agent stay silent
+  (it forces a reply), so stopping replies altogether is WhatsApp's `live: false` in Vatio (`update_whatsapp`).
+  `node src/cli.ts iphone` announces once, even with WhatsApp paused, that the iPhone app is out (template
+  `chamba_en_iphone`) to everyone who talked to Chamba on WhatsApp and hasn't entered the app. It and `mudanza` run in
+  production from the "Envío a mano" workflow (`.github/workflows/cli.yml`); without `enviar` they only count. Avisos reach app users as a message
   from Chamba in the app's conversation (Vatio's `POST /messages` with `channel: "app"`, `src/notify.ts`) plus a push
   that opens the chat (APNs directly on iOS, Firebase on Android), never WhatsApp.
 - `landing/` and `site/`: holachamba.com, including the link page, the files that open links in the apps and `/app`,
