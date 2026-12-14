@@ -60,11 +60,12 @@ env:
     VATIO_WORKSPACE: chambeando
     LLM_MODEL: google/gemma-4-26b-a4b-it
     INGEST_EVERY_MINUTES: "60"
-    # WhatsApp cerrado a gente nueva mientras falta la app de iPhone (config.ts, whatsappClosed).
+    # WhatsApp cerrado a gente nueva: quien no tiene su búsqueda ahí empieza en la app (config.ts, whatsappClosed).
     WHATSAPP_CERRADO: "true"
-    # WhatsApp en pausa por su costo: no se le escribe a nadie por ahí y el agente solo responde el traspaso a la app
-    # (config.ts, whatsappPaused).
-    WHATSAPP_PAUSA: "true"
+    # Desde el 14-12-2026, en vez de la pausa: por WhatsApp Chamba conversa con quien ya tenía su búsqueda ahí, pero
+    # sus avisos se ven en la app. Cuando aparecen, le llega la invitación con su link, dos veces como mucho
+    # (config.ts, appInvites).
+    APP_INVITES: "true"
 
 # La base SQLite sobrevive a cada deploy.
 volumes:

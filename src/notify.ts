@@ -301,8 +301,8 @@ function inviteDue(db: DatabaseSync, phone: string, at = new Date()): boolean {
 /** La invitación con la ventana de 24 h abierta, como texto: los mismos dichos de la plantilla, con el link a la vista. */
 export function inviteText(count: string, link: string): string {
   return (
-    `Tengo ${count} para ti, y desde ahora te los dejo en la app de Chamba, donde conversamos igual que aquí. ` +
-    `Entra con este link: tu búsqueda ya está cargada y no tienes que escribir nada.\n\n${link}\n\nSirve una vez y por una semana.`
+    `¡Encontré ${count} para ti! 🙌 Te los dejé en la app de Chamba, que ya está para iPhone y Android. Bájala con ` +
+    `este link para verlos: entras con tu búsqueda ya cargada, sin escribir nada.\n\n${link}\n\nSirve una vez y por una semana.`
   );
 }
 

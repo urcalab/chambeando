@@ -19,7 +19,7 @@ export const config = {
     serverKey: env.VATIO_SERVER_KEY ?? "",
     template: env.VATIO_TEMPLATE ?? "nuevos_avisos_v2",
     /** La plantilla que invita a bajar la app con el link para entrar (`APP_INVITES`): un parámetro y un botón con el link. */
-    inviteTemplate: env.VATIO_INVITE_TEMPLATE ?? "avisos_en_la_app",
+    inviteTemplate: env.VATIO_INVITE_TEMPLATE ?? "avisos_en_la_app_v2",
     /** La que avisa una vez a todos que Chamba ahora está solo en la app (`APP_ONLY`): sin parámetros y un botón con el link. */
     moveTemplate: env.VATIO_MOVE_TEMPLATE ?? "chamba_en_la_app",
     /** El anuncio de que Chamba ya está en el App Store (`announceIphone`): sin parámetros y un botón con el link. */
@@ -89,7 +89,8 @@ export const config = {
   /**
    * Con las apps en las tiendas (APP_INVITES=true), a quien no tiene la app Chamba ya no le manda avisos por WhatsApp:
    * le manda el link para bajarla y entrar con su búsqueda ya cargada, y sus avisos lo esperan en la app (ver inviteTo
-   * en notify.ts). Manda sobre WHATSAPP_ALERTS.
+   * en notify.ts). Manda sobre WHATSAPP_ALERTS. En una conversación de WhatsApp los avisos tampoco se muestran: las
+   * herramientas responden `en_la_app` con cuántos lo esperan y su link (ver `avisosInApp` en tools.ts).
    */
   appInvites: (env.APP_INVITES === "true" || env.APP_ONLY === "true") && env.WHATSAPP_PAUSA !== "true",
   /**

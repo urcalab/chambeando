@@ -23,11 +23,15 @@ This repository holds the backend and both apps:
   doing its job (`appOnlyReply`, `src/tools.ts`), and `node src/cli.ts mudanza` tells everyone who used WhatsApp,
   once (template `chamba_en_la_app`). Until then, with `WHATSAPP_CERRADO=true` (on since 2026-12-04, while the iPhone app is in
   review) nobody new starts on WhatsApp: a number with no profile, or that already uses the app, gets `solo_app` too,
-  and `/vatio/identify` answers 404 for it, so the agent sees `Authenticated: no` from the first message. Since
-  2026-12-05 `WHATSAPP_PAUSA=true` also pauses WhatsApp for everyone, because its cost took off (US$152 in a week, two
-  thirds of it replies): the backend sends nothing there (no avisos, invites or notices) and every WhatsApp tool
-  answers `solo_app`, so the agent only replies the handover to the app. Vatio won't let the agent stay silent
-  (it forces a reply), so stopping replies altogether is WhatsApp's `live: false` in Vatio (`update_whatsapp`).
+  and `/vatio/identify` answers 404 for it, so the agent sees `Authenticated: no` from the first message. From
+  2026-12-05 to 2026-12-14 `WHATSAPP_PAUSA=true` paused WhatsApp for everyone, because its cost took off (US$152 in a
+  week, two thirds of it replies): the backend sent nothing there and every WhatsApp tool answered `solo_app`. Since
+  2026-12-14 `APP_INVITES=true` replaces it: Chamba talks again on WhatsApp with those who had their search there, but
+  their avisos are only seen in the app. The hourly run sends them the invite with their link instead of avisos
+  (template `avisos_en_la_app_v2`, at most twice), and in a WhatsApp conversation the tools that would show avisos
+  answer `en_la_app` with how many are waiting and the link (`avisosInApp`, `src/tools.ts`). Vatio won't let the
+  agent stay silent (it forces a reply), so stopping replies altogether is WhatsApp's `live: false` in Vatio
+  (`update_whatsapp`).
   `node src/cli.ts iphone` announces once, even with WhatsApp paused, that the iPhone app is out (template
   `chamba_en_iphone`) to everyone who talked to Chamba on WhatsApp and hasn't entered the app. It and `mudanza` run in
   production from the "Envío a mano" workflow (`.github/workflows/cli.yml`); without `enviar` they only count. Avisos reach app users as a message

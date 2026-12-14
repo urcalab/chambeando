@@ -534,6 +534,37 @@ test("flujo completo: registro, match de avisos nuevos, envío, opinión y borra
   assert.equal(left.n, 0);
 });
 
+test("con las invitaciones a la app, por WhatsApp los avisos no se muestran: quedan pendientes y la herramienta da el link", async () => {
+  const db = openDb(":memory:");
+  await addJob(db, { id: "w1", title: "Vendedor", company: "Acme" });
+  await addJob(db, { id: "w2", title: "Vendedor", company: "Otra" });
+  const tools = createTools(db, fakeEmbed, null, {}, { appInvites: true });
+  const phone = "+56900000031";
+  const pending = () => (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n;
+
+  // Guarda el perfil igual, y lo que encuentra queda esperando en la app.
+  const saved = await tools.guardar_preferencias({ phone, resumen: "vendedor", canal: "whatsapp" });
+  assert.equal(saved.guardado, true);
+  assert.deepEqual(saved.avisos, []);
+  assert.equal(saved.en_la_app, true);
+  assert.equal(saved.avisos_en_la_app, 2);
+  assert.equal(redeemAppLink(db, saved.link.split("/a/")[1]!), phone);
+  assert.equal(pending(), 2);
+  // Pedirlos por WhatsApp tampoco los muestra ni los da por vistos.
+  const asked = await tools.avisos_pendientes({ phone, canal: "whatsapp" });
+  assert.deepEqual([asked.avisos, asked.en_la_app, asked.avisos_en_la_app], [[], true, 2]);
+  const searched = await tools.buscar_avisos({ phone, canal: "whatsapp" });
+  assert.deepEqual([searched.avisos, searched.en_la_app, searched.avisos_en_la_app, searched.sin_novedades], [[], true, 2, false]);
+  assert.equal(pending(), 2);
+  // En la app, sí.
+  assert.equal((await tools.avisos_pendientes({ phone, canal: "android" })).avisos.length, 2);
+  assert.equal(pending(), 0);
+  // Sin las invitaciones, por WhatsApp se muestran como siempre.
+  await addJob(db, { id: "w3", title: "Vendedor", company: "Tercera" });
+  const plain = createTools(db, fakeEmbed, null);
+  assert.equal((await plain.buscar_avisos({ phone, canal: "whatsapp" })).avisos.length, 1);
+});
+
 test("un aviso republicado con otro id se muestra una sola vez", async () => {
   const db = openDb(":memory:");
   await addJob(db, { id: "r1", title: "Vendedor - Osorno", company: "Acme", location: "Osorno" });
@@ -2411,7 +2442,7 @@ test("con las apps en las tiendas, a quien no tiene la app Chamba le manda el li
   window = true;
   const again = await run("2026-11-30");
   assert.equal(again.invited, 1);
-  assert.match(msgs.at(-1)!.text, /^Tengo 4 avisos nuevos para ti, y desde ahora te los dejo en la app de Chamba/);
+  assert.match(msgs.at(-1)!.text, /^¡Encontré 4 avisos nuevos para ti! 🙌 Te los dejé en la app de Chamba/);
   assert.match(msgs.at(-1)!.text, /\n\nhttps:\/\/holachamba\.com\/a\/[\w-]{24}\n\nSirve una vez y por una semana\.$/);
   assert.equal(msgs.at(-1)!.template, undefined);
   // Después, sus avisos lo esperan en la app.

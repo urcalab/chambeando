@@ -19,7 +19,9 @@ respond:
     pais: "$.pais"
     paises_abiertos: "$.paises_abiertos"
     solo_app: "$.solo_app"
+    en_la_app: "$.en_la_app"
+    avisos_en_la_app: "$.avisos_en_la_app"
     link: "$.link"
   message:
-    when_empty: "No hay avisos pendientes para esta persona. Si lista_de_espera es true, su país todavía no está abierto."
+    when_empty: "No hay avisos pendientes para mostrarle. Si lista_de_espera es true, su país todavía no está abierto. Si en_la_app es true, sus avisos lo esperan en la app (avisos_en_la_app dice cuántos): no se muestran por aquí."
     default: "{{count}} avisos nuevos para mostrarle."

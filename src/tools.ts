@@ -218,8 +218,31 @@ export function createProfileSaver(db: DatabaseSync, embed: Embedder, hooks: Too
   };
 }
 
-export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | null = null, hooks: ToolHooks = {}) {
+export function createTools(
+  db: DatabaseSync,
+  embed: Embedder,
+  judge: Judge | null = null,
+  hooks: ToolHooks = {},
+  opts: { appInvites?: boolean } = {},
+) {
   const saveProfile = createProfileSaver(db, embed, hooks);
+  const invites = opts.appInvites ?? config.appInvites;
+
+  /**
+   * Con las invitaciones a la app (`APP_INVITES`), por WhatsApp los avisos no se muestran: la búsqueda corre igual, pero
+   * lo que encuentra queda pendiente y se ve en la app. Vatio dice el canal en `canal` (`$chat.channel`).
+   */
+  function avisosInApp(input: unknown, phone: string): boolean {
+    if (!invites || isAppKey(phone)) return false;
+    const c = z.object({ canal: z.string().optional() }).safeParse(input);
+    return c.success && c.data.canal === "whatsapp";
+  }
+
+  /** En vez de avisos: cuántos lo esperan en la app y un link nuevo para entrar con la búsqueda cargada. */
+  function inAppReply(phone: string) {
+    const pending = (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n;
+    return { avisos: [], en_la_app: true as const, avisos_en_la_app: pending, ...newAppLink(db, phone) };
+  }
 
   /**
    * La persona está hablando con el agente: si su búsqueda estaba en pausa porque no respondía, vuelve. Una pausa que
@@ -241,9 +264,9 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
   /**
    * La búsqueda con el perfil: marca como enviados los resultados y los devuelve para que el agente los muestre.
    * El modelo descarta primero los que no calzan con el perfil. Si falla, se entregan los más parecidos sin revisar
-   * antes que dejar a la persona sin respuesta.
+   * antes que dejar a la persona sin respuesta. Con `keepPending` (avisos que se ven en la app) quedan pendientes.
    */
-  async function searchAndMark(user: User, queries: Float32Array[], startedAt: number): Promise<ReturnType<typeof present>[]> {
+  async function searchAndMark(user: User, queries: Float32Array[], startedAt: number, keepPending = false): Promise<ReturnType<typeof present>[]> {
     db.prepare("UPDATE users SET searched_at = ? WHERE phone = ?").run(now(), user.phone);
     const found = rank(db, user, queries, {
       limit: judge ? config.candidatesPerUser : config.maxJobsPerMessage,
@@ -277,7 +300,13 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
         console.error("revisión del modelo falló en la búsqueda:", (e as Error).message);
       }
     }
-    markSent(db, user.phone, keep.map((f) => f.job.id));
+    if (keepPending) {
+      const pending = db.prepare(
+        `INSERT INTO deliveries (phone, job_id, score, status, created_at) VALUES (?, ?, ?, 'pending', ?)
+         ON CONFLICT (phone, job_id) DO UPDATE SET status = 'pending' WHERE deliveries.status = 'skipped'`,
+      );
+      for (const f of keep) pending.run(user.phone, f.job.id, f.score, now());
+    } else markSent(db, user.phone, keep.map((f) => f.job.id));
     const why = db.prepare("UPDATE deliveries SET score = ?, reason = ?, model = ? WHERE phone = ? AND job_id = ?");
     for (const f of keep) why.run(f.score, f.reason, f.model, user.phone, f.job.id);
     return keep.map((f) => present(f.job, user.phone));
@@ -317,6 +346,10 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       const saved = { guardado: true, nuevo: isNew, preferencias: preferencesOf(user) };
       // En un país cerrado no hay avisos que buscar: queda en la lista de espera.
       if (!isEnabled(user.country)) return { ...saved, ...waitlistOf(user), avisos: [] };
+      if (avisosInApp(input, user.phone)) {
+        await searchAndMark(user, queries, startedAt, true);
+        return { ...saved, ...inAppReply(user.phone) };
+      }
       return { ...saved, avisos: await searchAndMark(user, queries, startedAt) };
     },
 
@@ -351,6 +384,10 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
         !user.searched_at ||
         hasPending ||
         rank(db, user, queries, { since: user.searched_at, limit: 1, skipStatuses: ["sent", "rejected"] }).length > 0;
+      if (avisosInApp(input, user.phone)) {
+        if (fresh) await searchAndMark(user, queries, startedAt, true);
+        return { ...inAppReply(user.phone), sin_novedades: !fresh };
+      }
       if (!fresh) return { avisos: [], sin_novedades: true };
       return { avisos: await searchAndMark(user, queries, startedAt), sin_novedades: false };
     },
@@ -360,6 +397,7 @@ export function createTools(db: DatabaseSync, embed: Embedder, judge: Judge | nu
       const p = z.object({ phone: Phone }).parse(input);
       const user = engaged(requireUser(db, p.phone));
       if (!isEnabled(user.country)) return { avisos: [], ...waitlistOf(user) };
+      if (avisosInApp(input, p.phone)) return inAppReply(p.phone);
       const jobs = pendingJobs(db, p.phone, config.maxJobsPerMessage);
       markSent(db, p.phone, jobs.map((j) => j.id));
       return { avisos: jobs.map((j) => present(j, p.phone)) };
