@@ -60,7 +60,7 @@ class AvisoEnChat(val titulo: String, val datos: List<String>, val link: String,
 fun TarjetaAviso(aviso: AvisoEnChat, alAbrir: () -> Unit, alPostular: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val t = MaterialTheme.typography
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         Column(
             Modifier
                 .fillMaxWidth(0.82f)

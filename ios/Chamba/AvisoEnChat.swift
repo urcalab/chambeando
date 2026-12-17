@@ -34,6 +34,7 @@ struct TarjetaAviso: View {
     var body: some View {
         let forma = RoundedRectangle(cornerRadius: 18, style: .continuous)
         HStack {
+            Spacer(minLength: 48)
             VStack(alignment: .leading, spacing: 0) {
                 Button(action: abrir) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -78,7 +79,6 @@ struct TarjetaAviso: View {
                     Label("Copiar link", systemImage: "link")
                 }
             }
-            Spacer(minLength: 48)
         }
     }
 
