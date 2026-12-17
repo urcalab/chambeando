@@ -17,7 +17,7 @@ import type { Embedder } from "../src/embed.ts";
 import { buildPrompt, modelJudge, openRouter, parseVerdicts, type Judge } from "../src/llm.ts";
 import { elsewhere, fillRoleVectors, JUDGE_MIN_HISTORY, judgeCutoff, matchAll, passesFilters, queriesOf, rank, sameAd } from "../src/match.ts";
 import { excludedTags, extractFacts, parseFacts, type JobFacts } from "../src/facts.ts";
-import { announceIphone, canMessageNow, countryPauseText, IPHONE_TEMPLATE_BODY, formatMessage, moveToApp, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, WELCOME_NO_JOBS, WELCOME_TEXT, type Replied, type Sender } from "../src/notify.ts";
+import { announceIphone, canMessageNow, countryPauseText, IPHONE_TEMPLATE_BODY, formatMessage, markSent, moveToApp, NO_APP_CHAT, notifyAll, PAUSE_TEXT, salaryLine, syncCountries, templateParams, templateTitle, WELCOME_NO_JOBS, WELCOME_TEXT, type Replied, type Sender } from "../src/notify.ts";
 import { computrabajo, computrabajoOpen, parseListing, regionsFor, toJob as computrabajoJob } from "../src/sources/computrabajo.ts";
 import { HttpError, retryable, withRetries, type Probe, type ProbeOptions } from "../src/sources/http.ts";
 import { availableIn, getonboard, toJob as getonboardJob } from "../src/sources/getonboard.ts";
@@ -2148,6 +2148,19 @@ test("app: entra con el link de Chamba, ve sus avisos, opina, y borrar cierra la
     assert.equal((await call("/app/opinion", { aviso_id: "a", util: true, phone: "+56900000000" }, session)).status, 200);
     assert.equal((db.prepare("SELECT useful FROM deliveries WHERE phone = ? AND job_id = 'a'").get(phone) as { useful: number }).useful, 1);
     assert.equal((await (await call("/app/avisos", undefined, session)).json()).avisos.find((a: any) => a.id === "a").util, true);
+
+    // El link de un aviso que le llegó al chat se abre en la app y lo marca visto; el de otra persona, no.
+    await addJob(db, { id: "c", title: "Contador auditor" });
+    markSent(db, phone, ["c"]);
+    assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_nuevos, 1);
+    const one = await (await call(`/app/avisos/${linkToken(phone, "c")}`, undefined, session)).json();
+    assert.equal(one.id, "c");
+    assert.equal(one.cargo, "Contador auditor");
+    assert.equal(one.nuevo, true);
+    assert.equal(typeof one.descripcion, "string");
+    assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_nuevos, 0);
+    assert.equal((await call(`/app/avisos/${linkToken("+56900000000", "c")}`, undefined, session)).status, 404);
+    assert.equal((await call(`/app/avisos/${linkToken(phone, "c")}`)).status, 401);
     assert.deepEqual(await (await call("/app/pausa", { pausar: true }, session)).json(), { activo: false });
     assert.equal((await (await call("/app/yo", undefined, session)).json()).avisos_activos, false);
 

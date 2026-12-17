@@ -150,17 +150,35 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       )
       .all(phone) as Array<Record<string, any>>;
     db.prepare("UPDATE deliveries SET viewed_at = ? WHERE phone = ? AND status = 'sent' AND viewed_at IS NULL").run(now(), phone);
-    return {
-      avisos: rows.map((r) => ({
-        ...present(r as any, phone),
-        descripcion: (r.description as string).slice(0, 2000),
-        enviado: r.sent_at,
-        nuevo: r.viewed_at === null,
-        util: r.useful === null ? null : r.useful === 1,
-        postulo: r.applied === 1,
-      })),
-    };
+    return { avisos: rows.map((r) => avisoView(r, phone)) };
   }
+
+  /**
+   * Un aviso que Chamba le mandó a la persona, por el token de su link (holachamba.com/r/<token>): el que toca en el
+   * chat se abre en la app. Abrirlo lo marca visto, como abrir el historial.
+   */
+  function aviso(phone: string, token: string) {
+    const r = db
+      .prepare(
+        `SELECT j.id, j.source, j.country, j.url, j.title, j.company, j.location, j.modality, j.job_type, j.salary, j.description,
+                j.published_at, d.useful, d.applied, d.sent_at, d.viewed_at
+         FROM deliveries d JOIN jobs j ON j.id = d.job_id
+         WHERE d.phone = ? AND d.token = ?`,
+      )
+      .get(phone, token.toLowerCase()) as Record<string, any> | undefined;
+    if (!r) throw new ToolError(404, "Ese aviso ya no está disponible.");
+    db.prepare("UPDATE deliveries SET viewed_at = ? WHERE phone = ? AND job_id = ? AND viewed_at IS NULL").run(now(), phone, r.id);
+    return avisoView(r, phone);
+  }
+
+  const avisoView = (r: Record<string, any>, phone: string) => ({
+    ...present(r as any, phone),
+    descripcion: (r.description as string).slice(0, 2000),
+    enviado: r.sent_at,
+    nuevo: r.viewed_at === null,
+    util: r.useful === null ? null : r.useful === 1,
+    postulo: r.applied === 1,
+  });
 
   const object = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
 
@@ -191,6 +209,8 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
     const ok = (body: unknown): AppReply => ({ status: 200, body, phone: s.phone });
     if (method === "GET" && path === "/app/yo") return ok(me(s.phone));
     if (method === "GET" && path === "/app/avisos") return ok(avisos(s.phone));
+    const link = method === "GET" ? path.match(/^\/app\/avisos\/([a-zA-Z0-9]{4,64})$/) : null;
+    if (link) return ok(aviso(s.phone, link[1]!));
     if (method === "POST" && path === "/app/opinion") {
       return ok(await tools.registrar_opinion({ ...object(await readBody()), phone: s.phone }));
     }
