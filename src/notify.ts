@@ -3,7 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { config } from "./config.ts";
 import { getUser, now, pauseUser, resumeUser, rowToUser, type Job, type User } from "./db.ts";
 import { passesFilters } from "./match.ts";
-import { chatToken } from "./identity.ts";
+import { chatSub, chatToken } from "./identity.ts";
 import { COUNTRIES, enabledSql, isAppKey, isEnabled, localNow, normalizePhone, publishedAgo } from "./text.ts";
 import { jobLink, linkToken } from "./feedback.ts";
 import { newAppLink } from "./links.ts";
@@ -96,14 +96,15 @@ export type SendResult = "sent" | "template" | "failed";
 /**
  * Manda un mensaje por la API de servidor de Vatio. `template` solo se usa si la ventana de 24 h está cerrada. Con
  * `channel: "app"`, Vatio lo escribe como un mensaje de Chamba en la conversación de la persona en la app, sin
- * WhatsApp (y sin costo); si no tiene una, responde `NO_APP_CHAT`. A quien no tiene número se le escribe con
- * `identity` (su token del chat) en vez de `to`.
+ * WhatsApp (y sin costo), y la nombra `user`, el `sub` de su token del chat (ver `appRecipient`): en la última
+ * conversación si alguien escribió ahí en las últimas 8 horas, si no en una nueva.
  */
 export type Sender = (msg: {
   to: string;
   text: string;
   key: string;
   channel?: "app";
+  user?: string;
   identity?: string;
   template?: { name: string; language: string; params: string[]; buttons?: Array<{ index: number; params: string[] }> };
 }) => Promise<{ status: number; id?: number; mode?: string; code?: string; message?: string }>;
@@ -118,7 +119,7 @@ const vatioUrl = (path: string) => `${config.vatio.baseUrl}/api/server/v1/${conf
 
 // POST /messages manda nuestro texto tal cual (con los links exactos) o, con la ventana de 24 h cerrada, la plantilla.
 // Vatio ya no acepta `brief` aquí; el agente ve el mensaje en la conversación y responde con ese contexto.
-export const vatioSender: Sender = async ({ to, text, key, channel, identity, template }) => {
+export const vatioSender: Sender = async ({ to, text, key, channel, user, identity, template }) => {
   const res = await fetch(vatioUrl("/messages"), {
     method: "POST",
     headers: {
@@ -126,7 +127,11 @@ export const vatioSender: Sender = async ({ to, text, key, channel, identity, te
       authorization: `Bearer ${config.vatio.serverKey}`,
       "idempotency-key": key,
     },
-    body: JSON.stringify({ ...(identity ? { identity } : { to }), text, ...(channel ? { channel } : {}), ...(template ? { template } : {}) }),
+    body: JSON.stringify(
+      channel === "app"
+        ? { to: { user }, channel, text, ...(identity ? { identity } : {}) }
+        : { to, text, ...(template ? { template } : {}) },
+    ),
     signal: AbortSignal.timeout(30_000),
   });
   const body = (await res.json().catch(() => ({}))) as any;
@@ -142,6 +147,14 @@ export const vatioReplied: Replied = async (id) => {
   if (!res.ok) throw new Error(`Vatio ${res.status} al leer el mensaje ${id}`);
   return Boolean(((await res.json()) as { replied_at?: string | null }).replied_at);
 };
+
+export function appRecipient(phone: string, identityKey = config.app.identityKey, at = new Date()) {
+  return {
+    channel: "app" as const,
+    user: chatSub(phone),
+    ...(identityKey ? { identity: chatToken(phone, null, identityKey, at.getTime()).token } : {}),
+  };
+}
 
 /** Lo que dice el mensaje que avisa la pausa, y la plantilla aprobada con el mismo texto. */
 export const PAUSE_TEXT =
@@ -600,7 +613,7 @@ async function sendCountryNotice(db: DatabaseSync, user: User, send: Sender, at:
   const text = countryPauseText(country);
   const key = createHash("sha256").update(`${user.phone}|pais|${user.country}|${localNow(user.country, at).date}`).digest("hex").slice(0, 32);
   if (db.prepare("SELECT 1 FROM app_sessions WHERE phone = ? LIMIT 1").get(user.phone)) {
-    const res = await send({ to: user.phone, text, key: `${key}-app`, channel: "app" });
+    const res = await send({ to: user.phone, text, key: `${key}-app`, ...appRecipient(user.phone, config.app.identityKey, at) });
     if (res.status === 200 || res.status === 202) {
       db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);
       return true;
@@ -656,23 +669,11 @@ export function pushMessage(jobs: Job[]): PushMessage {
 }
 
 /**
- * La notificación de que Chamba escribió en el chat, como la de WhatsApp: quién escribe y qué dice. Al tocarla, la app
- * abre el chat.
- */
-export function chatPushMessage(jobs: Job[]): PushMessage {
-  const first = templateTitle(jobs[0]!.title, 70);
-  return {
-    titulo: "Chamba",
-    texto: jobs.length === 1 ? `Encontré un aviso nuevo para ti: ${first}` : `Encontré ${jobs.length} avisos nuevos para ti: ${first} y ${jobs.length - 1} más`,
-    datos: { pantalla: "chat" },
-  };
-}
-
-/**
  * A quien tiene la app, Chamba le escribe sus avisos en el chat de la app, el mismo mensaje que por WhatsApp (Vatio lo
  * escribe ahí sin pasar por WhatsApp), así que puede responderle ahí mismo. Con las notificaciones activadas, le llega
- * una que abre el chat. Si todavía no tiene una conversación en la app (entró y no ha escrito), le llega solo la
- * notificación con todos sus avisos, que abre el historial; sin notificaciones, esperan. null si no tenía avisos.
+ * una que abre los avisos: si no escribió en las últimas 8 horas, Vatio los deja en una conversación nueva, y las apps
+ * abren la que tenían. Si Vatio no tiene dónde escribirle, le llega solo la notificación con todos sus avisos; sin
+ * notificaciones, esperan. null si no tenía avisos.
  */
 async function appTo(
   db: DatabaseSync,
@@ -684,21 +685,17 @@ async function appTo(
   at = new Date(),
   identityKey = config.app.identityKey,
 ): Promise<"app" | "push" | "held" | "failed" | null> {
-  // A quien no tiene número, Vatio lo encuentra por su token del chat; sin la llave que lo firma, espera.
-  const anonymous = isAppKey(user.phone);
-  if (anonymous && !identityKey) return "held";
   const jobs = freshPending(db, user, config.maxJobsPerMessage * 3).slice(0, config.maxJobsPerMessage);
   if (!jobs.length) return null;
   const total = (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(user.phone) as { n: number }).n;
   const day = localNow(user.country, at).date;
   const key = createHash("sha256").update(`${user.phone}|app|${day}|${jobs.map((j) => j.id).join(",")}`).digest("hex").slice(0, 32);
-  const identity = anonymous ? chatToken(user.phone, null, identityKey, at.getTime()).token : undefined;
-  const res = await send({ to: user.phone, text: formatMessage(jobs, user.phone, total - jobs.length), key, channel: "app", identity });
+  const res = await send({ to: user.phone, text: formatMessage(jobs, user.phone, total - jobs.length), key, ...appRecipient(user.phone, identityKey, at) });
   if (res.status === 200 || res.status === 202) {
     markSent(db, user.phone, jobs.map((j) => j.id));
     db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), user.phone);
     // El mensaje ya está en el chat: si la notificación falla, lo ve al abrir la app.
-    if (push && devices.length) await pushToDevices(db, devices, push, chatPushMessage(jobs)).catch((e: Error) => errors.push(e.message));
+    if (push && devices.length) await pushToDevices(db, devices, push, pushMessage(jobs)).catch((e: Error) => errors.push(e.message));
     return "app";
   }
   // Se dio de baja en el chat de la app: como por WhatsApp, su búsqueda queda en pausa.
@@ -736,6 +733,25 @@ async function pushToDevices(db: DatabaseSync, devices: Device[], push: PushSend
   }
   if (!delivered && error) throw error;
   return delivered > 0;
+}
+
+export const WELCOME_TEXT = "¡Listo, ya estás en la app! Tu búsqueda quedó igual que en WhatsApp, así que no tienes que contarme nada de nuevo.";
+export const WELCOME_NO_JOBS = "Los avisos que ya te mandé están en el maletín, arriba a la derecha. Te escribo aquí apenas encuentre más.";
+
+export async function welcomeToApp(db: DatabaseSync, phone: string, send: Sender, identityKey = config.app.identityKey, at = new Date()): Promise<boolean> {
+  const user = getUser(db, phone);
+  if (!user) return false;
+  const jobs = freshPending(db, user, config.maxJobsPerMessage * 3).slice(0, config.maxJobsPerMessage);
+  const total = (db.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE phone = ? AND status = 'pending'").get(phone) as { n: number }).n;
+  const text = [WELCOME_TEXT, jobs.length ? formatMessage(jobs, phone, total - jobs.length) : WELCOME_NO_JOBS].join("\n\n");
+  const key = createHash("sha256").update(`${phone}|bienvenida|${at.toISOString()}`).digest("hex").slice(0, 32);
+  const res = await send({ to: phone, text, key, ...appRecipient(phone, identityKey, at) });
+  if (res.status !== 200 && res.status !== 202) throw new Error(`Vatio ${res.status} ${res.code ?? ""} al darle la bienvenida en la app: ${res.message ?? ""}`);
+  if (jobs.length) {
+    markSent(db, phone, jobs.map((j) => j.id));
+    db.prepare("UPDATE users SET last_notified_at = ? WHERE phone = ?").run(at.toISOString(), phone);
+  }
+  return true;
 }
 
 export function pendingJobs(db: DatabaseSync, phone: string, limit: number): Job[] {

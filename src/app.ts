@@ -6,7 +6,7 @@ import { config } from "./config.ts";
 import { getUser, now } from "./db.ts";
 import { chatToken } from "./identity.ts";
 import { passesFilters } from "./match.ts";
-import { markSent, pendingJobs } from "./notify.ts";
+import { markSent, pendingJobs, vatioSender, welcomeToApp, type Sender } from "./notify.ts";
 import { COUNTRIES, countryOfKey, isAppKey, newAppKey, normalizePhone, regionLabel } from "./text.ts";
 import { redeemAppLink } from "./links.ts";
 import { ToolError, preferencesOf, present, type Tools } from "./tools.ts";
@@ -34,6 +34,7 @@ export type AppDeps = {
   identityKey?: string;
   /** El número de la cuenta de revisión de las tiendas y su código fijo, que sirve como su link. */
   demo?: { phone: string; code: string };
+  send?: Sender | null;
 };
 
 export type AppReply = { status: number; body: unknown; phone?: string };
@@ -41,6 +42,7 @@ export type AppReply = { status: number; body: unknown; phone?: string };
 export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {}) {
   const identityKey = deps.identityKey ?? config.app.identityKey;
   const demo = deps.demo ?? { phone: normalizePhone(config.app.demoPhone), code: config.app.demoCode };
+  const send = deps.send === undefined ? (config.vatio.serverKey ? vatioSender : null) : deps.send;
   const linksByIp = new Map<string, number[]>();
   const startsByIp = new Map<string, number[]>();
 
@@ -179,6 +181,10 @@ export function createAppApi(db: DatabaseSync, tools: Tools, deps: AppDeps = {})
       // más podría volver a esa clave.
       const before = anonymous(auth);
       if (before && before !== r.phone) await tools.borrar_mis_datos({ phone: before });
+      if (send && r.phone !== demo.phone) {
+        const welcomed = welcomeToApp(db, r.phone, send, identityKey).catch((e: Error) => console.error("bienvenida en la app:", e.message));
+        await Promise.race([welcomed, new Promise((ok) => setTimeout(ok, 5000).unref())]);
+      }
       return { status: 200, body: r.body, phone: r.phone };
     }
     const s = session(auth);

@@ -17,9 +17,11 @@ const CHAT_TOKEN_HOURS = 30 * 24;
  * clave (`app_…`), que va como `sub`: las herramientas la reciben como `$auth.subject`, y el backend le escribe en el
  * chat de la app mandándole este mismo token a Vatio (`identity`).
  */
+export const chatSub = (key: string) => (isAppKey(key) ? key : phoneId(key));
+
 export function chatToken(key: string, name: string | null, privateKey: string, at = Date.now()) {
   const exp = Math.floor(at / 1000) + CHAT_TOKEN_HOURS * 3600;
-  const who = isAppKey(key) ? { sub: key } : { sub: phoneId(key), phone_number: key };
+  const who = isAppKey(key) ? { sub: key } : { sub: chatSub(key), phone_number: key };
   const claims = { ...who, aud: config.vatio.workspace, exp, ...(name ? { name } : {}) };
   return { workspace: config.vatio.workspace, token: signJwt(claims, privateKey), vence: new Date(exp * 1000).toISOString() };
 }
