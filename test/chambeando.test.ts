@@ -34,7 +34,7 @@ import { appOnlyReply, createTools } from "../src/tools.ts";
 import { checkLiveness, dueJobs, liveChecks, PENDING_EVERY_HOURS, PENDING_PER_USER, type Check } from "../src/liveness.ts";
 import { vatioIdentify } from "../src/app.ts";
 import { redeemAppLink } from "../src/links.ts";
-import { apnsSender, routedPush } from "../src/push.ts";
+import { apnsSender, fcmSender, routedPush } from "../src/push.ts";
 import { countryOfPhone, decodeEntities, jobKind, localNow, modalityOf, normalizePhone, publishedAgo, regionKey, regionOf } from "../src/text.ts";
 
 test("regionKey reconoce los formatos de los dos portales", () => {
@@ -3320,4 +3320,14 @@ test("Feed: lo pide con el ETag de la última lectura, salvo que hayan quedado a
   const same = await feed("p", { site, get })({ maxPages: 1, isKnown: () => false });
   assert.deepEqual(sent, [undefined, undefined, '"v1"']);
   assert.deepEqual(same, { jobs: [], pages: 1, invalid: 0, note: "sin cambios" });
+});
+
+test("Firebase acepta la cuenta de servicio aunque la llave llegue con los saltos de línea escapados", async () => {
+  const { generateKeyPairSync } = await import("node:crypto");
+  const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
+  const account = (key: string) => JSON.stringify({ project_id: "p", client_email: "c@p.iam.gserviceaccount.com", private_key: key });
+  assert.equal(typeof fcmSender(account(pem)), "function");
+  assert.equal(typeof fcmSender(account(pem.replace(/\n/g, "\\n"))), "function");
+  assert.throws(() => fcmSender(account("no es una llave")));
 });

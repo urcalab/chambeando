@@ -117,9 +117,28 @@ export type Replied = (messageId: number) => Promise<boolean>;
 
 const vatioUrl = (path: string) => `${config.vatio.baseUrl}/api/server/v1/${config.vatio.workspace}${path}`;
 
+const VATIO_MESSAGES_PER_MINUTE = 55;
+let nextMessageAt = 0;
+
+async function messageSlot() {
+  const t = Date.now();
+  const at = Math.max(t, nextMessageAt);
+  nextMessageAt = at + 60_000 / VATIO_MESSAGES_PER_MINUTE;
+  if (at > t) await new Promise((ok) => setTimeout(ok, at - t));
+}
+
+export const vatioSender: Sender = async (msg) => {
+  for (let attempt = 1; ; attempt++) {
+    await messageSlot();
+    const res = await postMessage(msg);
+    if (res.status !== 429 || attempt === 3) return res;
+    await new Promise((ok) => setTimeout(ok, (res.retryAfter ?? 10) * 1000));
+  }
+};
+
 // POST /messages manda nuestro texto tal cual (con los links exactos) o, con la ventana de 24 h cerrada, la plantilla.
 // Vatio ya no acepta `brief` aquí; el agente ve el mensaje en la conversación y responde con ese contexto.
-export const vatioSender: Sender = async ({ to, text, key, channel, user, identity, template }) => {
+async function postMessage({ to, text, key, channel, user, identity, template }: Parameters<Sender>[0]) {
   const res = await fetch(vatioUrl("/messages"), {
     method: "POST",
     headers: {
@@ -135,8 +154,9 @@ export const vatioSender: Sender = async ({ to, text, key, channel, user, identi
     signal: AbortSignal.timeout(30_000),
   });
   const body = (await res.json().catch(() => ({}))) as any;
-  return { status: res.status, id: body.id, mode: body.mode, code: body.error?.code, message: body.error?.message };
-};
+  const retryAfter = Number(res.headers.get("retry-after")) || undefined;
+  return { status: res.status, id: body.id, mode: body.mode, code: body.error?.code, message: body.error?.message, retryAfter };
+}
 
 // Vatio marca `replied_at` en el mensaje cuando la persona contesta, sea lo que sea que escriba.
 export const vatioReplied: Replied = async (id) => {

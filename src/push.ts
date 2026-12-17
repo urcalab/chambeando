@@ -34,6 +34,8 @@ export function forgetDevice(db: DatabaseSync, token: string): void {
  */
 export function fcmSender(serviceAccountJson: string): PushSender {
   const sa = JSON.parse(serviceAccountJson) as { project_id: string; client_email: string; private_key: string };
+  sa.private_key = sa.private_key.replace(/\\n/g, "\n");
+  createPrivateKey(sa.private_key);
   let access: { token: string; until: number } | null = null;
 
   async function accessToken(): Promise<string> {
