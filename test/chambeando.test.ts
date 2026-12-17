@@ -560,7 +560,7 @@ test("con las invitaciones a la app, por WhatsApp los avisos no se muestran: que
   assert.equal((await tools.avisos_pendientes({ phone, canal: "android" })).avisos.length, 2);
   assert.equal(pending(), 0);
   // Sin las invitaciones, por WhatsApp se muestran como siempre.
-  await addJob(db, { id: "w3", title: "Vendedor", company: "Tercera" });
+  await addJob(db, { id: "w3", title: "Vendedor", company: "Tercera" }, new Date(Date.now() + 1000).toISOString());
   const plain = createTools(db, fakeEmbed, null);
   assert.equal((await plain.buscar_avisos({ phone, canal: "whatsapp" })).avisos.length, 1);
 });
