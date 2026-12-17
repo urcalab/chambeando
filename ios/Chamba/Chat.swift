@@ -116,6 +116,8 @@ private struct Conversacion: View {
     private static let sugerencias = [
         "Busco mi primer trabajo", "Busco una práctica", "Busco algo part-time mientras estudio", "¿Cómo funciona?",
     ]
+    private static let saludoDeVuelta = "¡Hola de nuevo! Tu búsqueda sigue guardada, así que no tienes que contarme nada otra vez. Tus avisos están en el maletín, arriba a la derecha, y te escribo aquí apenas aparezca algo nuevo."
+    private static let sugerenciasDeVuelta = ["¿Hay avisos nuevos?", "Quiero cambiar mi búsqueda"]
     private static let fondo = "fondo"
 
     /// Las respuestas de Chamba. Cuando llega una, el perfil o los avisos pueden haber cambiado y se vuelven a leer.
@@ -175,24 +177,30 @@ private struct Conversacion: View {
 
     /// Sin mensajes, el saludo de Chamba y unas sugerencias para partir.
     private var bienvenida: some View {
-        VStack(alignment: .trailing, spacing: 8) {
-            Burbuja(texto: Self.saludo)
-            ForEach(Self.sugerencias, id: \.self) { sugerencia in
-                Button {
+        let deVuelta = estado.yo?.perfil != nil
+        return VStack(alignment: .trailing, spacing: 8) {
+            Burbuja(texto: deVuelta ? Self.saludoDeVuelta : Self.saludo)
+            if deVuelta { opcion("Ver mis avisos") { estado.ruta.append(.historial) } }
+            ForEach(deVuelta ? Self.sugerenciasDeVuelta : Self.sugerencias, id: \.self) { sugerencia in
+                opcion(sugerencia) {
                     Task {
                         do { try await chat.send(sugerencia) } catch { problema = estado.problemaAlEnviar(error) }
                     }
-                } label: {
-                    Text(sugerencia)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(Color.superficie, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.25)))
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(.top, 8)
+    }
+
+    private func opcion(_ texto: String, _ accion: @escaping () -> Void) -> some View {
+        Button(action: accion) {
+            Text(texto)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color.superficie, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.25)))
+        }
+        .buttonStyle(.plain)
     }
 }
 

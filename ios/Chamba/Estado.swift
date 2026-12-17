@@ -79,6 +79,8 @@ final class Estado: ObservableObject {
             self.yo = yo
             abrirChat()
             if yo.perfil != nil { await registrarPush() }
+        } catch let error as ApiError where error.status == 410 && yo?.telefono != nil {
+            await refrescar()
         } catch {
             errorEntrada = error.localizedDescription
         }
@@ -111,10 +113,14 @@ final class Estado: ObservableObject {
 
     /// Abre el chat con el token de /app/yo. Cada lectura trae un token nuevo, pero el chat se recrea solo cuando el que
     /// tiene está por vencer (duran 30 días) o Vatio lo rechazó: uno nuevo de la misma persona sigue la misma
-    /// conversación (vatio.ai/docs/authentication/sessions).
+    /// conversación (vatio.ai/docs/authentication/sessions). Abre siempre la conversación más nueva: Vatio empieza otra
+    /// cuando Chamba escribe después de 8 horas sin mensajes.
     private func abrirChat(forzar: Bool = false) {
         guard let token = yo?.chat?.token else { return }
-        if let chat, !forzar, vence(chat.visitorToken) > Date().addingTimeInterval(3600) { return }
+        if let chat, !forzar, vence(chat.visitorToken) > Date().addingTimeInterval(3600) {
+            Task { await alcanzarUltima(chat, token) }
+            return
+        }
         chat?.close()
         // `.paced`: Chamba espera a que la persona deje de escribir antes de contestar, y si escribe de nuevo mientras
         // contesta, rehace la respuesta leyendo todo. Con `.stream` contestaba cada mensaje por separado y las
@@ -123,9 +129,21 @@ final class Estado: ObservableObject {
         chat = nuevo
         chatCargado = false
         Task {
-            await nuevo.resume()
+            if let ultima = try? await vatio.conversations(visitorToken: token).first {
+                do { try await nuevo.open(ultima) } catch { await nuevo.resume() }
+            } else {
+                await nuevo.resume()
+            }
             if chat === nuevo { chatCargado = true }
         }
+    }
+
+    private func alcanzarUltima(_ actual: VatioChat, _ token: String) async {
+        guard chatCargado, let ultima = try? await vatio.conversations(visitorToken: token).first,
+              ultima.id != actual.conversationID, chat === actual else { return }
+        chatCargado = false
+        try? await actual.open(ultima)
+        if chat === actual { chatCargado = true }
     }
 
     /// Vatio ya no acepta el token del chat (venció): se pide otro y se vuelve a abrir.

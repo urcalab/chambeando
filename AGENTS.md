@@ -37,8 +37,10 @@ This repository holds the backend and both apps:
   production from the "Envío a mano" workflow (`.github/workflows/cli.yml`); without `enviar` they only count. Avisos reach app users as a message
   from Chamba in the app's conversation (Vatio's `POST /messages` with `to: { user: <sub> }`, `src/notify.ts`) plus a
   push that opens the avisos (APNs directly on iOS, Firebase on Android), never WhatsApp. Vatio writes in a new
-  conversation when nobody wrote in the last 8 hours, and the apps open the one they had stored, so the push opens the
-  briefcase, not the chat. Someone who redeems their WhatsApp link gets a first message from Chamba with their pending
+  conversation when nobody wrote in the last 8 hours. The apps open the newest conversation when they start and each
+  time they come back (from iOS 1.1.2 and Android 1.2.2; older versions open the one they had stored), and the push
+  still opens the briefcase. Without messages, the chat greets someone with a profile as a returning user, with a
+  button to their avisos. Someone who redeems their WhatsApp link gets a first message from Chamba with their pending
   avisos (`welcomeToApp`), so the chat doesn't greet them as someone new.
 - `landing/` and `site/`: holachamba.com, including the link page, the files that open links in the apps and `/app`,
   which sends each phone to its store.

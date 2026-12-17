@@ -64,7 +64,8 @@ necesita un `versionCode` mayor en `app/build.gradle.kts`.
   pasa a `BuildConfig`. Sin él no hay push y el resto funciona. El backend manda con `channel_id: "avisos"`. Los
   avisos nuevos llegan como un mensaje de Chamba en el chat de la app (nunca por WhatsApp) y la notificación trae
   `data.pantalla = "avisos"`, que abre el historial: Vatio deja el mensaje en una conversación nueva si no escribiste
-  en las últimas 8 horas, y la app abre la que tenía guardada. `"chat"` abre el chat y no se muestra si ya lo estás
+  en las últimas 8 horas, y la app abre la más nueva al arrancar y cada vez que vuelves a ella (`Estado.actualizarChat`).
+  `"chat"` abre el chat y no se muestra si ya lo estás
   mirando. La app manda su token a
   `/app/push` solo con las notificaciones activadas.
 - **App Links**: `https://holachamba.com/.well-known/assetlinks.json` con `com.holachamba.app` y las huellas SHA-256 de

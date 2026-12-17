@@ -209,7 +209,7 @@ class Estado(private val app: Context) {
             try {
                 canjear(token)
             } catch (e: ApiError) {
-                avisar(e.message)
+                if (e.status == 410 && yo?.telefono != null) refrescar() else avisar(e.message)
             } finally {
                 entrando = false
             }
@@ -269,14 +269,16 @@ class Estado(private val app: Context) {
 
     /**
      * Rehace el chat si no hay uno o si su token está por vencer: un token nuevo de la misma persona sigue la misma
-     * conversación (vatio.ai/docs/authentication/sessions). Si no, se queda el que hay, para no volver a cargar la
-     * conversación cada vez que se lee /app/yo.
+     * conversación (vatio.ai/docs/authentication/sessions). Si no, se queda el que hay y solo se pasa a la conversación
+     * más nueva, si Vatio empezó otra (lo hace cuando Chamba escribe después de 8 horas sin mensajes).
      */
     private fun actualizarChat() {
         val persona = yo
         val token = persona?.tokenChat ?: return cerrarChat()
         val ahora = Instant.now()
-        if (chat != null && venceChat?.isAfter(ahora.plus(Duration.ofHours(1))) == true) return
+        chat?.let { actual ->
+            if (venceChat?.isAfter(ahora.plus(Duration.ofHours(1))) == true) return alcanzarUltima(actual, token)
+        }
         // Uno guardado que ya venció no sirve para abrir el chat: se espera el que trae /app/yo.
         if (persona.venceChat?.isBefore(ahora) == true) return
         chat?.close()
@@ -290,13 +292,29 @@ class Estado(private val app: Context) {
         scope.launch {
             abriendoChat = true
             try {
-                // Sin una conversación guardada en este teléfono (otra instalación, o venció la credencial de la
-                // conversación) se abre la última que tuvo con Chamba, en vez de empezar de cero. Vatio la identifica
-                // al listarla con el token: `open` no lo hace, y antes quedaba con el token vencido.
-                if (nuevo.canResume) nuevo.resume() else vatio.conversations(token).firstOrNull()?.let { nuevo.open(it) }
+                // Vatio la identifica al listarla con el token: `open` no lo hace, y antes quedaba con el token vencido.
+                val ultima = try { vatio.conversations(token).firstOrNull() } catch (_: VatioException) { null }
+                if (ultima != null) nuevo.open(ultima) else if (nuevo.canResume) nuevo.resume()
             } catch (_: VatioException) {
             } finally {
                 abriendoChat = false
+            }
+        }
+    }
+
+    private fun alcanzarUltima(actual: VatioChat, token: String) {
+        if (abriendoChat) return
+        scope.launch {
+            try {
+                val ultima = vatio.conversations(token).firstOrNull() ?: return@launch
+                if (ultima.id == actual.conversationId || chat !== actual || abriendoChat) return@launch
+                abriendoChat = true
+                try {
+                    actual.open(ultima)
+                } finally {
+                    abriendoChat = false
+                }
+            } catch (_: VatioException) {
             }
         }
     }

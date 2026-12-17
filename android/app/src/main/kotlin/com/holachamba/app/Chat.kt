@@ -84,6 +84,12 @@ private val sugerencias = listOf(
     "¿Cómo funciona?",
 )
 
+private const val SALUDO_DE_VUELTA =
+    "¡Hola de nuevo! Tu búsqueda sigue guardada, así que no tienes que contarme nada otra vez. Tus avisos están en " +
+        "el maletín, arriba a la derecha, y te escribo aquí apenas aparezca algo nuevo."
+
+private val sugerenciasDeVuelta = listOf("¿Hay avisos nuevos?", "Quiero cambiar mi búsqueda")
+
 /**
  * La conversación con Chamba, el agente de Vatio. Lo que le cuenta queda como su perfil, igual que por WhatsApp: el
  * token del chat lleva su número. Como en WhatsApp, tocar el encabezado abre la ficha de Chamba, y el maletín, el
@@ -215,9 +221,17 @@ private fun Saludo(chat: VatioChat, estado: Estado, relleno: PaddingValues) {
             .padding(horizontal = 10.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Burbuja(mia = false) { TextoBurbuja(SALUDO) }
+        val deVuelta = estado.yo?.perfil != null
+        Burbuja(mia = false) { TextoBurbuja(if (deVuelta) SALUDO_DE_VUELTA else SALUDO) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (s in sugerencias) {
+            if (deVuelta) {
+                SuggestionChip(
+                    onClick = { estado.abrir(Pantalla.Historial) },
+                    label = { Text("Ver mis avisos") },
+                    colors = SuggestionChipDefaults.suggestionChipColors(containerColor = MaterialTheme.colorScheme.burbujaChamba),
+                )
+            }
+            for (s in if (deVuelta) sugerenciasDeVuelta else sugerencias) {
                 SuggestionChip(
                     onClick = {
                         estado.enFondo {
