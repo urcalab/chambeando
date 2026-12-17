@@ -4,9 +4,9 @@ La app nativa de Hola Chamba en Android: Kotlin, Jetpack Compose y Material 3, c
 la de Flutter (`app/`) con la misma identidad: `com.holachamba.app`, "Chamba", versión 1.1 (versionCode 5).
 
 Dependencias, nada más: el [SDK de Vatio para Android](https://github.com/vatio-ai/android) (JitPack), Compose
-(material3, activity-compose, lifecycle-runtime-compose), `firebase-messaging` (sin el plugin de google-services) y
-`installreferrer`. Las fotos se leen con `BitmapFactory`, la API con OkHttp (viene con Vatio) y los íconos son
-Material Symbols copiados como vectores en `res/drawable`.
+(material3, activity-compose, lifecycle-runtime-compose), `firebase-messaging` (sin el plugin de google-services),
+`installreferrer` y `review` (la reseña de Google Play). Las fotos se leen con `BitmapFactory`, la API con OkHttp
+(viene con Vatio) y los íconos son Material Symbols copiados como vectores en `res/drawable`.
 
 ## Pantallas (`app/src/main/kotlin/com/holachamba/app/`)
 
@@ -24,6 +24,10 @@ Material Symbols copiados como vectores en `res/drawable`.
 - `Ficha.kt`: compartir Chamba (hoja de compartir de Android, con la tarjeta), tu búsqueda, notificaciones, pausar la
   búsqueda, cómo funciona, términos, cerrar sesión y borrar los datos.
 - `Busqueda.kt`: lo que Chamba tiene guardado de la búsqueda.
+- `Resena.kt`: la reseña de Google Play (In-App Review). Se pide tras un 👍 en el historial o al volver a la app entre
+  30 segundos y 2 horas después de abrir un aviso (los links `holachamba.com/r/…` del historial y del chat), a lo más
+  una vez cada 120 días. Play decide si la muestra, y solo la muestra en apps instaladas desde Play (Pruebas internas
+  sirve; un APK de debug no).
 - `Estado.kt`, `Api.kt`, `Push.kt`: la sesión (preferencias privadas), el backend (`src/app.ts`), el chat y las
   notificaciones. Al primer arranque sin sesión se lee el install referrer y, si trae un token, se canjea.
 

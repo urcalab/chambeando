@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// Hola Chamba: el chat con Chamba (el agente de Vatio), el historial de avisos y la ficha. Se entra solo con el link
@@ -17,6 +18,7 @@ struct ChambaApp: App {
 struct Raiz: View {
     @EnvironmentObject private var estado: Estado
     @Environment(\.scenePhase) private var fase
+    @Environment(\.requestReview) private var pedirResena
 
     var body: some View {
         Group {
@@ -40,10 +42,19 @@ struct Raiz: View {
             guard let token = tokenDeEntrada(url.absoluteString) else { return }
             Task { await estado.canjear(token) }
         }
-        .task { await estado.refrescar() }
+        .environment(\.openURL, OpenURLAction { url in
+            Resena.alAbrir(url)
+            return .systemAction
+        })
+        .task {
+            if Resena.volvioDePostular() { Task { await Resena.pedirSiToca(pedirResena) } }
+            await estado.refrescar()
+        }
         // Al volver a la app se renueva el token del chat y se vuelven a contar los avisos nuevos.
         .onChange(of: fase) { fase in
-            if fase == .active { Task { await estado.refrescar() } }
+            guard fase == .active else { return }
+            if Resena.volvioDePostular() { Task { await Resena.pedirSiToca(pedirResena) } }
+            Task { await estado.refrescar() }
         }
         .alert(
             "No pudimos entrar",

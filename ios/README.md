@@ -21,6 +21,7 @@ menciona: solo tiene Empezar. Cerrar sesión solo aparece con número: sin él, 
 | `Ritmo.swift` | El ritmo de WhatsApp: Chamba lee antes de escribir y cada párrafo de una respuesta llega en su burbuja, de a una |
 | `Historial.swift`, `Ficha.swift`, `Busqueda.swift` | Los avisos, la ficha de Chamba y tu búsqueda |
 | `Marca.swift`, `Texto.swift` | Los colores de la marca y el texto de Chamba (negritas y links) |
+| `Resena.swift` | La reseña del App Store (`requestReview`): tras un 👍 en el historial o al volver a la app entre 30 segundos y 2 horas después de abrir un aviso (los links `holachamba.com/r/…` del historial y del chat), a lo más una vez cada 120 días. iOS decide si la muestra; en TestFlight nunca aparece |
 
 ## Compilar y correr
 

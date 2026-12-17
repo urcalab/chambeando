@@ -11,8 +11,6 @@ struct Historial: View {
     @State private var porQueNo: Aviso?
     @State private var problema: String?
     @Environment(\.requestReview) private var pedirResena
-    /// Cuándo se le pidió la reseña por última vez (segundos desde 1970), para no volver a pedirla antes de 120 días.
-    @AppStorage("resenaPedidaEn") private var resenaPedidaEn: Double = 0
 
     private var nuevos: Int { avisos.filter { $0.nuevo == true }.count }
 
@@ -62,7 +60,7 @@ struct Historial: View {
             falla = nil
             cargado = true
             // Alguien a quien un aviso ya le sirvió (también si se lo dijo a Chamba en el chat) es quien puede reseñar.
-            if avisos.contains(where: { $0.util == true }) { await pedirResenaSiToca() }
+            if avisos.contains(where: { $0.util == true }) { await Resena.pedirSiToca(pedirResena) }
             // Los nuevos ya se vieron: el maletín deja de marcarlos.
             if (estado.yo?.avisosNuevos ?? 0) > 0 { await estado.refrescar() }
         } catch {
@@ -79,21 +77,11 @@ struct Historial: View {
         if let motivo, !motivo.isEmpty { cuerpo["motivo"] = motivo }
         do {
             try await estado.api.post("/app/opinion", cuerpo)
-            if util { await pedirResenaSiToca() }
+            if util { await Resena.pedirSiToca(pedirResena) }
         } catch {
             if let j = avisos.firstIndex(where: { $0.id == aviso.id }) { avisos[j] = antes }
             problema = error.localizedDescription
         }
-    }
-
-    /// Pide la reseña de App Store cuando un aviso le sirvió, como mucho una vez cada 120 días: iOS decide si la muestra
-    /// (tres veces al año como máximo) y la app no sabe qué contestó. Espera un poco para no taparle lo que acaba de tocar.
-    private func pedirResenaSiToca() async {
-        let ahora = Date().timeIntervalSince1970
-        guard ahora - resenaPedidaEn > 120 * 24 * 3600 else { return }
-        resenaPedidaEn = ahora
-        try? await Task.sleep(for: .seconds(1.5))
-        pedirResena()
     }
 }
 

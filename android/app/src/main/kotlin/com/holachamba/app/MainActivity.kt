@@ -30,13 +30,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,10 +111,13 @@ private fun Cargando() {
  * abajo: al volver sigue igual, con lo que estaba escribiendo.
  */
 @Composable
-private fun ConSesion(estado: Estado) {
+private fun ConSesion(estado: Estado) = AnotaPostulaciones {
     val pila = estado.pila.toList()
+    val contexto = LocalContext.current
+    val scope = rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
         estado.alVolver()
+        if (volvioDePostular(contexto)) scope.launch { pedirResenaSiToca(contexto) }
         onPauseOrDispose {}
     }
     PedirNotificaciones(estado)
