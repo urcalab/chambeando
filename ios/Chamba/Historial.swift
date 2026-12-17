@@ -153,6 +153,9 @@ struct AvisoDetalle: View {
                 Text(aviso.cargo).font(.title2.bold())
                 Text([aviso.empresa, aviso.lugar].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary)
                 if let sueldo = aviso.sueldo { Text(sueldo) }
+                Text((["Publicado", aviso.publicadoHace] + [aviso.portal.map { "en \($0)" }]).compactMap { $0 }.joined(separator: " "))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 Text(textoChamba(aviso.descripcion ?? aviso.extracto ?? ""))
                     .tint(.enlace)
                     .textSelection(.enabled)

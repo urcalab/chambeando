@@ -32,6 +32,7 @@ struct Raiz: View {
                         case .historial: Historial()
                         case .busqueda: Busqueda()
                         case .aviso(let aviso): AvisoDetalle(aviso: aviso)
+                        case .avisoDeLink(let token): AvisoDeLink(token: token)
                         }
                     }
                 }

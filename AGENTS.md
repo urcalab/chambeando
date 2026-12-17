@@ -40,8 +40,12 @@ This repository holds the backend and both apps:
   conversation when nobody wrote in the last 8 hours. The apps open the newest conversation when they start and each
   time they come back (from iOS 1.1.2 and Android 1.2.2; older versions open the one they had stored), and the push
   still opens the briefcase. Without messages, the chat greets someone with a profile as a returning user, with a
-  button to their avisos. Someone who redeems their WhatsApp link gets a first message from Chamba with their pending
-  avisos (`welcomeToApp`), so the chat doesn't greet them as someone new.
+  button to their avisos. From iOS 1.1.3 and Android 1.2.3 each aviso Chamba writes in the chat (a paragraph with one
+  `holachamba.com/r/<token>` link, as `formatJob` and the agent's instructions write it) is drawn as a card
+  (`AvisoEnChat`): tapping it, or any aviso link in the chat, opens the full aviso inside the app
+  (`GET /app/avisos/<token>`, which marks it seen), and only Postular leaves for the portal. Someone who redeems their
+  WhatsApp link gets a first message from Chamba with their pending avisos (`welcomeToApp`), so the chat doesn't greet
+  them as someone new.
 - `landing/` and `site/`: holachamba.com, including the link page, the files that open links in the apps and `/app`,
   which sends each phone to its store.
 

@@ -148,6 +148,14 @@ private struct Conversacion: View {
             .onChange(of: ritmo.visibles) { _ in bajar(lista) }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in bajar(lista) }
         }
+        .environment(\.openURL, OpenURLAction { url in
+            if let token = tokenDeAviso(url) {
+                estado.ruta.append(.avisoDeLink(token))
+                return .handled
+            }
+            Resena.alAbrir(url)
+            return .systemAction
+        })
         .safeAreaInset(edge: .bottom) { Redactor(chat: chat) }
         .onReceive(chat.$messages) { ritmo.observar($0) }
         .onChange(of: respuestas) { [respuestas] nuevas in
@@ -235,9 +243,20 @@ private struct Mensaje: View {
         let partes = Ritmo.partes(mensaje)
         VStack(spacing: 3) {
             ForEach(0..<min(hasta ?? partes.count, partes.count), id: \.self) { i in
-                Burbuja(mensaje: mensaje, texto: partes[i], primera: i == 0, ultima: i == partes.count - 1)
+                if let aviso = aviso(partes, i) {
+                    TarjetaAviso(aviso: aviso)
+                } else {
+                    Burbuja(mensaje: mensaje, texto: partes[i], primera: i == 0, ultima: i == partes.count - 1)
+                }
             }
         }
+    }
+
+    private func aviso(_ partes: [String], _ i: Int) -> AvisoEnChat? {
+        guard !mensaje.isFromVisitor, i > 0 || mensaje.attachments.isEmpty, i < partes.count - 1 || mensaje.buttons.isEmpty else {
+            return nil
+        }
+        return AvisoEnChat(partes[i])
     }
 }
 

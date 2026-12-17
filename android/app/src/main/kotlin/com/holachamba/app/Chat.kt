@@ -51,10 +51,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -193,21 +198,36 @@ private fun Conversacion(chat: VatioChat, estado: Estado, relleno: PaddingValues
         if (lista.firstVisibleItemIndex <= 1 || ultimo.isFromVisitor) lista.animateScrollToItem(0)
     }
     val mostrados = mensajes.filter { ritmo.visibles(it) != 0 }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        state = lista,
-        reverseLayout = true,
-        contentPadding = PaddingValues(
-            start = 10.dp,
-            end = 10.dp,
-            top = relleno.calculateTopPadding() + 8.dp,
-            bottom = relleno.calculateBottomPadding() + 8.dp,
-        ),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (escribiendo) item(key = "escribiendo") { Escribiendo() }
-        items(mostrados.asReversed(), key = { it.id }) { Mensaje(it, ritmo.visibles(it)) }
+    var avisoAbierto by rememberSaveable { mutableStateOf<String?>(null) }
+    val sistema = LocalUriHandler.current
+    val enChat = remember(sistema) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                val token = tokenDeAviso(uri)
+                if (token != null) avisoAbierto = token else sistema.openUri(uri)
+            }
+        }
     }
+    CompositionLocalProvider(LocalUriHandler provides enChat) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = lista,
+            reverseLayout = true,
+            contentPadding = PaddingValues(
+                start = 10.dp,
+                end = 10.dp,
+                top = relleno.calculateTopPadding() + 8.dp,
+                bottom = relleno.calculateBottomPadding() + 8.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (escribiendo) item(key = "escribiendo") { Escribiendo() }
+            items(mostrados.asReversed(), key = { it.id }) { m ->
+                Mensaje(m, ritmo.visibles(m), alAbrirAviso = { avisoAbierto = it }, alPostular = sistema::openUri)
+            }
+        }
+    }
+    avisoAbierto?.let { DetalleDeLink(estado, it) { avisoAbierto = null } }
 }
 
 /** Sin mensajes: el saludo de Chamba y algunas formas de empezar. */
@@ -302,14 +322,25 @@ private fun TextoBurbuja(texto: String) {
  * en la última. [hasta]: las burbujas que ya llegaron; null, todas.
  */
 @Composable
-private fun Mensaje(m: VatioMessage, hasta: Int?) {
+private fun Mensaje(m: VatioMessage, hasta: Int?, alAbrirAviso: (String) -> Unit, alPostular: (String) -> Unit) {
     val abrir = LocalUriHandler.current
     val botones = if (m.isFromVisitor) emptyList() else m.buttons.filter { it.type == "url" }
     val partes = remember(m) { Ritmo.partes(m) }
+    val avisos = remember(m) {
+        partes.mapIndexed { i, parte ->
+            val libre = !m.isFromVisitor && (i > 0 || m.attachments.isEmpty()) && (i < partes.lastIndex || botones.isEmpty())
+            if (libre) AvisoEnChat.desde(parte) else null
+        }
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         partes.take(hasta ?: partes.size).forEachIndexed { i, parte ->
             val adjuntos = if (i == 0) m.attachments else emptyList()
             val ultima = i == partes.lastIndex
+            val aviso = avisos[i]
+            if (aviso != null) {
+                TarjetaAviso(aviso, alAbrir = { alAbrirAviso(aviso.token) }, alPostular = { alPostular(aviso.link) })
+                return@forEachIndexed
+            }
             Burbuja(m.isFromVisitor, m.isPending, adjuntos.any { it.kind == VatioAttachment.Kind.IMAGE }, punta = ultima) {
                 for (a in adjuntos) Adjunto(a)
                 if (parte.isNotBlank()) {

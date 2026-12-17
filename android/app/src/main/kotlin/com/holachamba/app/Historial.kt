@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 /** Un aviso del historial (GET /app/avisos). */
-private data class Aviso(
+data class Aviso(
     val id: String,
     val cargo: String,
     val empresa: String?,
@@ -273,26 +273,36 @@ private fun Tarjeta(a: Aviso, alAbrir: () -> Unit, alMeSirve: () -> Unit, alNoMe
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Detalle(a: Aviso, alCerrar: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = alCerrar) { ContenidoDetalle(a) }
+}
+
+@Composable
+fun ContenidoDetalle(a: Aviso) {
     val abrir = LocalUriHandler.current
     val colorLink = MaterialTheme.colorScheme.link
-    ModalBottomSheet(onDismissRequest = alCerrar) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
-            Text(a.cargo, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(
-                listOfNotNull(a.empresa, a.lugar).joinToString(" · "),
-                Modifier.padding(top = 8.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                remember(a.descripcion, colorLink) { textoChamba(a.descripcion, colorLink) },
-                Modifier.padding(top = 16.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Button(
-                onClick = { abrir.openUri(a.url) },
-                modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
-            ) { Text("Postular en ${a.portal ?: "el portal"}") }
-        }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
+        Text(a.cargo, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(
+            listOfNotNull(a.empresa, a.lugar).joinToString(" · "),
+            Modifier.padding(top = 8.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        a.sueldo?.let { Text(it, Modifier.padding(top = 4.dp)) }
+        Text(
+            listOfNotNull("Publicado", a.publicadoHace, a.portal?.let { "en $it" }).joinToString(" "),
+            Modifier.padding(top = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            remember(a.descripcion, colorLink) { textoChamba(a.descripcion, colorLink) },
+            Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(
+            onClick = { abrir.openUri(a.url) },
+            modifier = Modifier.fillMaxWidth().padding(top = 20.dp).height(52.dp),
+        ) { Text("Postular en ${a.portal ?: "el portal"}") }
     }
 }
 

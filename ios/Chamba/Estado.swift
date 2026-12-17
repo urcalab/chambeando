@@ -6,6 +6,7 @@ import Vatio
 enum Ruta: Hashable {
     case ficha, historial, busqueda
     case aviso(Aviso)
+    case avisoDeLink(String)
 }
 
 /// La sesión, lo que la app sabe de la persona (GET /app/yo) y su chat con Chamba.
