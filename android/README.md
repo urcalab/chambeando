@@ -63,8 +63,9 @@ necesita un `versionCode` mayor en `app/build.gradle.kts`.
   git; ver `firebase.properties.example`) trae `applicationId`, `apiKey`, `projectId` y `gcmSenderId`, que el build
   pasa a `BuildConfig`. Sin él no hay push y el resto funciona. El backend manda con `channel_id: "avisos"`. Los
   avisos nuevos llegan como un mensaje de Chamba en el chat de la app (nunca por WhatsApp) y la notificación trae
-  `data.pantalla = "chat"`, que abre el chat y no se muestra si ya lo estás mirando; quien todavía no tiene una
-  conversación en la app recibe solo la notificación, con `"avisos"`, que abre el historial. La app manda su token a
+  `data.pantalla = "avisos"`, que abre el historial: Vatio deja el mensaje en una conversación nueva si no escribiste
+  en las últimas 8 horas, y la app abre la que tenía guardada. `"chat"` abre el chat y no se muestra si ya lo estás
+  mirando. La app manda su token a
   `/app/push` solo con las notificaciones activadas.
 - **App Links**: `https://holachamba.com/.well-known/assetlinks.json` con `com.holachamba.app` y las huellas SHA-256 de
   la llave de firma de Google Play (Play Console → Integridad de la app → Firma de apps) y de la llave de subida

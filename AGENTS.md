@@ -35,8 +35,11 @@ This repository holds the backend and both apps:
   `node src/cli.ts iphone` announces once, even with WhatsApp paused, that the iPhone app is out (template
   `chamba_en_iphone`) to everyone who talked to Chamba on WhatsApp and hasn't entered the app. It and `mudanza` run in
   production from the "Envío a mano" workflow (`.github/workflows/cli.yml`); without `enviar` they only count. Avisos reach app users as a message
-  from Chamba in the app's conversation (Vatio's `POST /messages` with `channel: "app"`, `src/notify.ts`) plus a push
-  that opens the chat (APNs directly on iOS, Firebase on Android), never WhatsApp.
+  from Chamba in the app's conversation (Vatio's `POST /messages` with `to: { user: <sub> }`, `src/notify.ts`) plus a
+  push that opens the avisos (APNs directly on iOS, Firebase on Android), never WhatsApp. Vatio writes in a new
+  conversation when nobody wrote in the last 8 hours, and the apps open the one they had stored, so the push opens the
+  briefcase, not the chat. Someone who redeems their WhatsApp link gets a first message from Chamba with their pending
+  avisos (`welcomeToApp`), so the chat doesn't greet them as someone new.
 - `landing/` and `site/`: holachamba.com, including the link page, the files that open links in the apps and `/app`,
   which sends each phone to its store.
 
